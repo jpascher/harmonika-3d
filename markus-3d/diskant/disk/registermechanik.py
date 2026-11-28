@@ -144,11 +144,11 @@ def teile(INSTR, L, RI, B, box):
     out.append(("Register_Walze", walze, "POM"))
     out.append(("Register_Walzenachse", zyl(D_ACHSE / 2, (XM + 10.0, Y_W, Z_W), (1, 0, 0), XD1 + 5.0 - XM - 10.0), "Stahl"))
     for nm, x0_ in (("links", XM + 11.0), ("rechts", XD1 + 1.0)):
-        out.append((f"Register_Lagerwinkel_{nm}", box(x0_, x0_ + 3.0, RI, Y_W + 3.4, Z_W - 6.5, Z_W + 6.5)
+        out.append((f"Register_Lagerwinkel_{nm}", box(x0_, x0_ + 3.0, RI, Y_W + 3.0, Z_W - 6.5, Z_W + 6.5)
                     .cut(zyl(D_ACHSE / 2 + 0.1, (x0_ - 1, Y_W, Z_W), (1, 0, 0), 5)), "Stahl"))
 
     # ---- Schubstangen mit Nutstiften, Fuehrungen auf der Verstaerkungsleiste
-    zst = Z_W - R_NUT + 1.3                                         # Stiftende in der Nut (1,8 tief)
+    zst = Z_W - R_NUT + 1.0                                         # Stiftende in der Nut (1,5 tief, 28.11.: seitlich 0,3 Luft zur Nutwand)
     for nm, xa, xb, xf in (("B", kB0 + KOPP_B / 2, xfB0 + 1.5, xfB0), ("A", xfA0 - 1.5, kA0 - KOPP_B / 2, xfA0)):
         s_ = box(xa, xb, STANGE_Y[0], STANGE_Y[1], STANGE_Z[0], STANGE_Z[1])
         s_ = s_.fuse(zyl(1.5, (xf, Y_W, STANGE_Z[1] - 0.1), (0, 0, 1), zst - STANGE_Z[1] + 0.1))
