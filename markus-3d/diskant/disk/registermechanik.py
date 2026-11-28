@@ -28,15 +28,16 @@ Y_HEB_OBEN = (-3.0, -1.5); Y_NABE = (-6.0, -3.0); R_KROEPF = 26.0
 D_WELLE, D_STIFT = 5.0, 3.0
 # Kurbel / Querschieber
 R_KUR = 19.0                                                    # Kurbelradius (Zapfen bei Z 12,5 in der Mitte)
-Y_KUR = (6.5, 8.5); Y_QS = (9.5, 12.5); Z_QS = (10.0, 18.0)     # Kurbelarm, Querschieber
+Y_KUR = (6.5, 8.5); Y_QS = (15.0, 18.0); Z_QS = (10.0, 18.0)    # Kurbelarm, Querschieber (hinter den Schraubenkoepfen Y 9-14)
 # Winkelhebel
-PY = 30.0; L1 = 30.0 - 11.0; LX = 38.1                          # Drehpunkt Y, Arm 1 (zum Querschieber, Y 11), Arm 2
+PY = 33.0; L1 = 33.0 - 16.5; LX = 38.1 * 16.5 / 19.0            # Drehpunkt Y, Arm 1 (zum Querschieber, Y 16,5), Arm 2 (Uebersetzung 2,005)
 Z_WH = (18.5, 20.0)                                             # Winkelhebel 1,5 mm
 # Leiste / Kulisse
 Z_LEI = (5.6, 7.6); B_LEI = 5.6                                 # Leiste ueber den Schieberlaschen (Z 5,0-5,5)
-Z_KUL = (9.5, 10.5)                                             # Kulissenblech Messing 1 mm (ueber der Verstaerkungsleiste)
+Z_BUND = 10.0                                                   # Bolzen D3 bis hier, darueber Zapfen D1
+Z_KUL = (11.5, 12.5)                                            # Kulissenblech Messing 1 mm (ueber den Schraubenkoepfen auf der Verstaerkungsleiste, Z 9-11)
 R_LAGER, R_ZAPFEN, NUT_B = 1.5, 0.5, 3.1                        # Kugellager 681 (3x1x1), Nutbreite
-Z_BOLZEN0 = 3.5                                                 # Bolzen D3 reicht in ein Langloch im Boden
+Z_BOLZEN0 = 5.02                                                # Bolzen D3 greift ueber die ganze Schieberstaerke (Z 5,0-5,5)
 RAND_KUL = 1.45                                                 # Steg ausserhalb der Nuten
 KIN = {}
 
@@ -151,7 +152,7 @@ def teile(INSTR, L, RI, B, box):
         qs = qs.fuse(zyl(D_STIFT / 2, (piv[nm] + u0, (Y_QS[0] + Y_QS[1]) / 2, Z_QS[1] - 0.01), (0, 0, 1), Z_WH[1] + 0.6 - Z_QS[1]))
     out.append(("Register_Querschieber", qs, "Stahl"))
     hub_qs = u_qs(TH_MAX) - u_qs(TH_MIN)
-    for i, xg in enumerate((XM - 85.0, XM + 85.0)):
+    for i, xg in enumerate((XM - 40.0, XM + 40.0)):
         f_ = box(xg - 4, xg + 4, Y_QS[0] - 1.0, Y_QS[1] + 1.0, Z_QS[0] - 1.0, Z_QS[1] + 1.0)
         f_ = f_.cut(box(xg - 5, xg + 5, Y_QS[0] - 0.1, Y_QS[1] + 0.1, Z_QS[0] - 0.1, Z_QS[1] + 0.1))
         out.append((f"Register_Fuehrung_Querschieber_{i+1}", f_, "POM"))
@@ -186,17 +187,15 @@ def teile(INSTR, L, RI, B, box):
         hub = (max(RB) - min(RB)) if nm == "B" else (max(RA) - min(RA))
         xlo = (sb + min(RB)) if nm == "B" else (sa + min(RA))
         for i, y_ in enumerate(ys):
-            bol = zyl(D_STIFT / 2, (xs0, y_, Z_BOLZEN0), (0, 0, 1), Z_LEI[1] - Z_BOLZEN0).fuse(
-                zyl(R_ZAPFEN, (xs0, y_, Z_LEI[1] - 0.01), (0, 0, 1), Z_KUL[1] + 0.3 - Z_LEI[1]))
+            bol = zyl(D_STIFT / 2, (xs0, y_, Z_BOLZEN0), (0, 0, 1), Z_BUND - Z_BOLZEN0).fuse(
+                zyl(R_ZAPFEN, (xs0, y_, Z_BUND - 0.01), (0, 0, 1), Z_KUL[1] + 0.3 - Z_BUND))
             out.append((f"Register_Leiste_{nm}_Bolzen_{i+1}", bol, "Stahl"))
             lag = zyl(R_LAGER, (xs0, y_, Z_KUL[0]), (0, 0, 1), 1.0).cut(zyl(R_ZAPFEN + 0.01, (xs0, y_, Z_KUL[0] - 1), (0, 0, 1), 3))
             out.append((f"Register_Leiste_{nm}_Lager_{i+1}", lag, "Stahl"))
-            lang = box(xlo - D_STIFT / 2 - 0.3, xlo + hub + D_STIFT / 2 + 0.3, y_ - D_STIFT / 2 - 0.2, y_ + D_STIFT / 2 + 0.2, Z_BOLZEN0 - 0.5, 5.2)
-            schnitte += [("Diskantboden", lang), ("Bodenleder", lang)]
         # Fuehrungen der Leiste an beiden Enden (Tasche haelt die Leiste in Y, laesst sie in X laufen)
         gx = (bx[0] + 0.7, bx[1] - 0.5) if nm == "B" else (ax[0] + 0.5, ax[1] - 0.5)
         for nm2, (y0_, y1_, p0, p1) in (("hinten", (max(ly0 - 2.0, 47.3), ly0 + 3.0, ly0 - 0.2, ly0 + 3.2)), ("vorne", (ly1 - 3.0, ly1 + 2.0, ly1 - 3.2, ly1 + 0.2))):
-            f_ = box(gx[0], gx[1], y0_, y1_, 5.0, Z_KUL[0] - 0.3).cut(box(gx[0] - 1, gx[1] + 1, p0, p1, Z_LEI[0] - 0.2, Z_LEI[1] + 0.2))
+            f_ = box(gx[0], gx[1], y0_, y1_, 5.6, Z_KUL[0] - 0.3).cut(box(gx[0] - 1, gx[1] + 1, p0, p1, Z_LEI[0] - 0.2, Z_LEI[1] + 0.2))
             out.append((f"Register_Fuehrung_Leiste_{nm}_{nm2}", f_, "POM"))
 
         # Kulissenblech: Nuten aus der Bewegung (Bolzen X ueber th, Blech Y ueber th), Lage bei th0
@@ -232,8 +231,8 @@ def teile(INSTR, L, RI, B, box):
             else:
                 wand = (xa + 0.3, xb) if not inn else (xa, xb - 0.3)
                 led = (xa - 0.4, xa + 0.3) if not inn else (xb - 0.3, xb + 0.4)
-            f_ = box(*wand, yy0, yy1, 5.0, Z_KUL[1] + 1.0)
-            f_ = f_.fuse(box(*led, yy0, yy1, 8.0, Z_KUL[0] - 0.1)).fuse(box(min(wand[0], led[0]), max(wand[1], led[1]), yy0, yy1, Z_KUL[1] + 0.2, Z_KUL[1] + 1.0))
+            f_ = box(*wand, yy0, yy1, 5.6, Z_KUL[1] + 1.0)
+            f_ = f_.fuse(box(*led, yy0, yy1, Z_BUND, Z_KUL[0] - 0.1)).fuse(box(min(wand[0], led[0]), max(wand[1], led[1]), yy0, yy1, Z_KUL[1] + 0.2, Z_KUL[1] + 1.0))
             out.append((f"Register_Fuehrung_Kulisse_{nm}_{nm2}", f_, "POM"))
 
     KIN.update(XM=XM, piv=piv, G=G, sa=sa, sb=sb)
@@ -273,7 +272,7 @@ def wege(INSTR, L, teile, schritt=2.0):
     ths = [TH_MIN + (TH_MAX - TH_MIN) * i / n for i in range(n + 1)]
     bew = [(n_, s_) for n_, s_, f_ in teile if _lage(n_, s_, TH0) is not None]
     namen_bew = {n_ for n_, s_ in bew}
-    feste = [(n_, s_, s_.BoundingBox()) for n_, s_, f_ in teile if n_ not in namen_bew]
+    feste = [(n_, s_, s_.BoundingBox()) for n_, s_, f_ in teile if n_ not in namen_bew and not n_.startswith("Registerschieber")]   # Schieber laufen mit den Bolzen
     def trifft(a, b):
         return not (a.xmax < b.xmin or b.xmax < a.xmin or a.ymax < b.ymin or b.ymax < a.ymin or a.zmax < b.zmin or b.zmax < a.zmin)
     paare = [("Register_Kurbel", "Register_Querschieber"), ("Register_Querschieber", "Register_Winkelhebel_B"),
