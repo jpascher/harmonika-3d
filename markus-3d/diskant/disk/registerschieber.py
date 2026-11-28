@@ -5,8 +5,8 @@
 # Raststellungen (gleich fuer alle Stimmstoecke, mm ab Zeichnungslage, minus = Richtung kleines X):
 #   bei Teilung 26,25: A -0,5 = M offen, -11,1 = M zu;  B -10,4 = L+R, -20,9 = R zu, -31,1 = L zu -> 6 Register
 #   (alle Masse folgen aus der Tripelteilung, siehe mass())
-# Betaetigung (Johann): B am Ende mit kleinem X (Lasche unten, Schlitz von unten), A am Ende mit grossem X
-# (geschlossene Bruecke mit Schlitz von oben). Alles innerhalb des Rahmens; die Schlitze liegen in allen Rasten
+# Betaetigung (Johann): B am Ende mit kleinem X, A am Ende mit grossem X, beide Rastschlitze auf der hinteren
+# Stimmstockseite (28.11.); Antrieb ueber Leiste mit Nietbolzen und Kulissenblech (registermechanik.py). Alles innerhalb des Rahmens; die Schlitze liegen in allen Rasten
 # ausserhalb der Stimmstoecke (Hebel von oben). Die Klappen werden so in das Gehaeuse gesetzt, dass der Einbau
 # moeglichst kurz wird (instrument.py: einbau()).
 from shapely.geometry import box as sbox, Polygon
@@ -14,7 +14,7 @@ from shapely.ops import unary_union
 from shapely.affinity import translate
 
 T_SCH = 0.5                       # Schieberstaerke (Epoxy)
-SW, ST = 3.2, 6.0                 # Rastschlitz Breite/Tiefe
+SW, ST = 3.05, 6.0                # Rastschlitz Breite/Tiefe (28.11.: 3,05 fuer den Nietbolzen D3 der Leiste)
 C_GAP = 0.325                     # Luft an den Zahnanschlaegen in den Registern -MR und L-R
 TOL = 1.0                         # Fenster um die Rasten
 FREI = 1.6 + 1.0                  # halbe Schlitzbreite + Luft zum Stimmstockende (Hebel von oben)
@@ -92,7 +92,8 @@ def umrisse(INSTR):
             pr = "hi" if er == "lo" else "lo"; y0, y1 = _band(s, pr, "B"); B.append(sbox(x + b0, y0, x + b0 + w, y1))
         A += [sbox(xr, ylo - 7.7, xr + A_BLOCK, yhi + 6.7),                                   # Bruecke/Endblock
               sbox(x0 - 2.0, yhi + 5.2, xr, yhi + 6.7), sbox(x0 - 2.0, ylo - 7.7, xr, ylo - 5.2)]  # Leisten
-        Ap = unary_union(A).difference(sbox(xr + A_SCHLITZ - SW / 2, yhi + 6.7 - ST, xr + A_SCHLITZ + SW / 2, yhi + 7.5))
+        # 28.11.: A-Schlitz auf der hinteren Seite (kleines Y) wie bei B, damit die Kulisse A genug Weg nach vorne hat
+        Ap = unary_union(A).difference(sbox(xr + A_SCHLITZ - SW / 2, ylo - 8.5, xr + A_SCHLITZ + SW / 2, ylo - 7.7 + ST))
         B += [sbox(xb_l, ylo + 5.43, xl + b0 + w, ylo + 8.1),
               sbox(xb_l, ylo - 5.05, min(_erstes(G, s, "lo") - 0.5 - (max(RB) + TOL), x0 + b0), ylo + 8.1)]
         Bp = unary_union(B).difference(sbox(xb_l + B_SCHLITZ - SW / 2, ylo - 6.0, xb_l + B_SCHLITZ + SW / 2, ylo - 5.05 + ST))
