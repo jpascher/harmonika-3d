@@ -59,6 +59,33 @@ def verlauf(G, th):
     return RA[a0] + (RA[a1] - RA[a0]) * g, RB[b0] + (RB[b1] - RB[b0]) * g
 
 
+def _nut_schneiden(cq, walze, pts, nm, stueck=15):
+    """Rohr (Radius R_NUTB) entlang pts stueckweise aus der Walze schneiden; je Stueck muss das weggenommene Volumen
+    zwischen 25 und 100 % des Rohrstuecks liegen, sonst mit anderer Teilung bzw. Toleranz nochmals."""
+    def rohr(p_):
+        t0 = (p_[1] - p_[0]).normalized()
+        prof = cq.Wire.assembleEdges([cq.Edge.makeCircle(R_NUTB, p_[0], t0)])
+        return cq.Solid.sweep(prof, [], cq.Wire.assembleEdges([cq.Edge.makeSpline(p_)]), True, True)
+    i, n_ok = 0, 0
+    while i < len(pts) - 1:
+        ok = False
+        for st_ in (stueck, 10, 7, 5, 4):
+            j = min(len(pts) - 1, i + st_)
+            r_ = rohr(pts[max(0, i - 1):j + 1])
+            for tol in (None, 0.01, 0.05):
+                v0 = walze.Volume()
+                w_ = walze.cut(r_) if tol is None else walze.cut(r_, tol=tol)
+                dv = v0 - w_.Volume()
+                if w_.isValid() and 0.25 * r_.Volume() <= dv <= 1.0 * r_.Volume() + 1.0:
+                    walze, ok = w_, True
+                    break
+            if ok: break
+        if not ok: raise RuntimeError(f"Kurvennut {nm}: Stueck ab Punkt {i} laesst sich nicht schneiden")
+        n_ok += 1; i = j
+    print(f"   Kurvennut {nm}: in {n_ok} Stuecken geschnitten")
+    return walze
+
+
 def teile(INSTR, L, RI, B, box):
     import cadquery as cq
     V = cq.Vector
@@ -136,11 +163,9 @@ def teile(INSTR, L, RI, B, box):
             if i:
                 ds = R_NUT * math.radians(I_KR * (rast[-1] - rast[0] + 2 * UEBER) / n)
                 steig = max(steig, math.degrees(math.atan(abs(pts[-1].x - pts[-2].x) / ds)))
-        pfad = cq.Wire.assembleEdges([cq.Edge.makeSpline(pts)])
-        t0 = (pts[1] - pts[0]).normalized()
-        prof = cq.Wire.assembleEdges([cq.Edge.makeCircle(R_NUTB, pts[0], t0)])
-        rohr = cq.Solid.sweep(prof, [], pfad, True, True)
-        walze = walze.cut(rohr)
+        # 28.11.: die lange Spiralnut in einem Stueck laesst den Boolean-Kern je nach Form nichts oder alles wegschneiden
+        # -> in Stuecken (je ca. 15 Punkte, 2 Punkte Ueberlappung) schneiden und jedes Stueck auf Plausibilitaet pruefen
+        walze = _nut_schneiden(cq, walze, pts, nm)
     out.append(("Register_Walze", walze, "POM"))
     out.append(("Register_Walzenachse", zyl(D_ACHSE / 2, (XM + 10.0, Y_W, Z_W), (1, 0, 0), XD1 + 5.0 - XM - 10.0), "Stahl"))
     for nm, x0_ in (("links", XM + 11.0), ("rechts", XD1 + 1.0)):
