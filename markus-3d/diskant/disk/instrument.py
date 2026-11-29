@@ -100,6 +100,9 @@ def erzeuge(inst):
     for k_ in ("boden_dxf",):
         if k_ in inst: out[k_] = str(inst[k_])
     out["griffstock"] = str(inst.get("griffstock", ""))   # 20.11.: "traditionell" = Holzhebel auf zwei durchgehenden Achsen
+    for k_ in ("verdeck_hoehe", "verdeck_leiste"):
+        if k_ in inst: out[k_] = str(inst[k_])
+    out["griffstock_schnitt"] = str(inst.get("griffstock_schnitt", ""))   # 29.11.: eigener Griffstock-Schnitt (Strasser: muster/strasser_griffstock.dxf)
     out["griffstock_ende"] = str(inst.get("griffstock_ende", ""))   # 22.11.: "ital" = Endform links/rechts nach ital.df.dxf (LAYER8)
     out["feder"] = str(inst.get("feder", ""))        # Drehfedern an den Achsen: "" = keine, "alle", oder Hebelname z. B. Hebel_R1_07
     out["kammer_breite"] = float(inst.get("kammer_breite", 15.0))     # nur 2-choerig (3-choerig: Regeln nach Jakob)

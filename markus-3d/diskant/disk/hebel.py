@@ -350,6 +350,16 @@ if JP:
         JP_KAMMER[r] = _juu([JP_KAMMER[r]] + [_aff0.translate(JP_KAMMER[r], 0, t_ * 0.5) for t_ in range(1, 7)]).buffer(0)
     print("JP-Schnitt: Knopf-Verschiebung", {r: tuple(round(v, 2) for v in d) for r, d in JP_KNOPF_D.items()},
           "Alu-Zonen", {r: round(z.area, 1) if z else 0 for r, z in JP_ALU_ZONE.items()})
+# 29.11. (Johann): eigener Griffstock-Schnitt (Strasser) - Knopfachse senkrecht zu dessen Waenden, Knoepfe mittig auf seinen Stufen
+_GS_SCHNITT = (INSTR.get("griffstock_schnitt", "") if globals().get("INSTR") is not None else "")
+if _GS_SCHNITT:
+    import strasser_gs as _SGh
+    _sdh = _SGh.lade(_GS_SCHNITT)
+    KNOPF_RICHT = _sdh["richt"]
+    for _r in (2, 3, 4):
+        _d = JP_KNOPF_D[_r] if JP else (0.0, 0.0)
+        knopf_u[_r - 1] = (_sdh["knopf"][_r][0] - _d[0], _sdh["knopf"][_r][1] - _d[1])
+    print("Griffstock-Schnitt", _GS_SCHNITT, ": Knoepfe (u, Y)", {r_: tuple(round(v_, 1) for v_ in _sdh["knopf"][r_]) for r_ in (2, 3, 4)})
 if os.environ.get("DEBUG_LAGER"):
     for r_ in (1, 2, 3, 4):
         u_, Y_ = lager_von(r_); pg_ = _SPG(HEBEL[r_]).buffer(0); bb_ = pg_.bounds

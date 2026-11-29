@@ -98,6 +98,8 @@ if os.environ.get("INSTRUMENT"):
     INSTR = _ins.erzeuge(_ins.lies(os.environ["INSTRUMENT"]))
     loecher = [(x - BXO, y, 5.25) for R_ in INSTR["reihen"].values() for x, y in R_["loecher"]]
     print("Instrument:", INSTR["name"], "%d-choerig" % INSTR["choerig"], "Gehaeuse X %.2f" % INSTR["gehaeuse_x"])
+    if INSTR.get("verdeck_hoehe"):              # 29.11. (Strasser): niedrigerer Griffstock -> Verdeck niedriger
+        H_VD = float(INSTR["verdeck_hoehe"]); print(f"   Verdeckhoehe aus der Tastenliste: {H_VD:.1f} mm")
     L = round(INSTR["gehaeuse_x"], 2); DL = L - L_GRUND
     if abs(DL) > 1e-6: print(f"   Gehaeuse gestreckt: {L_GRUND} -> {L} mm (DL {DL:+.2f})")
 X_STRECK = float(INSTR.get("streck_x", L_GRUND / 2)) if INSTR else L_GRUND / 2   # Streckstelle (alte Koordinaten)
@@ -913,7 +915,8 @@ if os.environ.get("MECHANIK", "1") == "1":
     for n_g, g_ in [(n_, s_) for n_, s_, f_ in teile if n_ in ("Griffstock_Koerper", "Griffstock_Teil2", "Griffstock_Abdeckung", "Kunststoffteil_Lagerblock", "Dreieckleiste")]:
         v_ = hl.intersect(g_).Volume()
         if v_ > 1e-3: hl = hl.cut(g_); print(f"Verdeckleiste: an {n_g} {v_:.2f} mm3 beschnitten")
-    teile.append(("Verdeck_Leiste", hl, "Verdeck"))
+    if str((INSTR or {}).get("verdeck_leiste", "ja")).lower() not in ("nein", "0", "keine"): teile.append(("Verdeck_Leiste", hl, "Verdeck"))
+    else: print("Verdeckleiste: laut Tastenliste keine")
     print(f"Verdeckleiste {W_L}x{H_L} R{R_L}: X {KST_X0:.0f}-{KST_X1:.0f}, Kante Y {Y_VD_KANTE:.1f}, Volumen {hl.Volume():.0f}")
 
 # ---- Verdeckstuetzen (Johann 16.11.): 3-mm-Platte nach Verdeck-Stuetzen.dxf, 25 hoch, innen an den Seitenteilen des Verdecks,

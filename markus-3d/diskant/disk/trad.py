@@ -76,9 +76,31 @@ JP_ALU = {r_: _ketten(f"Alu_R{r_}") for r_ in (1, 2, 3, 4)}
 _achs_neu = [_hb((e.dxf.center.x, e.dxf.center.y)) for e in _hm.query('CIRCLE[layer=="Achse"]')]
 A12 = [a_ for a_ in _achs_neu if P12.contains(_TPt(a_))][0]; A34 = [a_ for a_ in _achs_neu if P34.contains(_TPt(a_))][0]
 X_GR12 = P12.bounds[2] - WAND_T; Y_OB12 = P12.bounds[3] - WAND_T
+# 29.11. (Johann): Strasser-Griffstock nach seinem Schnitt (strasser_gs.py) - System bleibt traditionell (zwei Achsen,
+# Holzhebel mit Alu/Draht), Teil 1 = Reihe G (2), Teil 2 = C (3) und F (4); eigener Rahmen ("S-Rahmen", Waende senkrecht)
+STRASSER = str((INSTR or {}).get("griffstock_schnitt", "") if globals().get("INSTR") is not None else "")
+if STRASSER:
+    import strasser_gs as _SG
+    _sd = _SG.lade(STRASSER)
+    _A_alt = {2: _M(A12), 3: _M(A34), 4: _M(A34)}
+    _alu_mod = {r_: [_M(p_) for p_ in list(JP_ALU[r_].exterior.coords)[:-1]] for r_ in (2, 3, 4)}
+    _Ms, _Msi = _SG.rahmen(_sd["phi"])
+    def _M(p): return tuple(float(v_) for v_ in _Ms(p))
+    def _Minv(q): return tuple(float(v_) for v_ in _Msi(q))
+    P12 = _TP([_Msi(q_) for q_ in _sd["P1"]]).buffer(0); P34 = _TP([_Msi(q_) for q_ in _sd["P2"]]).buffer(0)
+    A12, A34 = _Msi(_sd["A1"]), _Msi(_sd["A2"])
+    _A_neu = {2: _sd["A1"], 3: _sd["A2"], 4: _sd["A2"]}
+    # Alu-Teile aus der Marie-Zeichnung, mit der Achse mitverschoben
+    for r_ in (2, 3, 4):
+        _d_ = (_A_neu[r_][0] - _A_alt[r_][0], _A_neu[r_][1] - _A_alt[r_][1])
+        JP_ALU[r_] = _TP([_Msi((p_[0] + _d_[0], p_[1] + _d_[1])) for p_ in _alu_mod[r_]]).buffer(0)
+    X_GR34 = P34.bounds[2] - WAND_T; Y_GR34 = P34.bounds[3] - WAND_T
+    X_GR12 = P12.bounds[2] - WAND_T; Y_OB12 = P12.bounds[3] - WAND_T
+    print("Traditionell/Strasser: Schnitt", STRASSER, f"Wandneigung {math.degrees(_sd['phi']):.1f} Grad, Achsen (u, Y)",
+          tuple(round(v_, 2) for v_ in _sd["A1"]), tuple(round(v_, 2) for v_ in _sd["A2"]))
 # Stufen (Oberkanten) aus der Zeichnung: Reihe 4 bis 83,92, Reihe 3 bis Oberkante Teil 2, Reihe 2 bis zur Stufe 1, Reihe 1 bis Teil-1-Kammer
-_ys34 = sorted(set(round(q_[1], 2) for q_ in _tpoly[1]))
-_ys12 = sorted(set(round(q_[1], 2) for q_ in _tpoly[0]))
+_ys34 = sorted(set(round(q_[1], 2) for q_ in (P34.exterior.coords if STRASSER else _tpoly[1])))
+_ys12 = sorted(set(round(q_[1], 2) for q_ in (P12.exterior.coords if STRASSER else _tpoly[0])))
 Y_ST4 = max(y_ for y_ in _ys34 if y_ < P34.bounds[3] - 1.0)               # Stufe 4/3 (83,92)
 Y_ST2 = max(y_ for y_ in _ys12 if y_ < P12.bounds[3] - 1.0)               # Stufe 2/1 (116,45)
 _KB = {}
@@ -89,9 +111,22 @@ _kb12 = P12.intersection(_tbox(-500, -500, X_GR12, Y_OB12))
 _kb34 = P34.intersection(_tbox(-500, -500, X_GR34, Y_GR34))
 _kb12 = P12.intersection(_tbox(-500, -500, X_GR12, Y_OB12))
 _KB[1] = _kb12
-_KB[2] = _kb12.intersection(_tbox(-500, -500, 500, Y_ST2 - WAND_T))
+_KB[2] = _kb12 if STRASSER else _kb12.intersection(_tbox(-500, -500, 500, Y_ST2 - WAND_T))
 _KB[3] = _kb34
 _KB[4] = _kb34.intersection(_tbox(-500, -500, 500, Y_ST4 - WAND_T))
+if STRASSER:
+    # Holzhebel: Kammer (0,3 Luft) von 5 mm unter der Achse bis 5 mm ueber den Knopf, Auflage bis unter den Knopf
+    for r_ in (2, 3, 4):
+        _ku, _kY = knopf_u[r_ - 1]
+        if JP: _ku, _kY = _ku + JP_KNOPF_D[r_][0], _kY + JP_KNOPF_D[r_][1]
+        _bx, _by = _Minv((_ku, _kY)); _ax = A12 if r_ == 2 else A34; _ay = _ax[1]
+        _h = _KB[r_].intersection(_tbox(-500, _ay - (5.0 if r_ == 2 else 3.5), 500, _by + 5.0)).buffer(-0.3, join_style=2)
+        # Rueckseite nach oben schraeg zuruecknehmen: gedrueckt (Hub-Winkel + 10 %) bleibt 0,3 Luft zum Kammergrund
+        _tg = 1.2 * 3.6 / math.hypot(_bx - _ax[0], _by - _ay)
+        _xg_ = (X_GR12 if r_ == 2 else X_GR34) - 0.6
+        _h = _h.intersection(_TP([(-500, -500), (_xg_, -500), (_xg_, _ay), (_xg_ - (300 - _ay) * _tg, 300), (-500, 300)]))
+        _h = _tuu([_h, _tbox(_bx, _by - 4.0, _bx + 4.5, _by + 4.0)]).buffer(0)
+        JP_HEBEL[r_] = max(_h.geoms, key=lambda g_: g_.area) if hasattr(_h, "geoms") else _h
 for r_ in (1, 2, 3, 4):
     k_ = _KB[r_]
     _KB[r_] = _tuu([k_, _taff.translate(k_.intersection(_tbox(-500, -500, 500, k_.bounds[1] + 3.0)), 0, -6.0)]).buffer(0)
@@ -117,6 +152,7 @@ NUT_B, NUT_T = 0.8, 0.6                                   # Nut in der Mitte jed
 AUS_ABST = 3.5                                            # Rechteckausschnitt Teil 2 bis 3,5 mm unter die Achse 3/4
 X_KR0, X_KR1 = P34.bounds[2] + 0.3, P34.bounds[2] - 5.2  # Kroepfzone Alu 1/2 (Zeichnung x), im Ausschnitt von Teil 2
 TRAD_HEBEL = []
+_KR_SCHNITT = []                                          # 29.11. Strasser: Kroepfzone der G-Alu liegt in Teil 2 -> Freischnitt
 TRAD_ALU_DATEN = []                                       # 27.11.: fuer die Alu-Abwicklungen (teile_dxf.py)
 _TRAD_2D = {}
 KNOPF_VOR, KNOPF_VOR_R = {}, {}
@@ -154,16 +190,22 @@ for n_, (r, x, k, kr) in enumerate(zuordnung):
     _yc = ax_[1] + F_ABST_ACHSE
     def _hr(y_):
         g_ = Lh.intersection(_TL([(-500, y_), (500, y_)])); return g_.bounds[2] if not g_.is_empty else -500.0
+    def _fs(y_):                                          # Strasser: Schenkel bleibt in der (kurzen) Kammer
+        return min(F_SCHENKEL, _KB[r].bounds[3] - 1.2 - y_) if STRASSER else F_SCHENKEL
     for i_ in range(80):                                  # erste Hoehe, ab der Windung und Schenkel neben dem Hebel Platz haben
         y_t = ax_[1] + F_ABST_ACHSE + 0.5 * i_
-        if all(_hr(y_t + d_) <= _xg - F_D - 0.7 for d_ in (-F_D / 2 - 0.3, 0.0, F_D / 2, 5.0, 10.0, F_SCHENKEL)):
+        if all(_hr(y_t + d_) <= _xg - F_D - 0.7 for d_ in (-F_D / 2 - 0.3, 0.0, F_D / 2, 5.0, 10.0, _fs(y_t))) and _fs(y_t) >= 8.0:
             _yc = y_t; break
     _xc = _xg - 0.3 - F_D / 2
-    Lh = Lh.difference(_tbox(_xc - F_D / 2 - 0.4, _yc - F_D / 2 - 0.7, 500, _yc + F_SCHENKEL + 1.0)).buffer(0)
+    F_SCH_ = _fs(_yc) if _fs(_yc) >= 8.0 else F_SCHENKEL
+    Lh = Lh.difference(_tbox(_xc - F_D / 2 - 0.4, _yc - F_D / 2 - 0.7, 500, _yc + F_SCH_ + 1.0)).buffer(0)
     Lh = max(Lh.geoms, key=lambda g_: g_.area) if hasattr(Lh, "geoms") else Lh
-    _ylb = _yc + F_SCHENKEL - 1.0
+    _ylb = _yc + F_SCH_ - 1.0
     _lb = Lh.intersection(_TL([(-500, _ylb), (500, _ylb)]))
     _xlb = (_lb.bounds[2] if not _lb.is_empty else _xc - F_D / 2 - 0.4) + D_DRAHT_T / 2 + 0.05
+    if STRASSER:                                          # schraeger Schenkel quert die schraege Hebelrueckseite -> dort frei
+        Lh = Lh.difference(_TL([(_xc - (F_D - D_DRAHT_T) / 2, _yc), (_xlb, _ylb)]).buffer(D_DRAHT_T / 2 + 0.25)).buffer(0)
+        Lh = max(Lh.geoms, key=lambda g_: g_.area) if hasattr(Lh, "geoms") else Lh
     _rm = (F_D - D_DRAHT_T) / 2
     def _p3(xd, yd, X_):
         u_, Y_ = _M((xd, yd)); return cq.Vector(X_, Y_, -u_)
@@ -173,10 +215,11 @@ for n_, (r, x, k, kr) in enumerate(zuordnung):
         a3, b3 = _p3(*pa, X_), _p3(*pb, X_); v_ = b3.sub(a3)
         return cq.Solid.makeCylinder(D_DRAHT_T / 2, v_.Length, a3, v_.normalized()).fuse(cq.Solid.makeSphere(D_DRAHT_T / 2 + 0.01, b3, angleDegrees1=-90, angleDegrees2=90))
     _xgr_l = _xg - D_DRAHT_T / 2 - 0.05                   # Schenkel am Kammergrund (halb in der 0,8-Nut)
-    for t_ in (_schenkel((_xc + _rm, _yc), (_xgr_l, _yc + 2.0), _xb), _schenkel((_xgr_l, _yc + 2.0), (_xgr_l, _yc + F_SCHENKEL), _xb),
+    for t_ in (_schenkel((_xc + _rm, _yc), (_xgr_l, _yc + 2.0), _xb), _schenkel((_xgr_l, _yc + 2.0), (_xgr_l, _yc + F_SCH_), _xb),
                _schenkel((_xc - _rm, _yc), (_xlb, _ylb), _xa)):
         _feder = _feder.fuse(t_)
     teile.append((f"{G}/Feder", _feder, "Stahl"))
+    if STRASSER and r not in _TRAD_2D: print(f"   Feder {G}: Mitte ({_xc:.2f}, {_yc:.2f}), Schenkelende y {_yc + F_SCH_:.2f}, Kammergrund x {_xg:.2f}, Kammer oben {_KB[r].bounds[3]:.2f}")
     Lh = Lh.difference(_TPt(ax_).buffer(1.0, 32))
     # Alu: Verbindungsstueck von der Achse (im Holz) bis zum Beginn des langen Arms bei ya, dann Arm wie bisher
     if kr != r:
@@ -205,6 +248,14 @@ for n_, (r, x, k, kr) in enumerate(zuordnung):
     _p0, _p1 = _Minv((bd[0], ya + 0.5)), _Minv((bd[1], ya + 0.5))
     # 21.11.: Alu aus Johanns Zeichnung; zum Holz hin ueber die ganze Hebelbreite (Anbindung), zum Arm hin an das Armband bei ya
     Ca = JP_ALU[r]
+    if STRASSER and r == 2:      # 29.11.: G-Alu gerade von der Achse schraeg unter der Achse C/F durch zum Armanfang
+        _wp = _TPt((A34[0], A34[1] - AUS_ABST - 0.5 - 2.5)).buffer(2.5, 32)
+        _xv = P34.bounds[0] - 2.0                          # vor Teil 2 auf die Hoehe des Arms
+        _yv0, _yv1 = sorted((_p0[1], _p1[1]))
+        _wv = _tbox(_xv - 0.5, _yv0, _xv + 0.5, _yv1)
+        Ca = _tuu([_tuu([_TPt(ax_).buffer(3.0, 32), _wp]).convex_hull, _tuu([_wp, _wv]).convex_hull,
+                   _tuu([_wv, _TL([_p0, _p1]).buffer(0.3)]).convex_hull]).buffer(0)
+        _KR_SCHNITT.append((xa, xt, Ca.intersection(_tbox(X_KR1 - 1.0, -500, X_KR0 + 1.0, 500)), ax_, th))
     _xb = min(_p0[0], _p1[0])
     Ca = Ca.intersection(_tbox(_xb, -500, 500, 500))
     Ca = max(Ca.geoms, key=lambda g_: g_.area) if hasattr(Ca, "geoms") else Ca
@@ -218,7 +269,7 @@ for n_, (r, x, k, kr) in enumerate(zuordnung):
     teile_arm = arm_durchgehend(r, ya, k[1], pfad)
     alu = prisma_uy(_pp(_Mpg(Ca)), xa, T_ALU)
     if abs(xt - xa) > 1e-6:                                  # Kroepfung im Rechteckausschnitt von Teil 2: xa -> xt
-        _Ya, _Yb = _M((X_KR0, 35.0))[1], _M((X_KR1, 35.0))[1]
+        _Ya, _Yb = _M((X_KR0, A12[1] + 5.3))[1], _M((X_KR1, A12[1] + 5.3))[1]
         W_ = 1e4
         _p1_ = alu.intersect(box(-W_, W_, -W_, _Ya, -W_, W_))
         _p3_ = alu.intersect(box(-W_, W_, _Yb, W_, -W_, W_)).translate(cq.Vector(xt - xa, 0, 0))
@@ -275,7 +326,9 @@ _T2uy = _Mpg(P34)
 # 20.11. (3): kein hinterer Deckel - Teil 1 = genau Johanns Kontur (Kamm mit 1,5-mm-Boden), Teil 2 ebenso
 _DAUMEN = _gr(HUELLE_G.intersection(_Mpg(_tbox(-500, P12.bounds[3] - 0.01, 500, 1000))))   # durchgehende Daumenleiste
 _T1uy = _gr(_tuu([_Mpg(P12), _DAUMEN]).buffer(0.01).buffer(-0.01).difference(_T2uy))
-if 1 not in HEBEL_X:
+if STRASSER:
+    _T1uy = _gr(_Mpg(P12).difference(_T2uy))                # Teil 1 genau nach Johanns Schnitt (Daumenseite inbegriffen)
+elif 1 not in HEBEL_X:
     # 29.11. (Johann, Strasser 3-reihig): ohne Reihe 1 rueckt die Daumenleiste eine Stufe vor und der Griffstock wird
     # um eine Stufe duenner - der Teil ab der Grenze Reihe 1/2 (Stufe 1 + Daumenleiste) wandert um einen Stufenschritt
     # (a +4, b um den Reihenabstand) nach innen und ersetzt die Stufe 2
@@ -316,6 +369,16 @@ for xk_, lst_ in _sweep_holz.items():
 for xk_, lst_ in _sweep_alu.items():
     for r_, g_ in lst_:
         for h_ in _tteile(g_): _extra.append(prisma_uy(_pp(_Mpg(h_)), xk_, T_ALU + 0.6))
+if os.environ.get("DEBUG_KR"):
+    for e_ in _extra[:3] + _extra[-3:]: print("   EX", round(e_.Volume(), 1), [round(v_, 1) for v_ in (e_.BoundingBox().xmin, e_.BoundingBox().xmax, e_.BoundingBox().ymin, e_.BoundingBox().ymax)])
+    print("   EX max", max(round(e_.Volume(), 1) for e_ in _extra), len(_extra))
+_kr_extra = []
+for xa_, xt_, g_, ax_, th_ in _KR_SCHNITT:
+    _sw = _tuu([_rot(g_, -th_ * i_ / 6.0, ax_) for i_ in range(7)]).buffer(0.3)
+    for h_ in _tteile(_sw):
+        _kr_p = prisma_uy(_pp(_Mpg(h_)), (xa_ + xt_) / 2, abs(xt_ - xa_) + T_ALU + 0.8)   # +0,2 gegen deckungsgleiche Flaechen
+        if len(_extra) < 400 and os.environ.get("DEBUG_KR"): print("   KR", round(_kr_p.Volume(), 1), [round(v_, 1) for v_ in h_.bounds])
+        _kr_extra.append(_kr_p)
 _v1, _v2 = t1.Volume(), t2.Volume()
 t1 = schneide(t1, _kam); t2 = schneide(t2, _kam)
 _vn1, _vn2 = t1.Volume(), t2.Volume()
@@ -323,6 +386,8 @@ t1 = schneide(t1, _nuten); t2 = schneide(t2, _nuten)
 print(f"Traditionell: 0,8-Nuten im Kammergrund {len(_nuten)}, Teil 1 {_vn1 - t1.Volume():.0f}, Teil 2 {_vn2 - t2.Volume():.0f} mm3")
 _v1k, _v2k = t1.Volume(), t2.Volume()
 t1 = schneide(t1, _extra); t2 = schneide(t2, _extra)
+for _k in _kr_extra:                                    # einzeln (Kompound mit den Schwenk-Prismen scheitert in OCC)
+    t1 = t1.cut(_k); t2 = t2.cut(_k)
 print(f"Traditionell: Kammern nehmen Teil 1 {_v1 - _v1k:.0f}, Teil 2 {_v2 - _v2k:.0f} mm3; Schwenkbereich Hebel/Alu zusaetzlich "
       f"Teil 1 {_v1k - t1.Volume():.0f}, Teil 2 {_v2k - t2.Volume():.0f} mm3 (u. a. Durchgang der Alu-Arme 1/2 durch Teil 2)")
 # Ausschnitt (Rechteck) in Teil 2 von unten (Bodenseite) bis kurz vor die Achse 3/4, ueber den Hebelbereich; Enden massiv.
@@ -388,7 +453,7 @@ try:
             for g_ in _tteile(pg_): a_.plot(*g_.exterior.xy, color=c_, lw=lw_)
         bx_, by_ = D_["knopf"]; a_.add_patch(_plt.Rectangle((bx_ - 3.0, by_ - 7.5), 3.0, 15.0, color="#e8d9a0"))
         for q_ in (A12, A34): a_.add_patch(_plt.Circle(q_, 1.0, color="k"))
-        a_.set_aspect("equal"); a_.set_title(f"Reihe {r_} ({D_['G']}), Hub {D_['th']:.1f} Grad"); a_.set_xlim(-95, -35); a_.set_ylim(0, 150)
+        a_.set_aspect("equal"); a_.set_title(f"Reihe {r_} ({D_['G']}), Hub {D_['th']:.1f} Grad"); _bb = _tuu([P12, P34]).bounds; a_.set_xlim(_bb[0] - 25, _bb[2] + 10); a_.set_ylim(_bb[1] - 25, _bb[3] + 15)
     _fg.tight_layout(); _fg.savefig(OUT.replace(".step", "_trad_schnitt.png"), dpi=90)
     print("Traditionell: Schnitt je Reihe ->", _dn)
 except Exception as _ex:
