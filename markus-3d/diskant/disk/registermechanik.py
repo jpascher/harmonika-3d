@@ -385,9 +385,12 @@ def teile(INSTR, L, RI, B, box):
         fl = unary_union(tr_flaeche).intersection(sbox(RI, 0, L - RI, B - RI))
         tr = xy(fl, Z_TR0, Z_TR1)
         for t_ in tr_teile: tr = tr.fuse(t_)
-        kanal = SWEEP.intersection(fl.buffer(1.0))
+        # 29.11. (Johann): ueber dem ganzen Laschenweg (Ruhelage bis ganz ausgefahren) oben offen -> Schieber von oben einlegbar,
+        # auch wenn der Traeger schon verschraubt ist; die Laschen laufen in einer nach oben offenen Gasse (0,5 mm Luft je Seite)
+        kanal = SWEEP.buffer(0.5).intersection(fl.buffer(1.0))
         if not kanal.is_empty:
-            for g_ in (getattr(kanal, "geoms", None) or [kanal]): tr = tr.cut(xy(g_, Z_TR1 - 0.05, Z_TR1 + 0.6))   # Durchgang der Schieberlaschen
+            for g_ in (getattr(kanal, "geoms", None) or [kanal]):
+                if g_.area > 0.01: tr = tr.cut(xy(g_, Z_TR1 - 0.05, Z_KUL[1] + 3.0))
         for g_ in tr_lang: tr = tr.cut(xy(g_, Z_TR0 + 0.6, Z_TR1 + 0.5))
         n_ok = 0
         for j, (xs_, ys_, zt_, vs_, (lo_, hi_)) in enumerate(tr_schr):
