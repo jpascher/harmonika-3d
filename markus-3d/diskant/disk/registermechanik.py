@@ -26,7 +26,7 @@ L_HEB, R_RAST = 80.0, 72.0                                      # Hebellaenge (D
 T_HEB, T_RB, LUFT_DECKEL = 2.0, 1.5, 0.5                       # Hebel 2 mm, Rastbogen/Scheibe 1,5 mm, Luft
 R_STIFT, Z_P2, R_GRIFF, R_RAST2 = 71.5, -75.0, 27.0, 22.0       # Stift am oberen Hebel, Drehpunkt Bedienhebel (Z), Griff, Rasten
 D_SCHR, DK_SCHR, HK_SCHR = 1.4, 2.6, 1.0                        # Schrauben M1,4 (POM-Teile, Rastbogen)
-VERST_LOECHER, SPAET = [], []                                   # Loecher in Teilen, die erst nach hebel.py entstehen
+VERST_LOECHER, SPAET, VERST_TASCHEN = [], [], []                                   # Loecher in Teilen, die erst nach hebel.py entstehen
 D_WELLE, D_STIFT = 5.0, 3.0
 # Kurbel / Querschieber
 R_KUR = 19.0                                                    # Kurbelradius (Zapfen bei Z 12,5 in der Mitte)
@@ -48,12 +48,12 @@ if KNICK:
     Y_QS, Z_QS = (4.7, 7.7), (34.0, 44.0)                       # Querschieber oben an der Rueckwand
     if REG_HEBEL == "knick_a": Z_WH = (28.5, 30.0)
 # Leiste / Kulisse
-Z_LEI = (5.55, 7.55); B_LEI = 5.6                               # Leiste direkt auf den Schieberlaschen (Z 5,0-5,5)
-Z_BUND = 10.0                                                   # Bolzen D3 bis hier, darueber Zapfen D1
-Z_KUL = (11.5, 12.5)                                            # Kulissenblech Messing 1 mm (ueber den Schraubenkoepfen auf der Verstaerkungsleiste, Z 9-11)
+Z_LEI = (5.55, 7.05); B_LEI = 5.6                               # Leiste Messing 1,5 mm direkt auf den Schieberlaschen, Bolzen eingepresst (niedrig gegen Kippen)
+Z_BUND = 7.05                                                   # Bolzen D3 bis Leistenoberkante, darueber Zapfen D1
+Z_KUL = (7.15, 8.15)                                            # Kulissenblech Messing 1 mm direkt auf der Leiste (Verstaerkungsleiste an den Enden abgesenkt)
 R_LAGER, R_ZAPFEN, NUT_B = 1.5, 0.5, 3.1                        # Kugellager 681 (3x1x1), Nutbreite
-Z_BOLZEN0 = 3.0                                                 # Bolzen D3 durch den Schieber bis ins Langloch des POM-Traegers (29.11.)
-Z_TR0, Z_TR1 = 2.0, 5.0                                         # POM-Traeger: 2 mm in den Boden eingelassen, buendig mit dem Leder (Schieber liegen darauf)
+Z_BOLZEN0 = 3.8                                                 # Bolzen D3 durch den Schieber bis ins Langloch des POM-Traegers (29.11.)
+Z_TR0, Z_TR1 = 3.0, 5.0                                         # POM-Traeger: 1 mm in den Boden eingelassen, buendig mit dem Leder (Schieber liegen darauf)
 RAND_KUL = 1.45                                                 # Steg ausserhalb der Nuten
 KIN = {}
 
@@ -148,7 +148,7 @@ def teile(INSTR, L, RI, B, box):
     th0 = TH0
 
     # ---- aussen (Hebel, Abstandsbuchse, Rastbogen, Welle) erst in aussen(), wenn die Griffstock-Abdeckung steht
-    VERST_LOECHER.clear(); SPAET.clear()
+    VERST_LOECHER.clear(); SPAET.clear(); VERST_TASCHEN.clear()
 
     # ---- Welle mit Buchse durch die Rueckwand, innen Kurbel mit Zapfen
     if not KNICK:
@@ -269,7 +269,7 @@ def teile(INSTR, L, RI, B, box):
         # Schieberlaschen und Langloechern fuer die Bolzen, darauf die kurzen Endfuehrungen der Leiste und die langen
         # Kulissenschienen; vorne verlaengert und dort mit dem Boden verschraubt
         gx = (bx[0] + 0.7, bx[1] - 0.5) if nm == "B" else (ax[0] + 0.5, ax[1] - 0.5)
-        ztop_f = Z_KUL[0] - 0.3
+        ztop_f = Z_KUL[0] - 0.05                                     # Endfuehrungen oben offen, die Kulisse haelt die Leiste
         tr_teile, tr_flaeche, tr_wz, tr_schr = [], [], [], []
         for nm2, (y0_, y1_, p0, p1) in (("hinten", (max(ly0 - 5.5, 47.3), ly0 + 3.0, ly0 - 0.2, ly0 + 3.2)), ("vorne", (ly1 - 3.0, ly1 + 5.5, ly1 - 3.2, ly1 + 0.2))):
             tr_teile.append(box(gx[0], gx[1], y0_, y1_, Z_TR1 - 0.01, ztop_f).cut(box(gx[0] - 1, gx[1] + 1, p0, p1, Z_LEI[0] - 0.2, Z_LEI[1] + 0.2)))
@@ -304,6 +304,10 @@ def teile(INSTR, L, RI, B, box):
         s_kul = xy(kul, *Z_KUL).fuse(_stift_lager(cq, xk[nm], yst, Z_KUL[1] - 0.01, Z_WH[1] + 0.6))
         out.append((f"Register_Kulisse_{nm}", s_kul, "Messing"))
         KIN[nm] = dict(ky0=ky0, ky1=ky1, kx=kx0)
+        # Verstaerkungsleiste unter dem Kulissenlappen absenken (Tasche, Boden Z_KUL - 0,4)
+        tz_ = Z_KUL[0] - 0.4
+        VERST_TASCHEN.append(((kx0[0] - 0.5, RI, kx0[1] + 0.5, 47.5), tz_))
+        VERST_LOECHER.append(box(kx0[0] - 0.5, kx0[1] + 0.5, RI - 1, 47.5, tz_, 9.5))
         # Fuehrungsschienen an den Blechkanten (Winkel mit Auflage und Niederhalter), nur ueber dem Bodenleder (Y >= 47,5)
         yv = B - RI
         aussen = (RI, kx0[0]) if nm == "B" else (kx0[1], L - RI)
@@ -316,7 +320,9 @@ def teile(INSTR, L, RI, B, box):
                 wand = (xa + 0.3, xb) if not inn else (xa, xb - 0.3)
                 led = (xa - 0.4, xa + 0.3) if not inn else (xb - 0.3, xb + 0.4)
             f_ = box(*wand, yy0, yy1, Z_TR1 - 0.01, Z_KUL[1] + 1.0)
-            f_ = f_.fuse(box(*led, yy0, yy1, Z_BUND, Z_KUL[0] - 0.1)).fuse(box(min(wand[0], led[0]), max(wand[1], led[1]), yy0, yy1, Z_KUL[1] + 0.2, Z_KUL[1] + 1.0))
+            for ya_, yb_ in ((yy0, ly0 - 0.5), (ly1 + 0.5, yy1)):        # Auflage nur ausserhalb der Leiste (dort traegt die Leiste)
+                if yb_ - ya_ > 1.0: f_ = f_.fuse(box(*led, ya_, yb_, Z_TR1 + 0.6, Z_KUL[0] - 0.05))
+            f_ = f_.fuse(box(min(wand[0], led[0]), max(wand[1], led[1]), yy0, yy1, Z_KUL[1] + 0.2, Z_KUL[1] + 1.0))
             tr_flaeche.append(sbox(min(wand[0], led[0]), yy0, max(wand[1], led[1]), yy1))
             n_s = max(2, int((yy1 - yy0) // 35.0) + 1)
             xw = (wand[0] + wand[1]) / 2 if wand[1] - wand[0] < 3.0 else (wand[0] + 1.6 if (nm == "B") != inn else wand[1] - 1.6)
@@ -341,7 +347,7 @@ def teile(INSTR, L, RI, B, box):
         out.append((f"Register_Fuehrungstraeger_{nm}", tr, "POM"))
         tasche = xy(fl.buffer(0.1), Z_TR0, 4.01)
         schnitte += [("Diskantboden", tasche), ("Bodenleder", xy(fl.buffer(0.1), 3.99, 5.01))]
-        print(f"   Fuehrungstraeger {nm}: ein POM-Teil (Platte Z {Z_TR0:g}-{Z_TR1:g}, 2 mm im Boden), Endfuehrungen und Schienen angeformt, {n_ok} Schrauben M1,4")
+        print(f"   Fuehrungstraeger {nm}: ein POM-Teil (Platte Z {Z_TR0:g}-{Z_TR1:g}, {4.0 - Z_TR0:g} mm im Boden), Endfuehrungen und Schienen angeformt, {n_ok} Schrauben M1,4")
 
     KIN.update(XM=XM, piv=piv, G=G, sa=sa, sb=sb, L=L)
     print(f"   Registerhebel: Welle X {XM:.1f} Z {Z_W:.1f} durch die Rueckwand, Hebel {L_HEB:.0f} mm, Rasten bei "

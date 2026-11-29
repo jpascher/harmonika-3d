@@ -1076,6 +1076,23 @@ if JP and globals().get("INSTR") is not None:
         for j_, x_ in enumerate(_xs):
             GS_LOECHER.append((x_, y_, n_, _bs(cq.Vector(x_, y_, T_BODEN + 5.0), cq.Vector(0, 0, -1), T_BODEN + 5.0 + _T_GS,
                                                 f"Schraube_Griffstock_{n_}_{'links' if j_ == 0 else 'rechts'}")))
+    SENK_GS = []
+    if globals().get("SCHIEBER"):     # 29.11. (Johann): mit Registerschiebern Senkkopf, buendig mit der Verstaerkungsleiste
+        _zt = T_BODEN + 5.0
+        _neu = []
+        for n_, s_, f_ in teile:
+            if n_.startswith("Schraube_Griffstock_"):
+                _bb = s_.BoundingBox(); x_, y_ = (_bb.xmin + _bb.xmax) / 2, (_bb.ymin + _bb.ymax) / 2
+                _hk = (DK_BS - D_BS) / 2                                   # 90-Grad-Senkung
+                _zt = T_BODEN + 5.0
+                for (x0_, y0_, x1_, y1_), zf_ in getattr(globals().get("REGMECH"), "VERST_TASCHEN", []):
+                    if x0_ <= x_ <= x1_ and y0_ <= y_ <= y1_: _zt = zf_       # in der abgesenkten Tasche
+                s_ = cq.Solid.makeCone(D_BS / 2, DK_BS / 2, _hk, cq.Vector(x_, y_, _zt - _hk), cq.Vector(0, 0, 1)).fuse(
+                    cq.Solid.makeCylinder(D_BS / 2, _zt - _hk - (_bb.zmin), cq.Vector(x_, y_, _bb.zmin)))
+                SENK_GS.append(cq.Solid.makeCone(D_BS / 2 + 0.05, DK_BS / 2 + 0.05 + 0.1, _hk + 0.1, cq.Vector(x_, y_, _zt - _hk - 0.05), cq.Vector(0, 0, 1)))
+            _neu.append((n_, s_, f_))
+        teile = _neu
+        print(f"Griffstock-Schrauben: {len(SENK_GS)} als Senkkopf (Registerschieber, Kulissen ueber der Verstaerkungsleiste)")
     print("Griffstock-Schrauben von unten:", [(round(x_, 1), round(y_, 1), n_) for x_, y_, n_, w_ in GS_LOECHER],
           {n_: round(d_, 1) for n_, (y_, d_) in _yt.items()}, "mm Fleisch neben dem Schaft")
     _gsl = [w_ for x_, y_, n_, w_ in GS_LOECHER]
@@ -1256,6 +1273,7 @@ if FEDERN:
     print(f"Kunststoffteil: {len(RASTKERBEN)} Rastmarken an der hinteren Kante (2 lang, 0,5 tief, 0,8 breit, in Flucht mit den Hebeln)")
 teile.append(("Dreieckleiste", dre, "Griffstock"))
 verst = schneide(verst, loch_b + [cq.Solid.makeCylinder(1.5, 7.0, cq.Vector(x_, y_, T_BODEN - 1.0), cq.Vector(0, 0, 1)) for x_, y_, n_, w_ in GS_LOECHER])
+if globals().get("SENK_GS"): verst = schneide(verst, SENK_GS)
 # 28.11.: Stimmstocksohlen, die in die Leiste ragen (Registerschieber, Reihe 4 geneigt), freischneiden (0,5 mm Luft)
 for _vn, _vs, _vf in teile:
     if _vn.startswith("Stimmstock") and _vn.endswith("_Sohle"):
