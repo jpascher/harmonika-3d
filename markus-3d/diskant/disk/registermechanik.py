@@ -648,7 +648,7 @@ def _knick_aussen(teile, a_, b_):
     # Federdraht-Raste (Platzhalter): Draht D0,6 in einer Nut auf der Hebeloberseite unter dem Buegel, Rastkerben radial im Buegel
     nut_f = drehe(sbox(-0.35, -S_BG - 5.0, 0.35, -S_BG + 5.0), th0)
     s_heb = s_heb.cut(platte(nut_f, D_HEB[0] - 0.01, D_HEB[0] + 0.6))
-    teile.append(("Registerhebel_Rastfeder", platte(drehe(sbox(-0.3, -S_BG - 4.8, 0.3, -S_BG + 4.8), th0), D_HEB[0] + 0.01, D_HEB[0] + 0.6), "Federstahl"))
+    teile.append(("Registerhebel_Rastfeder", platte(drehe(sbox(-0.3, -S_BG - 4.8, 0.3, -S_BG + 4.8), th0), D_HEB[0] + 0.01, D_HEB[0] + 0.6), "Stahl"))
     # Knopf (kleiner Kurbelknopf) mit Schraube M3 von oben in den Hebel
     kx0_, ks0_ = drehe(Point(0, -R_KN), th0).coords[0]
     pk_ = P + x_ * kx0_ + u_ * ks0_
