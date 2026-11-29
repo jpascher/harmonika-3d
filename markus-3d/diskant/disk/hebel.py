@@ -658,6 +658,7 @@ if globals().get("INSTR") is not None:
     def _umlegen(xs):
         xs = sorted(set(round(x_ + 335.0, 2) for x_ in xs))
         r_ = min(_MK, key=lambda r_: abs(((xs[0] - _MK[r_][0] + 10.0) % 20.0) - 10.0))   # Reihe ueber die Lage im 20er-Raster
+        if r_ not in HEBEL_X: return []                    # 29.11.: Instrument ohne diese Reihe (Strasser: ohne Stufe 1)
         kn = sorted(HEBEL_X[r_])
         if len(xs) == 1:                                   # Einzeltasche: gleicher Platz in der Reihe (vom Ende gezaehlt)
             j_ = round((xs[0] - _MK[r_][0]) / 20.0) - (_MK[r_][1] - 1)

@@ -724,9 +724,9 @@ if SCHIEBER and INSTR is not None and INSTR["choerig"] == 3:
             s_ = s_.mirror("YZ") if d == 1 else s_
             return s_.translate(cq.Vector((x_w - d * 0.8) - d * (0 - u_min), yt, zt))
         neig = lambda s_, yt=yt, zt=zt, A_=A_: s_.rotate(cq.Vector(0, yt, zt), cq.Vector(1, yt, zt), -A_)
-        teile.append((f"Schieber_{reihe}", neig(platz(flach).fuse(platz(schenkel))), "Stahl"))
-        for i, u in enumerate((-30.0 + 3.5, -15.0 + 3.5)):
-            sr_ = neig(schraube(welt(u), yt, zt + T_SB, 12.0, 5.5))
+        teile.append((f"Schieber_{reihe}", platz(flach).fuse(platz(schenkel)), "Stahl"))      # Stockoberkante ist waagrecht, nichts kippen
+        for i, u in enumerate((-30.0 + 3.2, -15.0 + 3.2)):      # 0,3 mm vor dem Langlochende
+            sr_ = schraube(welt(u), yt, zt + T_SB, 12.0, 5.5)
             teile.append((f"Schraube_Schieber_{reihe}_{i+1}", sr_, "Schraube"))
             n_st2, s_st2, f_st2 = teile[i_st]; teile[i_st] = (n_st2, s_st2.cut(sr_), f_st2)       # vorgebohrt
         if zt + T_SB > Z_LE0 - 0.1:                              # Riegel liegt hoeher als die Leistenunterkante: Ausnehmung in der Leiste
@@ -734,7 +734,7 @@ if SCHIEBER and INSTR is not None and INSTR["choerig"] == 3:
             if n_le in _leiste:
                 j_ = _leiste[n_le]; nl_, sl_, fl2_ = teile[j_]
                 xa_, xb_ = sorted((x_w - d * (T_LE + 0.5), x_w - d * 0.5))
-                teile[j_] = (nl_, sl_.cut(neig(box(xa_, xb_, yt - 6.0, yt + 6.0, zt - 0.2, zt + T_SB + 0.4))), fl2_)
+                teile[j_] = (nl_, sl_.cut(box(xa_, xb_, yt - 6.0, yt + 6.0, zt - 0.2, zt + T_SB + 0.4)), fl2_)
     print("Stimmstock-Verlaengerung (Reihe, Seite, Unterkante Z):", _ext_info)
 
 # ---------------- Verdeck (aussen, Z < 0) ----------------
