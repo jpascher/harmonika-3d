@@ -14,7 +14,7 @@ from shapely.ops import unary_union
 from shapely.affinity import translate
 
 T_SCH = 0.5                       # Schieberstaerke (Epoxy)
-SW, ST = 3.05, 6.0                # Rastschlitz Breite/Tiefe (28.11.: 3,05 fuer den Nietbolzen D3 der Leiste)
+SW, ST = 1.05, 6.0                # Rastschlitz Breite/Tiefe (29.11.: 1,05 fuer den Passstift D1 der Leiste)
 C_GAP = 0.325                     # Luft an den Zahnanschlaegen in den Registern -MR und L-R
 TOL = 1.0                         # Fenster um die Rasten
 FREI = 1.6 + 1.0                  # halbe Schlitzbreite + Luft zum Stimmstockende (Hebel von oben)

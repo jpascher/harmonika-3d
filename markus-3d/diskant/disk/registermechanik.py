@@ -58,7 +58,8 @@ Z_LEI = (5.55, 7.05); B_LEI = 5.6                               # Leiste Messing
 Z_BUND = 7.05                                                   # Bolzen D3 bis Leistenoberkante, darueber Zapfen D1
 Z_KUL = (7.15, 8.15)                                            # Kulissenblech Messing 1 mm direkt auf der Leiste (Verstaerkungsleiste an den Enden abgesenkt)
 R_LAGER, R_ZAPFEN, NUT_B = 1.5, 0.5, 3.1                        # Kugellager 681 (3x1x1), Nutbreite
-Z_BOLZEN0 = 3.8                                                 # Bolzen D3 durch den Schieber bis ins Langloch des POM-Traegers (29.11.)
+Z_BOLZEN0 = 4.4                                                 # Passstift D1 x 4 (Z 4,4-8,4): Langloch im POM-Traeger, Schieberschlitz, Leiste (eingepresst), Lager 681
+D_PASS, L_PASS = 1.0, 4.0
 Z_TR0, Z_TR1 = 3.0, 5.0                                         # POM-Traeger: 1 mm in den Boden eingelassen, buendig mit dem Leder (Schieber liegen darauf)
 RAND_KUL = 1.45                                                 # Steg ausserhalb der Nuten
 KIN = {}
@@ -306,15 +307,18 @@ def teile(INSTR, L, RI, B, box):
         if nm == "B": xs0, ys = sb + RB[0], [s["ylo"] - 2.0 for s in S]
         else: xs0, ys = sa + RA[0], [s["ylo"] - 4.7 for s in S]
         ly0, ly1 = min(ys) - 4.5, max(ys) + 4.5
+        # 29.11. (Johann): Leiste und Anschlaege ueber die Schieber hinaus (vorne und hinten 1 mm Luft zur Schieberkante),
+        # damit Endfuehrungen und Schrauben neben den Schiebern liegen und die Schieber von oben einlegbar bleiben
+        _yy = [b_ for su_, Ap_, Bp_, a_, bb_ in U for b_ in ((Bp_ if nm == "B" else Ap_).bounds[1], (Bp_ if nm == "B" else Ap_).bounds[3])]
+        ly0, ly1 = min(ly0, min(_yy) - 1.0), max(ly1, max(_yy) + 1.0)
         lei = box(xs0 - B_LEI / 2, xs0 + B_LEI / 2, ly0, ly1, *Z_LEI)
-        for y_ in ys: lei = lei.cut(zyl(D_STIFT / 2, (xs0, y_, Z_LEI[0] - 1), (0, 0, 1), 5))
+        for y_ in ys: lei = lei.cut(zyl(D_PASS / 2, (xs0, y_, Z_LEI[0] - 1), (0, 0, 1), 5))      # Passstift eingepresst
         out.append((f"Register_Leiste_{nm}", lei, "Messing"))
         hub = (max(RB) - min(RB)) if nm == "B" else (max(RA) - min(RA))
         xlo = (sb + min(RB)) if nm == "B" else (sa + min(RA))
         for i, y_ in enumerate(ys):
-            bol = zyl(D_STIFT / 2, (xs0, y_, Z_BOLZEN0), (0, 0, 1), Z_BUND - Z_BOLZEN0).fuse(
-                zyl(R_ZAPFEN, (xs0, y_, Z_BUND - 0.01), (0, 0, 1), Z_KUL[1] + 0.3 - Z_BUND))
-            out.append((f"Register_Leiste_{nm}_Bolzen_{i+1}", bol, "Stahl"))
+            bol = zyl(D_PASS / 2, (xs0, y_, Z_BOLZEN0), (0, 0, 1), L_PASS)
+            out.append((f"Register_Leiste_{nm}_Passstift_{i+1}", bol, "Stahl"))
             lag = zyl(R_LAGER, (xs0, y_, Z_KUL[0]), (0, 0, 1), 1.0).cut(zyl(R_ZAPFEN + 0.01, (xs0, y_, Z_KUL[0] - 1), (0, 0, 1), 3))
             out.append((f"Register_Leiste_{nm}_Lager_{i+1}", lag, "Stahl"))
         # 29.11. (Johann): je Seite EIN POM-Traeger - Grundplatte (2 mm in den Boden eingelassen) mit Aussparungen fuer die
@@ -331,7 +335,7 @@ def teile(INSTR, L, RI, B, box):
         y_vorn = ly1 + 12.0                                          # Verlaengerung nach vorne zum Verschrauben
         tr_schr += [(gx[0] + 3.0, ly1 + 8.75, Z_TR1, True, (ly1 + 6.5, y_vorn - 1.5)), (gx[1] - 3.0, ly1 + 8.75, Z_TR1, True, (ly1 + 6.5, y_vorn - 1.5))]
         tr_flaeche.append(sbox(gx[0] - 0.7, max(ly0 - 5.5, 47.3), gx[1] + 0.5, y_vorn))
-        tr_lang = [sbox(xlo - D_STIFT / 2 - 0.2, y_ - D_STIFT / 2 - 0.2, xlo + hub + D_STIFT / 2 + 0.2, y_ + D_STIFT / 2 + 0.2) for y_ in ys]
+        tr_lang = [sbox(xlo - D_PASS / 2 - 0.2, y_ - D_PASS / 2 - 0.2, xlo + hub + D_PASS / 2 + 0.2, y_ + D_PASS / 2 + 0.2) for y_ in ys]
         y_fuehr_ende = ly0 + 3.6
 
         # Kulissenblech: Nuten aus der Bewegung (Bolzen X ueber th, Blech Y ueber th), Lage bei th0
