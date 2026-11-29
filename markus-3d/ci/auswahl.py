@@ -11,7 +11,7 @@ LISTEN = {"teil": ["bass", "diskant"], "bass_variante": ["markus", "marie38", "e
           "griffstock": ["standard", "traditionell", "kugellager", "kolben", "kolben12", "winkel", "winkel_ital"],
           "knoepfe": ["50", "44", "46", "48", "52", "54"], "abstand": ["20", "19", "18"]}
 STANDARD = {"teil": "bass", "bass_variante": "markus", "teilung": "standard", "laenge": "", "breite": "", "instrument": "markus",
-            "griffstock": "standard", "knoepfe": "50", "abstand": "", "hebel": "", "platten": "", "belegung": "", "vorschau": "ja", "registerschieber": "", "klappenteilung": ""}
+            "griffstock": "standard", "knoepfe": "50", "abstand": "", "hebel": "", "platten": "", "belegung": "", "vorschau": "ja", "registerschieber": "", "klappenteilung": "", "nur_register": ""}
 # Feldtitel im Issue-Formular (.github/ISSUE_TEMPLATE/modell_anfrage.yml) -> Feld
 TITEL = {"Teil": "teil", "Bass: Bassteil": "bass_variante", "Bass: Knopfteilung": "teilung",
          "Bass: Gehäuselänge (nur Markus-Bass, mm)": "laenge", "Gehäuselänge (mm)": "laenge", "Gehäusebreite (mm)": "breite", "Bass: Belegung (nur v340)": "belegung", "Bass: Belegung (nicht beim Markus-Bass)": "belegung", "Bass: Belegung": "belegung",
@@ -86,10 +86,11 @@ def pruefe(w):
     if a["laenge"] or a["breite"]:
         a["titel"] += ", Gehaeuse" + (f' L {a["laenge"]}' if a["laenge"] else "") + (f' B {a["breite"]}' if a["breite"] else "")
     # 28.11.2026: Registerschieber (nur Diskant Markus 3-choerig); Laenge ergibt sich dann aus dem kuerzesten Einbau
-    a["schieber"] = "1" if a.get("registerschieber", "").lower() in ("1", "ja", "true", "yes") else ""
+    a["nur_register"] = "1" if a.get("nur_register", "").lower() in ("1", "ja", "true", "yes") else ""
+    a["schieber"] = "1" if a.get("registerschieber", "").lower() in ("1", "ja", "true", "yes") or a["nur_register"] else ""
     if a["schieber"]:
         if a["teil"] != "diskant" or a["instrument"] != "markus": raise ValueError("Registerschieber gibt es nur beim Diskant Markus (3-choerig)")
-        a["titel"] += ", Registerschieber"
+        a["titel"] += ", Registerschieber" + (", nur Registermechanik" if a["nur_register"] else "")
         if a.get("klappenteilung"):
             try: kt_ = float(a["klappenteilung"].replace(",", "."))
             except ValueError: raise ValueError(f"Klappenteilung '{a['klappenteilung']}' ist keine Zahl")
@@ -119,7 +120,7 @@ def main():
         grund = " ".join(str(e).split())
         print("Auswahl ungueltig:", grund)
         out.write("ok=nein\n"); out.write(f"grund={grund}\n"); return
-    for k in ("teil", "variante", "teilung", "laenge", "breite", "vorschau", "platten", "belegung", "titel", "sammel", "schieber", "klappenteilung"):
+    for k in ("teil", "variante", "teilung", "laenge", "breite", "vorschau", "platten", "belegung", "titel", "sammel", "schieber", "klappenteilung", "nur_register"):
         out.write(f"{k}={a[k]}\n")
     out.write("ok=ja\n")
     print("Auswahl:", json.dumps({k: a[k] for k in ("teil", "variante", "teilung", "laenge", "breite", "vorschau", "platten", "belegung")}, ensure_ascii=False))

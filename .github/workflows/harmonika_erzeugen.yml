@@ -72,6 +72,10 @@ on:
         description: "Diskant Markus mit Registerschiebern: Tripelteilung in mm (26.25 = Platten 16 + 1,5 Fuge; 24 = Platten 16 ohne Fuge), leer = 26.25"
         type: string
         default: ""
+      nur_register:
+        description: "Nur Registermechanik (Name Register_Markus): Boden, Stimmstoecke ohne Platten, Rahmen hinten, Griffstock-Abdeckung, Registerteile"
+        type: boolean
+        default: false
       vorschau:
         description: "Vorschau (GLB + Bild) erzeugen"
         type: boolean
@@ -105,6 +109,7 @@ jobs:
       belegung: ${{ steps.p.outputs.belegung }}
       schieber: ${{ steps.p.outputs.schieber }}
       klappenteilung: ${{ steps.p.outputs.klappenteilung }}
+      nur_register: ${{ steps.p.outputs.nur_register }}
       titel: ${{ steps.p.outputs.titel }}
       schon: ${{ steps.s.outputs.schon }}
     steps:
@@ -154,6 +159,7 @@ jobs:
           IN_VORSCHAU: ${{ inputs.vorschau }}
           IN_REGISTERSCHIEBER: ${{ inputs.registerschieber }}
           IN_KLAPPENTEILUNG: ${{ inputs.klappenteilung }}
+          IN_NUR_REGISTER: ${{ inputs.nur_register }}
         run: python3 markus-3d/ci/auswahl.py
       - name: Schon gerechnet?
         id: s
@@ -238,6 +244,7 @@ jobs:
           BELEGUNG: ${{ needs.auswahl.outputs.teil == 'bass' && needs.auswahl.outputs.belegung || '' }}
           SCHIEBER: ${{ needs.auswahl.outputs.schieber }}
           KLAPPENTEILUNG: ${{ needs.auswahl.outputs.klappenteilung }}
+          NUR_REGISTER: ${{ needs.auswahl.outputs.nur_register }}
         run: xvfb-run -a python3 markus-3d/ci/erzeuge_ci.py "$TEIL" "$VARIANTE" "$TEILUNG" "$LAENGE" ergebnis "$VORSCHAU"
       - name: Protokoll bei Fehler sichern
         if: failure()

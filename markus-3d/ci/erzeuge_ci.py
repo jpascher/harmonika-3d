@@ -111,10 +111,19 @@ def main():
             if _kt: _t = _re.sub(r"^klappenteilung\s*=.*$", f"klappenteilung = {_kt}", _t, count=1, flags=_re.M)
             liste = os.path.join(aus, "tastenliste_registerschieber.txt"); open(liste, "w", encoding="utf-8").write(_t)
         roh = os.path.join(aus, "diskant_roh")
+        nur_reg = os.environ.get("NUR_REGISTER") == "1"     # 29.11.2026 (Johann): nur Registermechanik zum Ansehen
+        if nur_reg:
+            os.environ["NUR"] = (r"^(Diskantboden|Bodenleder|Verstaerkungsleiste_innen|Rahmen_hinten|Griffstock_Abdeckung|Stimmstock_|"
+                                 r"Register|Schraube_Griffstock|Schraube_Boden_Dreieck)")
         lauf([py, "erzeuge.py", liste, roh, "ci"], os.path.join(M3D, "diskant", "disk"), log)
         modell = glob.glob(os.path.join(roh, "Diskantteil_*_ci.step"))[0]
         neu_ = masse_anpassen(modell, "diskant", os.environ.get("BREITE", ""), "", log, roh)
         if neu_ != modell: os.remove(modell); modell = neu_
+        if nur_reg:
+            neu_ = os.path.join(roh, "Register_Markus.step")
+            os.rename(modell, neu_)
+            if os.path.exists(modell + ".kollision.json"): os.rename(modell + ".kollision.json", neu_ + ".kollision.json")
+            modell = neu_
         name = os.path.basename(modell)[:-5]
         lauf([py, os.path.join(HIER, "platten_dxf.py"), modell, os.path.join(roh, "Fraesteile_2D"), "--teil", "diskant"], HIER, log)
         shutil.copy(liste, os.path.join(roh, "tastenliste.txt"))
