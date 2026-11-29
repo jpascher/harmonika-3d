@@ -951,6 +951,8 @@ if globals().get("KUGEL_FREI") and os.environ.get("VERDECK_FREISCHNEIDEN"):
             if v0_ - s_.Volume() > 0.01: print(f"Kugellager: {n_} fuer die Hebel freigeschnitten {v0_ - s_.Volume():.1f} mm3")
         _neu_v.append((n_, s_, f_))
     teile = _neu_v
+if globals().get("REGMECH"):     # 29.11.: Registerhebel aussen an der Griffstock-Abdeckung, Schraubloecher Verstaerkungsleiste
+    teile = REGMECH.aussen(teile, box)
 # ---- Kollisionspruefung (KOLLISION=1): Teile, die von der Tastenliste abhaengen, gegen alle anderen ----
 if os.environ.get("KOLLISION") == "1":
     import re as _rek, json as _jk

@@ -1,7 +1,7 @@
 # Betaetigung der Registerschieber mit EINEM Daumenhebel - Direktantrieb ueber Kulissen (28.11.2026, Johann)
 #
-# Aussen: Hebel (gekroepft) auf einer Welle durch die hintere Gehaeusewand (Rahmen_hinten), in der Mitte; Rastblech mit
-#         6 Kerben am Griffstockdeckel, Raststift am Hebel.
+# Aussen: Hebel (gekroepft) auf einer Welle durch die hintere Gehaeusewand (Rahmen_hinten), in der Mitte; Rastbogen mit
+#         6 Kerben auf die schraege Griffstock-Abdeckung geschraubt, Raststift am Hebel; Hebel gerade (29.11.).
 # Innen:  Kurbel auf der Welle (Radius R_KUR) mit Kurbelzapfen in einem senkrechten Schlitz des Querschiebers
 #         (Kreuzschleife): der Querschieber laeuft entlang der Rueckwand in X (auf der Verstaerkungsleiste gefuehrt).
 #         An beiden Enden je ein Winkelhebel (Drehpunkt senkrecht, Arm 1 zum Querschieber, Arm 2 zum Kulissenblech)
@@ -15,7 +15,7 @@
 import math
 from shapely.geometry import Point, Polygon, LineString, box as sbox
 from shapely.ops import unary_union
-from shapely.affinity import rotate as srot
+from shapely.affinity import rotate as srot, translate as shtrans
 import registerschieber as rs
 
 FOLGE = [(0, 0), (1, 0), (1, 1), (0, 1), (0, 2), (1, 2)]      # (A-Index, B-Index) je Rast
@@ -23,8 +23,9 @@ TH_END, UEBER = 25.0, 2.0                                       # erste/letzte R
 RAND, RAMPE = 0.04, 0.08                                        # Raststueck je Seite / weicher Uebergang (Anteil je Schritt)
 Z_W = 31.5                                                      # Wellenhoehe
 L_HEB, R_RAST = 80.0, 72.0                                      # Hebellaenge (Daumen), Radius der Rastkerben
-Y_HEB = (-22.5, -20.5); Y_RB = (-19.5, -17.4)
-Y_HEB_OBEN = (-3.0, -1.5); Y_NABE = (-6.0, -3.0); R_KROEPF = 26.0
+T_HEB, T_RB, LUFT_DECKEL = 2.0, 1.5, 0.5                       # Hebel 2 mm, Rastbogen 1,5 mm, Luft Hebelende/Deckel
+D_SCHR, DK_SCHR, HK_SCHR = 1.4, 2.6, 1.0                        # Schrauben M1,4 (POM-Teile, Rastbogen)
+VERST_LOECHER, SPAET = [], []                                   # Loecher in Teilen, die erst nach hebel.py entstehen
 D_WELLE, D_STIFT = 5.0, 3.0
 # Kurbel / Querschieber
 R_KUR = 19.0                                                    # Kurbelradius (Zapfen bei Z 12,5 in der Mitte)
@@ -68,6 +69,16 @@ def verlauf(G, th):
     return RA[a0] + (RA[a1] - RA[a0]) * g, RB[b0] + (RB[b1] - RB[b0]) * g
 
 
+def _schraube(cq, x, y, ztop, zbot, versenkt):
+    """Schraube M1,4 senkrecht von oben: (Schraube, Werkzeug fuer das Teil, Werkzeug fuer den Untergrund)."""
+    V = cq.Vector
+    zk = ztop - HK_SCHR if versenkt else ztop
+    sch = cq.Solid.makeCylinder(D_SCHR / 2, zk - zbot + 0.01, V(x, y, zbot)).fuse(cq.Solid.makeCylinder(DK_SCHR / 2, HK_SCHR - 0.05, V(x, y, zk)))
+    wz = cq.Solid.makeCylinder(D_SCHR / 2 + 0.05, ztop - zbot + 2, V(x, y, zbot - 1))
+    if versenkt: wz = wz.fuse(cq.Solid.makeCylinder(DK_SCHR / 2 + 0.1, HK_SCHR + 2, V(x, y, zk - 0.1)))
+    return sch, wz, cq.Solid.makeCylinder(D_SCHR / 2 + 0.05, ztop - zbot + 2, V(x, y, zbot - 1))
+
+
 def u_qs(th): return R_KUR * math.sin(math.radians(th))                     # Querschieber X
 def phi(th): return math.degrees(math.atan(u_qs(th) / L1))                    # Winkelhebel (CCW +)
 def yd(th, s): return PY + s * LX * u_qs(th) / L1                             # Kulissen-Antriebsstift Y (B: s=-1, A: s=+1)
@@ -105,26 +116,10 @@ def teile(INSTR, L, RI, B, box):
     assert len({namen[(RA[ia], RB[ib])] for ia, ib in FOLGE}) == 6
     th0 = TH0
 
-    # ---- aussen: Hebel (gekroepft), Nabe, Rastblech
-    k0, k1 = Z_W - R_KROEPF, Z_W - R_KROEPF - 2.0
-    oben = unary_union([Point(XM, Z_W).buffer(8.0), sbox(XM - 4.5, k1, XM + 4.5, Z_W)])
-    oben = srot(oben, th0, origin=(XM, Z_W)).difference(Point(XM, Z_W).buffer(D_WELLE / 2 + 0.01))
-    steg = srot(sbox(XM - 4.5, k1, XM + 4.5, k0), th0, origin=(XM, Z_W))
-    unten = srot(unary_union([sbox(XM - 4.5, Z_W - L_HEB, XM + 4.5, k0), Point(XM, Z_W - L_HEB).buffer(9.0)]), th0, origin=(XM, Z_W))
-    s_heb = xz(oben, *Y_HEB_OBEN).fuse(xz(steg, Y_HEB[0], Y_HEB_OBEN[1])).fuse(xz(unten, *Y_HEB))
-    px, pz = richt(th0, R_RAST)
-    s_heb = s_heb.fuse(zyl(1.5, (px, Y_HEB[1] - 0.01, pz), (0, 1, 0), Y_RB[1] - 0.4 - Y_HEB[1]))     # Raststift
-    out.append(("Registerhebel", s_heb, "Stahl"))
-    out.append(("Registerhebel_Nabe", zyl(7.0, (XM, Y_NABE[0], Z_W), (0, 1, 0), Y_NABE[1] - Y_NABE[0])
-                .cut(zyl(D_WELLE / 2 + 0.01, (XM, Y_NABE[0] - 1, Z_W), (0, 1, 0), 30)), "Messing"))
-    w0, w1 = RASTEN[0] - 6.0, RASTEN[-1] + 6.0
-    ring = Polygon([richt(w0 + (w1 - w0) * i / 60, R_RAST) for i in range(61)] +
-                   [richt(w1 - (w1 - w0) * i / 60, R_RAST - 9.0) for i in range(61)])
-    for th in RASTEN: ring = ring.difference(Point(*richt(th, R_RAST)).buffer(1.7))
-    out.append(("Registerhebel_Rastblech", xz(ring, *Y_RB), "Stahl"))
+    # ---- aussen (Hebel, Abstandsbuchse, Rastbogen, Welle) erst in aussen(), wenn die Griffstock-Abdeckung steht
+    VERST_LOECHER.clear(); SPAET.clear()
 
     # ---- Welle mit Buchse durch die Rueckwand, innen Kurbel mit Zapfen
-    out.append(("Registerhebel_Welle", zyl(D_WELLE / 2, (XM, Y_NABE[0], Z_W), (0, 1, 0), Y_KUR[1] - Y_NABE[0]), "Stahl"))
     out.append(("Registerhebel_Buchse", zyl(4.49, (XM, -1.0, Z_W), (0, 1, 0), RI + 1.0)
                 .cut(zyl(D_WELLE / 2 + 0.05, (XM, -2, Z_W), (0, 1, 0), 10)), "Messing"))
     schnitte.append(("Rahmen_hinten", zyl(4.5, (XM, -3.0, Z_W), (0, 1, 0), RI + 4.0)))
@@ -143,6 +138,19 @@ def teile(INSTR, L, RI, B, box):
     piv = {"B": xk["B"] + LX, "A": xk["A"] - LX}
     sgn = {"B": -1, "A": 1}
 
+    # ---- Bereich, den die Schieberlaschen ueberstreichen (Z 5,0-5,5): Schrauben in den Boden muessen daneben liegen
+    _sw = []
+    for s_u, Ap_, Bp_, sa_, sb_ in U:
+        for P_, rr in ((Ap_, RA), (Bp_, RB)):
+            for k_ in range(int((max(rr) - min(rr)) / 0.5) + 1):
+                _sw.append(shtrans(P_, xoff=min(rr) + k_ * 0.5))
+    SWEEP = unary_union(_sw).buffer(0.3)
+    def frei(x_, y_, y_lo, y_hi):
+        for d_ in [0.0] + [v * s_ for v in [0.25 * i for i in range(1, 200)] for s_ in (1, -1)]:
+            if y_lo <= y_ + d_ <= y_hi and not SWEEP.intersects(Point(x_, y_ + d_).buffer(DK_SCHR / 2)):
+                return y_ + d_
+        return None
+
     # ---- Querschieber (Kreuzschleife) mit Fuehrungen auf der Verstaerkungsleiste
     u0 = u_qs(th0)
     qs = box(piv["B"] - 5.0 + u0, piv["A"] + 5.0 + u0, *Y_QS, *Z_QS)
@@ -155,6 +163,11 @@ def teile(INSTR, L, RI, B, box):
     for i, xg in enumerate((XM - 40.0, XM + 40.0)):
         f_ = box(xg - 4, xg + 4, Y_QS[0] - 1.0, Y_QS[1] + 1.0, Z_QS[0] - 1.0, Z_QS[1] + 1.0)
         f_ = f_.cut(box(xg - 5, xg + 5, Y_QS[0] - 0.1, Y_QS[1] + 0.1, Z_QS[0] - 0.1, Z_QS[1] + 0.1))
+        f_ = f_.fuse(box(xg - 4, xg + 4, Y_QS[1] + 1.0, Y_QS[1] + 5.5, Z_QS[0] - 1.0, Z_QS[0] + 0.5))     # Fuss neben dem Querschieber
+        for j, xs_ in enumerate((xg - 2.2, xg + 2.2)):
+            sch, wz, wu = _schraube(cq, xs_, Y_QS[1] + 3.25, Z_QS[0] + 0.5 + HK_SCHR, 9.0 - 4.0, False)
+            f_ = f_.cut(wz); VERST_LOECHER.append(wu)
+            out.append((f"Register_Schraube_Querschieberfuehrung_{i+1}_{j+1}", sch, "Stahl"))
         out.append((f"Register_Fuehrung_Querschieber_{i+1}", f_, "POM"))
 
     # ---- je Seite: Winkelhebel, Leiste mit Bolzen und Lagern, Kulissenblech, Fuehrungen
@@ -174,8 +187,13 @@ def teile(INSTR, L, RI, B, box):
         wh = srot(wh, phi(th0), origin=P)
         out.append((f"Register_Winkelhebel_{nm}", xy(wh, *Z_WH), "Messing"))
         out.append((f"Register_Winkelhebel_{nm}_Achse", zyl(D_STIFT / 2, (P[0], P[1], 9.0), (0, 0, 1), Z_WH[1] + 1.0 - 9.0), "Stahl"))
-        out.append((f"Register_Winkelhebel_{nm}_Lagerbock", zyl(4.0, (P[0], P[1], 9.0), (0, 0, 1), Z_WH[0] - 0.1 - 9.0)
-                    .cut(zyl(D_STIFT / 2 + 0.05, (P[0], P[1], 8.0), (0, 0, 1), 20)), "POM"))
+        lb = zyl(4.0, (P[0], P[1], 9.0), (0, 0, 1), Z_WH[0] - 0.1 - 9.0).fuse(zyl(7.5, (P[0], P[1], 9.0), (0, 0, 1), 1.5))
+        lb = lb.cut(zyl(D_STIFT / 2 + 0.05, (P[0], P[1], 8.0), (0, 0, 1), 20))
+        for j, dx_ in enumerate((-5.75, 5.75)):
+            sch, wz, wu = _schraube(cq, P[0] + dx_, P[1], 10.5 + HK_SCHR, 9.0 - 4.0, False)
+            lb = lb.cut(wz); VERST_LOECHER.append(wu)
+            out.append((f"Register_Schraube_Lagerbock_{nm}_{j+1}", sch, "Stahl"))
+        out.append((f"Register_Winkelhebel_{nm}_Lagerbock", lb, "POM"))
 
         # Leiste mit Nietbolzen (unten D3 im Schieberschlitz, oben Zapfen D1 mit Lager 681)
         if nm == "B": xs0, ys = sb + RB[0], [s["ylo"] - 2.0 for s in S]
@@ -194,9 +212,25 @@ def teile(INSTR, L, RI, B, box):
             out.append((f"Register_Leiste_{nm}_Lager_{i+1}", lag, "Stahl"))
         # Fuehrungen der Leiste an beiden Enden (Tasche haelt die Leiste in Y, laesst sie in X laufen)
         gx = (bx[0] + 0.7, bx[1] - 0.5) if nm == "B" else (ax[0] + 0.5, ax[1] - 0.5)
-        for nm2, (y0_, y1_, p0, p1) in (("hinten", (max(ly0 - 2.0, 47.3), ly0 + 3.0, ly0 - 0.2, ly0 + 3.2)), ("vorne", (ly1 - 3.0, ly1 + 2.0, ly1 - 3.2, ly1 + 0.2))):
-            f_ = box(gx[0], gx[1], y0_, y1_, 5.6, Z_KUL[0] - 0.3).cut(box(gx[0] - 1, gx[1] + 1, p0, p1, Z_LEI[0] - 0.2, Z_LEI[1] + 0.2))
+        ztop_f = Z_KUL[0] - 0.3
+        for nm2, (y0_, y1_, p0, p1) in (("hinten", (max(ly0 - 5.5, 47.3), ly0 + 3.0, ly0 - 0.2, ly0 + 3.2)), ("vorne", (ly1 - 3.0, ly1 + 5.5, ly1 - 3.2, ly1 + 0.2))):
+            f_ = box(gx[0], gx[1], y0_, y1_, 5.6, ztop_f).cut(box(gx[0] - 1, gx[1] + 1, p0, p1, Z_LEI[0] - 0.2, Z_LEI[1] + 0.2))
+            wand = (y0_, p0) if nm2 == "hinten" else (p1, y1_)
+            if wand[1] - wand[0] >= 3.2:
+                orte = [(gx[0] + 3.0, (wand[0] + wand[1]) / 2, ztop_f, True), (gx[1] - 3.0, (wand[0] + wand[1]) / 2, ztop_f, True)]
+            else:                                                       # zu schmal: Fuss zur Stimmstockseite
+                fx = (gx[0] - 14.0, gx[0]) if nm == "A" else (gx[1], gx[1] + 11.0)
+                f_ = f_.fuse(box(fx[0], fx[1], y0_, y1_, 5.6, 7.4))
+                orte = [((fx[0] + fx[1]) / 2, (y0_ + y1_) / 2, 7.4 + HK_SCHR, False)]
+            for j, (xs_, ys_, zt_, vs_) in enumerate(orte):
+                lo_, hi_ = ((wand[0] + 1.4, wand[1] - 1.4) if len(orte) > 1 else (y0_ + 1.4, y1_ - 1.4))
+                ys_ = frei(xs_, ys_, lo_, hi_)
+                if ys_ is None: continue
+                sch, wz, wu = _schraube(cq, xs_, ys_, zt_, 1.0, vs_)
+                f_ = f_.cut(wz); schnitte += [("Diskantboden", wu), ("Bodenleder", wu)]
+                out.append((f"Register_Schraube_Leistenfuehrung_{nm}_{nm2}_{j+1}", sch, "Stahl"))
             out.append((f"Register_Fuehrung_Leiste_{nm}_{nm2}", f_, "POM"))
+        y_fuehr_ende = ly0 + 3.6
 
         # Kulissenblech: Nuten aus der Bewegung (Bolzen X ueber th, Blech Y ueber th), Lage bei th0
         kx0 = bx if nm == "B" else ax
@@ -224,7 +258,7 @@ def teile(INSTR, L, RI, B, box):
         yv = B - RI
         aussen = (RI, kx0[0]) if nm == "B" else (kx0[1], L - RI)
         innen_frei = (kx0[1], kx0[1] + 3.6) if nm == "B" else (kx0[0] - 3.6, kx0[0])
-        for nm2, (xa, xb), (yy0, yy1), inn in (("aussen", aussen, (47.5, yv - 0.5), False), ("innen", innen_frei, (47.5, 115.5), True)):
+        for nm2, (xa, xb), (yy0, yy1), inn in (("aussen", aussen, (47.5, yv - 0.5), False), ("innen", innen_frei, (y_fuehr_ende, 115.5), True)):
             if nm == "B":
                 wand = (xa, xb - 0.1) if not inn else (xa + 0.3, xb)
                 led = (xb - 0.1, xb + 0.6) if not inn else (xa - 0.4, xa + 0.3)
@@ -233,9 +267,17 @@ def teile(INSTR, L, RI, B, box):
                 led = (xa - 0.4, xa + 0.3) if not inn else (xb - 0.3, xb + 0.4)
             f_ = box(*wand, yy0, yy1, 5.6, Z_KUL[1] + 1.0)
             f_ = f_.fuse(box(*led, yy0, yy1, Z_BUND, Z_KUL[0] - 0.1)).fuse(box(min(wand[0], led[0]), max(wand[1], led[1]), yy0, yy1, Z_KUL[1] + 0.2, Z_KUL[1] + 1.0))
+            n_s = max(2, int((yy1 - yy0) // 35.0) + 1)
+            xw = (wand[0] + wand[1]) / 2 if wand[1] - wand[0] < 3.0 else (wand[0] + 1.6 if (nm == "B") != inn else wand[1] - 1.6)
+            for j in range(n_s):
+                ys_ = frei(xw, yy0 + 4.0 + (yy1 - yy0 - 8.0) * j / (n_s - 1), yy0 + 2.0, yy1 - 2.0)
+                if ys_ is None: continue
+                sch, wz, wu = _schraube(cq, xw, ys_, Z_KUL[1] + 1.0 + HK_SCHR, 1.0, False)
+                f_ = f_.cut(wz); schnitte += [("Diskantboden", wu), ("Bodenleder", wu)]
+                out.append((f"Register_Schraube_Schiene_{nm}_{nm2}_{j+1}", sch, "Stahl"))
             out.append((f"Register_Fuehrung_Kulisse_{nm}_{nm2}", f_, "POM"))
 
-    KIN.update(XM=XM, piv=piv, G=G, sa=sa, sb=sb)
+    KIN.update(XM=XM, piv=piv, G=G, sa=sa, sb=sb, L=L)
     print(f"   Registerhebel: Welle X {XM:.1f} Z {Z_W:.1f} durch die Rueckwand, Hebel {L_HEB:.0f} mm, Rasten bei "
           + " / ".join(f"{t:+.1f}" for t in RASTEN) + " Grad; Kurbel R" + f"{R_KUR:g}, Querschieber-Weg {hub_qs:.1f} mm, "
           f"Winkelhebel {L1:g}/{LX:g} (Drehpunkte X {piv['B']:.1f} / {piv['A']:.1f}), Kulissenweg {abs(yd(TH_MAX,1)-yd(TH_MIN,1)):.1f} mm, "
@@ -251,7 +293,7 @@ def _lage(n_, s_, th):
     V = cq.Vector
     th0, XM, G = TH0, KIN["XM"], KIN["G"]
     if n_.startswith("Registerhebel") or n_ == "Register_Kurbel":
-        if n_ in ("Registerhebel_Buchse", "Registerhebel_Rastblech"): return None
+        if n_ == "Registerhebel_Buchse" or n_.startswith("Registerhebel_Rastbogen"): return None
         return s_.rotate(V(XM, 0, Z_W), V(XM, 1, Z_W), -(th - th0))
     if n_ == "Register_Querschieber": return s_.translate(V(u_qs(th) - u_qs(th0), 0, 0))
     for nm in ("B", "A"):
@@ -286,7 +328,7 @@ def wege(INSTR, L, teile, schritt=2.0):
         bb = {n_: s_.BoundingBox() for n_, s_ in lage.items()}
         for n_, s_ in lage.items():
             for nb, sb_, bbb in feste:
-                if n_ == "Registerhebel" and nb == "Registerhebel_Rastblech": continue   # Raststift federt ueber die Rasten
+                if n_ == "Registerhebel" and nb == "Registerhebel_Rastbogen": continue   # Raststift federt ueber die Rasten
                 if not trifft(bb[n_], bbb): continue
                 try: v_ = s_.intersect(sb_).Volume()
                 except Exception: v_ = -1.0
@@ -298,3 +340,75 @@ def wege(INSTR, L, teile, schritt=2.0):
             if v_ > 0.05 or v_ < 0: koll[(a_ + " (Weg)", b_)] = max(koll.get((a_ + " (Weg)", b_), 0.0), round(v_, 2))
     print(f"   Registermechanik Wege: {len(bew)} bewegte Teile, {len(ths)} Stellungen geprueft, {len(koll)} Kollisionen")
     return [(a, b, v) for (a, b), v in koll.items()]
+
+
+def aussen(teile, box):
+    """29.11. (Johann): Hebel gerade, liegt unten an der schraegen Griffstock-Abdeckung an (Abstandsbuchse zum Rahmen);
+    Rastbogen liegt auf der Abdeckung und ist mit 3 Schrauben M1,4 verschraubt. Die Lage der Abdeckung wird gemessen.
+    Ausserdem: Loecher fuer die POM-Schrauben in der Verstaerkungsleiste."""
+    import cadquery as cq
+    V = cq.Vector
+    XM, th0 = KIN["XM"], TH0
+    T = {n_: (s_, f_) for n_, s_, f_ in teile}
+    neu = []
+    for n_, s_, f_ in teile:
+        if n_ == "Verstaerkungsleiste_innen":
+            for w_ in VERST_LOECHER: s_ = s_.cut(w_)
+        neu.append((n_, s_, f_))
+    teile = neu
+    # Aussenflaeche der Abdeckung: Y = a + b*z (in der Hebelebene X = XM gemessen)
+    dk = T["Griffstock_Abdeckung"][0] if "Griffstock_Abdeckung" in T else None
+    def y_aussen(z):
+        sl = dk.intersect(cq.Solid.makeBox(20, 80, 0.2, V(XM - 10, -40, z)))
+        return sl.BoundingBox().ymin if sl.Volume() > 0 else None
+    za, zb = -20.0, Z_W - L_HEB
+    ya, yb = (y_aussen(za), y_aussen(zb)) if dk is not None else (None, None)
+    if ya is None or yb is None:
+        a_, b_ = -17.4, 0.0                                    # ohne Abdeckung: senkrechte Flaeche wie bisher
+    else:
+        b_ = (ya - yb) / (za - zb); a_ = ya - b_ * za
+    def yd_(z): return a_ + b_ * z
+    z_tief = Z_W - L_HEB - 9.0                                   # tiefster Punkt des Hebels (Stellung Mitte)
+    y_hi = min(yd_(z_tief), yd_(Z_W - L_HEB)) - LUFT_DECKEL      # Hebel-Innenseite
+    y_he = (y_hi - T_HEB, y_hi)
+    def richt(th, r): return (XM + r * math.sin(math.radians(th)), Z_W - r * math.cos(math.radians(th)))
+    def xz(poly, y0, y1):
+        pts = list(poly.exterior.coords)[:-1]
+        s_ = cq.Workplane("XZ").polyline(pts).close().extrude(-(y1 - y0)).translate((0, y0, 0)).val()
+        for h_ in poly.interiors:
+            s_ = s_.cut(cq.Workplane("XZ").polyline(list(h_.coords)[:-1]).close().extrude(-(y1 - y0) - 2).translate((0, y0 - 1, 0)).val())
+        return s_
+    heb = unary_union([Point(XM, Z_W).buffer(8.0), sbox(XM - 4.5, Z_W - L_HEB, XM + 4.5, Z_W), Point(XM, Z_W - L_HEB).buffer(9.0)])
+    heb = srot(heb, th0, origin=(XM, Z_W)).difference(Point(XM, Z_W).buffer(D_WELLE / 2 + 0.01))
+    s_heb = xz(heb, *y_he)
+    y_rf = y_hi + LUFT_DECKEL                                   # Vorderseite des Rastbogens (senkrecht, parallel zum Hebel)
+    px, pz = richt(th0, R_RAST)
+    s_heb = s_heb.fuse(cq.Solid.makeCylinder(1.5, y_rf + 1.2 - y_hi + 0.01, V(px, y_hi - 0.01, pz), V(0, 1, 0)))   # Raststift, 1,2 tief
+    teile.append(("Registerhebel", s_heb, "Stahl"))
+    teile.append(("Registerhebel_Abstandsbuchse", cq.Solid.makeCylinder(5.0, -1.0 - 0.5 - y_hi, V(XM, y_hi, Z_W), V(0, 1, 0))
+                  .cut(cq.Solid.makeCylinder(D_WELLE / 2 + 0.01, 40, V(XM, y_hi - 5, Z_W), V(0, 1, 0))), "Messing"))
+    teile.append(("Registerhebel_Welle", cq.Solid.makeCylinder(D_WELLE / 2, Y_KUR[1] - (y_he[0] - 1.0), V(XM, y_he[0] - 1.0, Z_W), V(0, 1, 0)), "Stahl"))
+    # Rastbogen: Keil zwischen der senkrechten Vorderseite (Y = y_rf) und der schraegen Abdeckung
+    w0, w1 = RASTEN[0] - 6.0, RASTEN[-1] + 6.0
+    ring = Polygon([richt(w0 + (w1 - w0) * i / 60, R_RAST) for i in range(61)] +
+                   [richt(w1 - (w1 - w0) * i / 60, R_RAST - 9.0) for i in range(61)])
+    for th in RASTEN: ring = ring.difference(Point(*richt(th, R_RAST)).buffer(1.7))
+    z0 = min(Z_W - R_RAST - 1.0, (y_rf + 0.3 - a_) / b_ if b_ > 1e-6 else -200.0); z1 = 0.0
+    keil = (cq.Workplane("YZ").polyline([(y_rf, z0), (y_rf, z1), (yd_(z1), z1), (yd_(z0), z0)]).close()
+            .extrude(KIN["L"] + 20).translate((-10, 0, 0)).val())
+    rb = xz(ring, -60.0, 30.0).intersect(keil)
+    for j, th in enumerate((w0 + 2.5, 0.0, w1 - 2.5)):
+        x_, z_ = richt(th, R_RAST - 4.5)
+        tief = yd_(z_) - y_rf                                    # Keildicke an der Schraube
+        sch = cq.Solid.makeCylinder(D_SCHR / 2, tief + 3.0 - HK_SCHR - 0.1, V(x_, y_rf + HK_SCHR + 0.1, z_), V(0, 1, 0)).fuse(
+            cq.Solid.makeCylinder(DK_SCHR / 2, HK_SCHR, V(x_, y_rf + 0.1, z_), V(0, 1, 0)))
+        loch = cq.Solid.makeCylinder(D_SCHR / 2 + 0.05, tief + 5.0, V(x_, y_rf - 1.0, z_), V(0, 1, 0)).fuse(
+            cq.Solid.makeCylinder(DK_SCHR / 2 + 0.1, HK_SCHR + 1.1, V(x_, y_rf - 1.0, z_), V(0, 1, 0)))
+        rb = rb.cut(loch)
+        teile = [(n_, s_.cut(loch) if n_ == "Griffstock_Abdeckung" else s_, f_) for n_, s_, f_ in teile]
+        teile.append((f"Registerhebel_Rastbogen_Schraube_{j+1}", sch, "Stahl"))
+    teile.append(("Registerhebel_Rastbogen", rb, "Stahl"))
+    print(f"   Registerhebel aussen: gerade, Ebene Y {y_he[0]:.1f}..{y_he[1]:.1f} (Abdeckung Y = {a_:.2f} + {b_:.4f}*z, "
+          f"Neigung {math.degrees(math.atan(b_)):.1f} Grad, Luft am Hebelende {LUFT_DECKEL} mm), Abstandsbuchse {-1.0 - 0.5 - y_hi:.1f} mm, "
+          f"Rastbogen als Keil (vorne senkrecht Y {y_rf:.1f}, hinten auf der Abdeckung) mit 3 Schrauben M1,4; {len(VERST_LOECHER)} Schraubloecher in der Verstaerkungsleiste")
+    return teile
