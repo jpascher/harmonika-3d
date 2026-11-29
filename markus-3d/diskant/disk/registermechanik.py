@@ -23,7 +23,8 @@ TH_END, UEBER = 25.0, 2.0                                       # erste/letzte R
 RAND, RAMPE = 0.04, 0.08                                        # Raststueck je Seite / weicher Uebergang (Anteil je Schritt)
 Z_W = 31.5                                                      # Wellenhoehe
 L_HEB, R_RAST = 80.0, 72.0                                      # Hebellaenge (Daumen), Radius der Rastkerben
-T_HEB, T_RB, LUFT_DECKEL = 2.0, 1.5, 0.5                       # Hebel 2 mm, Rastbogen 1,5 mm, Luft Hebelende/Deckel
+T_HEB, T_RB, LUFT_DECKEL = 2.0, 1.5, 0.5                       # Hebel 2 mm, Rastbogen/Scheibe 1,5 mm, Luft
+R_STIFT, Z_P2, R_GRIFF, R_RAST2 = 71.5, -75.0, 27.0, 22.0       # Stift am oberen Hebel, Drehpunkt Bedienhebel (Z), Griff, Rasten
 D_SCHR, DK_SCHR, HK_SCHR = 1.4, 2.6, 1.0                        # Schrauben M1,4 (POM-Teile, Rastbogen)
 VERST_LOECHER, SPAET = [], []                                   # Loecher in Teilen, die erst nach hebel.py entstehen
 D_WELLE, D_STIFT = 5.0, 3.0
@@ -292,6 +293,10 @@ def _lage(n_, s_, th):
     import cadquery as cq
     V = cq.Vector
     th0, XM, G = TH0, KIN["XM"], KIN["G"]
+    if n_ == "Registerhebel_Bedienhebel":
+        P = KIN["pl_p2"]; nn = KIN["n_bh"]
+        return s_.rotate(P, P + nn, -(KIN["psi"](th) - KIN["psi0"]))
+    if n_ in ("Registerhebel_Lagerstift", "Registerhebel_Scheibe"): return None
     if n_.startswith("Registerhebel") or n_ == "Register_Kurbel":
         if n_ == "Registerhebel_Buchse" or n_.startswith("Registerhebel_Rastbogen"): return None
         return s_.rotate(V(XM, 0, Z_W), V(XM, 1, Z_W), -(th - th0))
@@ -317,7 +322,7 @@ def wege(INSTR, L, teile, schritt=2.0):
     feste = [(n_, s_, s_.BoundingBox()) for n_, s_, f_ in teile if n_ not in namen_bew and not n_.startswith("Registerschieber")]   # Schieber laufen mit den Bolzen
     def trifft(a, b):
         return not (a.xmax < b.xmin or b.xmax < a.xmin or a.ymax < b.ymin or b.ymax < a.ymin or a.zmax < b.zmin or b.zmax < a.zmin)
-    paare = [("Register_Kurbel", "Register_Querschieber"), ("Register_Querschieber", "Register_Winkelhebel_B"),
+    paare = [("Registerhebel", "Registerhebel_Bedienhebel"), ("Register_Kurbel", "Register_Querschieber"), ("Register_Querschieber", "Register_Winkelhebel_B"),
              ("Register_Querschieber", "Register_Winkelhebel_A"), ("Register_Winkelhebel_B", "Register_Kulisse_B"),
              ("Register_Winkelhebel_A", "Register_Kulisse_A")]
     for nm in ("B", "A"):
@@ -328,7 +333,7 @@ def wege(INSTR, L, teile, schritt=2.0):
         bb = {n_: s_.BoundingBox() for n_, s_ in lage.items()}
         for n_, s_ in lage.items():
             for nb, sb_, bbb in feste:
-                if n_ == "Registerhebel" and nb == "Registerhebel_Rastbogen": continue   # Raststift federt ueber die Rasten
+                if n_ == "Registerhebel_Bedienhebel" and nb == "Registerhebel_Rastbogen": continue   # Raststift federt ueber die Rasten
                 if not trifft(bb[n_], bbb): continue
                 try: v_ = s_.intersect(sb_).Volume()
                 except Exception: v_ = -1.0
@@ -368,9 +373,8 @@ def aussen(teile, box):
     else:
         b_ = (ya - yb) / (za - zb); a_ = ya - b_ * za
     def yd_(z): return a_ + b_ * z
-    z_tief = Z_W - L_HEB - 9.0                                   # tiefster Punkt des Hebels (Stellung Mitte)
-    y_hi = min(yd_(z_tief), yd_(Z_W - L_HEB)) - LUFT_DECKEL      # Hebel-Innenseite
-    y_he = (y_hi - T_HEB, y_hi)
+    # 29.11. (Johann): zweiteilig - oberer Hebel auf der Welle mit Stift, Bedienhebel mit eigenem Lager auf der schraegen
+    # Abdeckung (Gabel nimmt den Stift auf), Griff und Rastbogen unten Richtung Daumenleiste
     def richt(th, r): return (XM + r * math.sin(math.radians(th)), Z_W - r * math.cos(math.radians(th)))
     def xz(poly, y0, y1):
         pts = list(poly.exterior.coords)[:-1]
@@ -378,37 +382,78 @@ def aussen(teile, box):
         for h_ in poly.interiors:
             s_ = s_.cut(cq.Workplane("XZ").polyline(list(h_.coords)[:-1]).close().extrude(-(y1 - y0) - 2).translate((0, y0 - 1, 0)).val())
         return s_
-    heb = unary_union([Point(XM, Z_W).buffer(8.0), sbox(XM - 4.5, Z_W - L_HEB, XM + 4.5, Z_W), Point(XM, Z_W - L_HEB).buffer(9.0)])
+    k_ = math.sqrt(1 + b_ * b_)
+    n_ = V(0, -1, b_).normalized()                               # Abdeckung, nach aussen
+    def flaeche(x, z): return V(x, yd_(z), z)
+    def lokal(x, z): return (x - XM, (z - Z_P2) * k_)            # Abdeckungsebene: (x, s) um den Drehpunkt P2
+    def psi(th):
+        x_ = R_STIFT * math.sin(math.radians(th)); z_ = Z_W - R_STIFT * math.cos(math.radians(th))
+        return math.degrees(math.atan2(x_, (z_ - Z_P2) * k_))
+    def abst(th):
+        x_ = R_STIFT * math.sin(math.radians(th)); z_ = Z_W - R_STIFT * math.cos(math.radians(th))
+        return math.hypot(x_, (z_ - Z_P2) * k_)
+    ths = [TH_MIN + (TH_MAX - TH_MIN) * i / 40 for i in range(41)]
+    d_min, d_max = min(abst(t) for t in ths), max(abst(t) for t in ths)
+    psi0 = psi(th0)
+    # Ebene des Bedienhebels: auf Scheibe/Rastbogen T_RB ueber der Abdeckung
+    pl_bh = cq.Plane(origin=flaeche(XM, Z_P2) + n_ * T_RB, xDir=V(1, 0, 0), normal=n_)
+    pl_ab = cq.Plane(origin=flaeche(XM, Z_P2), xDir=V(1, 0, 0), normal=n_)
+    def platte(poly, pl, t, z0=0.0):
+        s_ = cq.Workplane(pl).workplane(offset=z0).polyline(list(poly.exterior.coords)[:-1]).close().extrude(t).val()
+        for h_ in poly.interiors:
+            s_ = s_.cut(cq.Workplane(pl).workplane(offset=z0 - 1).polyline(list(h_.coords)[:-1]).close().extrude(t + 2).val())
+        return s_
+    # oberer Hebel: Ebene so weit draussen, dass der Bedienhebel darunter frei laeuft
+    z_un = Z_W - R_STIFT - 5.0
+    y_hi = yd_(z_un) - (T_RB + T_HEB) * k_ - LUFT_DECKEL           # Innenseite oberer Hebel
+    y_he = (y_hi - T_HEB, y_hi)
+    heb = unary_union([Point(XM, Z_W).buffer(8.0), sbox(XM - 4.0, Z_W - R_STIFT, XM + 4.0, Z_W), Point(XM, Z_W - R_STIFT).buffer(5.0)])
     heb = srot(heb, th0, origin=(XM, Z_W)).difference(Point(XM, Z_W).buffer(D_WELLE / 2 + 0.01))
     s_heb = xz(heb, *y_he)
-    y_rf = y_hi + LUFT_DECKEL                                   # Vorderseite des Rastbogens (senkrecht, parallel zum Hebel)
-    px, pz = richt(th0, R_RAST)
-    s_heb = s_heb.fuse(cq.Solid.makeCylinder(1.5, y_rf + 1.2 - y_hi + 0.01, V(px, y_hi - 0.01, pz), V(0, 1, 0)))   # Raststift, 1,2 tief
+    px, pz = richt(th0, R_STIFT)
+    y_tip = min(yd_(Z_W - R_STIFT * math.cos(math.radians(t))) for t in ths) - 0.3   # Stiftende (tiefste Lage, Mitte)
+    s_heb = s_heb.fuse(cq.Solid.makeCylinder(D_STIFT / 2, y_tip - y_hi + 0.01, V(px, y_hi - 0.01, pz), V(0, 1, 0)))   # Stift in die Gabel
     teile.append(("Registerhebel", s_heb, "Stahl"))
     teile.append(("Registerhebel_Abstandsbuchse", cq.Solid.makeCylinder(5.0, -1.0 - 0.5 - y_hi, V(XM, y_hi, Z_W), V(0, 1, 0))
                   .cut(cq.Solid.makeCylinder(D_WELLE / 2 + 0.01, 40, V(XM, y_hi - 5, Z_W), V(0, 1, 0))), "Messing"))
     teile.append(("Registerhebel_Welle", cq.Solid.makeCylinder(D_WELLE / 2, Y_KUR[1] - (y_he[0] - 1.0), V(XM, y_he[0] - 1.0, Z_W), V(0, 1, 0)), "Stahl"))
-    # Rastbogen: Keil zwischen der senkrechten Vorderseite (Y = y_rf) und der schraegen Abdeckung
-    w0, w1 = RASTEN[0] - 6.0, RASTEN[-1] + 6.0
-    ring = Polygon([richt(w0 + (w1 - w0) * i / 60, R_RAST) for i in range(61)] +
-                   [richt(w1 - (w1 - w0) * i / 60, R_RAST - 9.0) for i in range(61)])
-    for th in RASTEN: ring = ring.difference(Point(*richt(th, R_RAST)).buffer(1.7))
-    z0 = min(Z_W - R_RAST - 1.0, (y_rf + 0.3 - a_) / b_ if b_ > 1e-6 else -200.0); z1 = 0.0
-    keil = (cq.Workplane("YZ").polyline([(y_rf, z0), (y_rf, z1), (yd_(z1), z1), (yd_(z0), z0)]).close()
-            .extrude(KIN["L"] + 20).translate((-10, 0, 0)).val())
-    rb = xz(ring, -60.0, 30.0).intersect(keil)
-    for j, th in enumerate((w0 + 2.5, 0.0, w1 - 2.5)):
-        x_, z_ = richt(th, R_RAST - 4.5)
-        tief = yd_(z_) - y_rf                                    # Keildicke an der Schraube
-        sch = cq.Solid.makeCylinder(D_SCHR / 2, tief + 3.0 - HK_SCHR - 0.1, V(x_, y_rf + HK_SCHR + 0.1, z_), V(0, 1, 0)).fuse(
-            cq.Solid.makeCylinder(DK_SCHR / 2, HK_SCHR, V(x_, y_rf + 0.1, z_), V(0, 1, 0)))
-        loch = cq.Solid.makeCylinder(D_SCHR / 2 + 0.05, tief + 5.0, V(x_, y_rf - 1.0, z_), V(0, 1, 0)).fuse(
-            cq.Solid.makeCylinder(DK_SCHR / 2 + 0.1, HK_SCHR + 1.1, V(x_, y_rf - 1.0, z_), V(0, 1, 0)))
+    # Bedienhebel (in der Abdeckungsebene, Lage Rast 1): oben Gabel, unten Griff mit Raststift
+    bh = unary_union([Point(0, 0).buffer(6.0), sbox(-4.0, 0, 4.0, d_max + 3.0), sbox(-4.5, -R_GRIFF, 4.5, 0), Point(0, -R_GRIFF).buffer(6.5)])
+    bh = bh.difference(sbox(-D_STIFT / 2 - 0.3, d_min - 3.5, D_STIFT / 2 + 0.3, d_max + 10.0))       # Gabel (offen)
+    bh = bh.difference(Point(0, 0).buffer(D_STIFT / 2 + 0.05))
+    bh = srot(bh, -psi0, origin=(0, 0))
+    s_bh = platte(bh, pl_bh, T_HEB)
+    rx_, rs_ = srot(Point(0, -R_RAST2), -psi0, origin=(0, 0)).coords[0]
+    s_bh = s_bh.fuse(cq.Workplane(pl_bh).center(rx_, rs_).circle(1.5).extrude(-1.2).val())                 # Raststift nach unten
+    teile.append(("Registerhebel_Bedienhebel", s_bh, "Stahl"))
+    lag = cq.Workplane(pl_ab).circle(D_STIFT / 2).extrude(T_RB + T_HEB + 0.6).val().fuse(
+        cq.Workplane(pl_ab).workplane(offset=T_RB + T_HEB + 0.6).circle(2.5).extrude(1.0).val()).fuse(
+        cq.Workplane(pl_ab).circle(D_STIFT / 2).extrude(-3.0).val())
+    teile.append(("Registerhebel_Lagerstift", lag, "Stahl"))
+    teile.append(("Registerhebel_Scheibe", platte(Point(0, 0).buffer(5.0).difference(Point(0, 0).buffer(D_STIFT / 2 + 0.05)), pl_ab, T_RB), "POM"))
+    loch_l = cq.Workplane(pl_ab).circle(D_STIFT / 2 + 0.05).extrude(-6.0).val()
+    teile = [(nm_, s_.cut(loch_l) if nm_ == "Griffstock_Abdeckung" else s_, f_) for nm_, s_, f_ in teile]
+    # Rastbogen flach auf der Abdeckung unter dem Griff, Kerben bei den Rasten des Bedienhebels
+    ps_ = [psi(t) for t in RASTEN]
+    a0_, a1_ = min(ps_) - 8.0, max(ps_) + 8.0
+    def pkt(ang, r): return (-r * math.sin(math.radians(ang)), -r * math.cos(math.radians(ang)))
+    ring = Polygon([pkt(a0_ + (a1_ - a0_) * i / 60, R_RAST2 + 4.0) for i in range(61)] + [pkt(a1_ - (a1_ - a0_) * i / 60, R_RAST2 - 1.0) for i in range(61)])
+    for a_k in ps_: ring = ring.difference(Point(*pkt(a_k, R_RAST2)).buffer(1.7))
+    rb = platte(ring, pl_ab, T_RB)
+    for j, a_k in enumerate((a0_ + 3.0, 0.0, a1_ - 3.0)):
+        sx_, ss_ = pkt(a_k, R_RAST2 + 2.4)
+        sch = cq.Workplane(pl_ab).workplane(offset=T_RB - HK_SCHR).center(sx_, ss_).circle(DK_SCHR / 2).extrude(HK_SCHR - 0.02).val().fuse(
+            cq.Workplane(pl_ab).workplane(offset=-3.0).center(sx_, ss_).circle(D_SCHR / 2).extrude(3.0 + T_RB - HK_SCHR).val())
+        loch = cq.Workplane(pl_ab).workplane(offset=T_RB - HK_SCHR - 0.05).center(sx_, ss_).circle(DK_SCHR / 2 + 0.1).extrude(3.0).val().fuse(
+            cq.Workplane(pl_ab).workplane(offset=-4.0).center(sx_, ss_).circle(D_SCHR / 2 + 0.05).extrude(8.0).val())
         rb = rb.cut(loch)
-        teile = [(n_, s_.cut(loch) if n_ == "Griffstock_Abdeckung" else s_, f_) for n_, s_, f_ in teile]
+        teile = [(nm_, s_.cut(loch) if nm_ == "Griffstock_Abdeckung" else s_, f_) for nm_, s_, f_ in teile]
         teile.append((f"Registerhebel_Rastbogen_Schraube_{j+1}", sch, "Stahl"))
     teile.append(("Registerhebel_Rastbogen", rb, "Stahl"))
-    print(f"   Registerhebel aussen: gerade, Ebene Y {y_he[0]:.1f}..{y_he[1]:.1f} (Abdeckung Y = {a_:.2f} + {b_:.4f}*z, "
-          f"Neigung {math.degrees(math.atan(b_)):.1f} Grad, Luft am Hebelende {LUFT_DECKEL} mm), Abstandsbuchse {-1.0 - 0.5 - y_hi:.1f} mm, "
-          f"Rastbogen als Keil (vorne senkrecht Y {y_rf:.1f}, hinten auf der Abdeckung) mit 3 Schrauben M1,4; {len(VERST_LOECHER)} Schraubloecher in der Verstaerkungsleiste")
+    KIN.update(pl_p2=flaeche(XM, Z_P2) + n_ * T_RB, n_bh=n_, psi=psi, psi0=psi0)
+    print(f"   Registerhebel zweiteilig: oberer Hebel Ebene Y {y_he[0]:.1f}..{y_he[1]:.1f}, Stift bei R{R_STIFT:g}, Abstandsbuchse {-1.5 - y_hi:.1f} mm; "
+          f"Bedienhebel auf der Abdeckung (Y = {a_:.2f} + {b_:.4f}*z, {math.degrees(math.atan(b_)):.1f} Grad), Drehpunkt Z {Z_P2:g}, "
+          f"Gabel R{d_min:.1f}..{d_max:.1f}, Griff R{R_GRIFF:g}, Rasten am Bedienhebel " + " / ".join(f"{p:+.1f}" for p in ps_) + " Grad, "
+          f"Daumenweg {R_GRIFF * math.radians(max(ps_) - min(ps_)):.0f} mm; Rastbogen {T_RB} mm mit 3 Schrauben M1,4; "
+          f"{len(VERST_LOECHER)} Schraubloecher in der Verstaerkungsleiste")
     return teile
