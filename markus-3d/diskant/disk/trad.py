@@ -351,21 +351,16 @@ _T1uy = _gr(_tuu([_Mpg(P12), _DAUMEN]).buffer(0.01).buffer(-0.01).difference(_T2
 if STRASSER:
     _T1uy = _gr(_Mpg(P12).difference(_T2uy))                # Teil 1 genau nach Johanns Schnitt (Daumenseite inbegriffen)
 elif 1 not in HEBEL_X:
-    # 29.11. (Johann, Strasser 3-reihig): ohne Reihe 1 rueckt die Daumenleiste eine Stufe vor und der Griffstock wird
-    # um eine Stufe duenner - der Teil ab der Grenze Reihe 1/2 (Stufe 1 + Daumenleiste) wandert um einen Stufenschritt
-    # (a +4, b um den Reihenabstand) nach innen und ersetzt die Stufe 2
-    def _hp(b0_, b1_):
-        return _TP([_uy(-400, b0_), _uy(400, b0_), _uy(400, b1_), _uy(-400, b1_)]).buffer(0)
-    _g12, _g23 = (_kb[1] + _kb[2]) / 2, (_kb[2] + _kb[3]) / 2
-    _o0 = _uy(0.0, 0.0); _o1 = _uy(A_STUFE[2] - A_STUFE[1], _kb[2] - _kb[1])
-    _dv = (_o1[0] - _o0[0], _o1[1] - _o0[1])
-    _lo, _hi = (min(_g12, _g23), max(_g12, _g23))
-    _innen = _T1uy.intersection(_hp(-1e4, _lo) if _kb[1] > _kb[3] else _hp(_hi, 1e4))
-    _aussen = _T1uy.intersection(_hp(_hi, 1e4) if _kb[1] > _kb[3] else _hp(-1e4, _lo))
-    _neu = _tuu([_innen, _taff.translate(_aussen, _dv[0], _dv[1])]).buffer(0.01).buffer(-0.01)
-    print(f"Traditionell: ohne Reihe 1 - Daumenleiste eine Stufe vor (Verschub u {_dv[0]:+.2f}, Y {_dv[1]:+.2f}), "
-          f"Teil 1 {_T1uy.area:.0f} -> {_gr(_neu).area:.0f} mm2")
-    _T1uy = _gr(_neu.difference(_T2uy))
+    # 29.11. 22:34 (Johann, Strasser 3-reihig): Marie traditionell ohne Reihe 1 - die Stufe der Reihe 1 entfaellt, die
+    # Daumenleiste (Kappe ueber Teil 1) rueckt um genau diese Stufe naeher (in der Zeichnung senkrecht um Y_ST2 - Oberkante),
+    # Teil 1 wird damit um eine Stufe niedriger; Hebel, Achsen, Knoepfe und Teil 2 bleiben wie bei Marie
+    _Hd = _TP([_Minv(p_) for p_ in list(_gr(HUELLE_G).exterior.coords)[:-1]]).buffer(0)
+    _dy = Y_ST2 - P12.bounds[3]
+    _kappe = _taff.translate(_Hd.intersection(_tbox(-500, P12.bounds[3] - 0.01, 500, 1000)), 0.0, _dy)
+    _p12n = _tuu([P12.intersection(_tbox(-500, -500, 500, Y_ST2)), _kappe]).buffer(0.01).buffer(-0.01)
+    print(f"Traditionell: ohne Reihe 1 - Stufe 1 entfaellt, Daumenleiste {abs(_dy):.2f} mm naeher (Zeichnung), "
+          f"Teil 1 {_T1uy.area:.0f} -> {_gr(_Mpg(_p12n).difference(_T2uy)).area:.0f} mm2")
+    _T1uy = _gr(_Mpg(_p12n).difference(_T2uy))
 _ENV = _gr(_tuu([_T1uy, _T2uy]).buffer(0.01).buffer(-0.01))
 HUELLE_G = _ENV
 teile = [t_ for t_ in teile if t_[0] != "Griffstock_Abdeckung"]

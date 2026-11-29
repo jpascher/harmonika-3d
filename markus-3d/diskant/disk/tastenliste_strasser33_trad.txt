@@ -1,17 +1,15 @@
 # Tastenliste Strasser dreireihig 33 (1955; Klappenlage aus 0-strasser-55/Diskant/diskantboden/Boden.dxf, Johann 29.11.2026)
 # G-C-F, 2-choerig, 12/11/10 Klappen (Teilung 20, Bohrungspaare 12 mm); Platten vorn/hinten gleich, uebliche Laengen
-# aus der Marie-Tabelle (vorerst); Griffstock traditionell mit 2 Achsen, wie Markus ohne erste Stufe -> Reihen 2/3/4;
+# aus der Marie-Tabelle (vorerst); Griffstock Marie traditionell (2 Achsen, Hebel, Knoepfe) ohne Reihe 1 -> Reihen 2/3/4,
+# Daumenleiste eine Stufe naeher (Johann 29.11.); Strasser-Schnitt-Variante: griffstock_schnitt = muster/strasser_griffstock.dxf;
 # Knoepfe G und F in der Draufsicht uebereinander, C mittig dazwischen: alle Knoepfe 4,5 neben der Hebelebene; die
 # Drahthebel der G-Reihe gehen in ihrer Ebene zwischen den C- und F-Hebeln durch (wie beim traditionellen 4-Reiher)
 name           = Strasser33
 choerig        = 2
 knopfabstand   = 20
 griffstock     = traditionell
-griffstock_schnitt = muster/strasser_griffstock.dxf   # Johanns Strasser-Schnitt: Teil 1 = G, Teil 2 = C/F
 gehaeuse_x     = 300
 verdeck_muster = keines
-verdeck_hoehe  = 31.5      # unter dem Deckel laeuft der gedrueckte G-Draht (bis u 27); um die F-Knoepfe ausgespart
-verdeck_leiste = nein
 boden_dxf      = muster/marie_boden.dxf   # nur fuer den 2-choerigen Klappenumriss (Griffstockfuesse setzt hebel.py)
 
 [reihe 2]
