@@ -58,9 +58,12 @@ if KNICK:
     if REG_HEBEL == "knick_a": Z_WH = (28.5, 30.0)
 if KOPPEL:
     L1 = 18.6                                                   # kurzer Schenkel bis Kugelmitte (gleicher Kulissenweg wie mit Kreuzschleife)
-    H_KUG, R_KUG, R_HALS = 4.5, 2.4, 1.25                       # Kugelbolzen M2: Kugel D4,8, Kugelmitte 4,5 ueber der Auflage, Hals D2,5
-    R_PF, L_PF, R_STG = 3.2, 7.0, 1.0                           # Kugelpfanne D6,4 x 7, Gewindestange M2
-    E_KUG = 4.3                                                 # Kurbel: zwei Kugelbolzen nebeneinander quer zum Arm (B links, A rechts)
+    # 29.11. (Johann): alles M3 - Kugelbolzen mit Sechskantbund SW5,5, Hals D3,5, Kugel D6, Gewinde M3 in Kurbel bzw. Winkelhebel;
+    # Pfanne: Kugelgehaeuse D8,5, Schaft D5,5 mit M3-Innengewinde, Gewindestange M3
+    H_KUG, R_KUG, R_HALS = 5.5, 3.0, 1.75                       # Kugelmitte 5,5 ueber der Auflage
+    SW_KB, H_KB = 5.5, 2.0                                      # Sechskantbund
+    R_PF, R_PFS, L_PFS, R_STG = 4.25, 2.75, 10.0, 1.5           # Pfannengehaeuse, Pfannenschaft (bis 10 mm ab Kugelmitte), Stange M3
+    E_KUG = 5.0                                                 # Kurbel: zwei Kugelbolzen nebeneinander quer zum Arm (B links, A rechts)
 # Leiste / Kulisse
 Z_LEI = (5.55, 7.05); B_LEI = 5.6                               # Leiste Messing 1,5 mm direkt auf den Schieberlaschen, Bolzen eingepresst (niedrig gegen Kippen)
 Z_BUND = 7.05                                                   # Bolzen D3 bis Leistenoberkante, darueber Zapfen D1
@@ -123,6 +126,26 @@ def _stift_lager(cq, x, y, z0, z1):
     s_ = teile_[0]
     for t_ in teile_[1:]: s_ = s_.fuse(t_)
     return s_
+
+
+def _kugelbolzen(cq, km, ax, t_gew):
+    """Kugelbolzen M3: Gewinde t_gew tief ins Teil, Sechskantbund SW5,5, Hals, Kugel D6 (Kugelmitte km, Achse ax nach aussen)."""
+    V = cq.Vector
+    fl = km - ax * H_KUG                                                     # Auflageflaeche
+    xd = ax.cross(V(0, 0, 1)) if abs(ax.z) < 0.9 else V(1, 0, 0)
+    pl = cq.Plane(origin=fl, xDir=xd.normalized(), normal=ax)
+    kb = cq.Solid.makeCylinder(1.5, t_gew + 0.01, fl - ax * t_gew, ax)
+    kb = kb.fuse(cq.Workplane(pl).polygon(6, SW_KB / math.cos(math.radians(30))).extrude(H_KB).val())
+    kb = kb.fuse(cq.Solid.makeCylinder(R_HALS, H_KUG - H_KB + 0.01, fl + ax * (H_KB - 0.01), ax))
+    return kb.fuse(cq.Solid.makeSphere(R_KUG, km, angleDegrees1=-90, angleDegrees2=90))
+
+
+def _pfanne(cq, c, d, ax):
+    """Kugelpfanne um die Kugel c, Schaft in Richtung d (zur Stange), Hals-Oeffnung gegen ax (Bolzenachse)."""
+    pf = cq.Solid.makeSphere(R_PF, c, angleDegrees1=-90, angleDegrees2=90).fuse(cq.Solid.makeCylinder(R_PFS, L_PFS - 2.0, c + d * 2.0, d))
+    pf = pf.cut(cq.Solid.makeSphere(R_KUG + 0.05, c, angleDegrees1=-90, angleDegrees2=90))
+    pf = pf.cut(cq.Solid.makeCylinder(2.6, 8.0, c, ax * -1))                 # Oeffnung fuer den Hals
+    return pf.cut(cq.Solid.makeCylinder(R_STG, L_PFS, c + d * 5.0, d))       # M3-Innengewinde
 
 
 def u_qs(th): return R_KUR * math.sin(math.radians(th))                     # Querschieber X
@@ -290,17 +313,14 @@ def teile(INSTR, L, RI, B, box):
         wh = unary_union([Point(*P).buffer(5.0), sbox(P[0] - 3.0, P[1] - rmax1 - 2.5, P[0] + 3.0, P[1]),
                           sbox(min(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] - 3.0, max(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] + 3.0)])
         wh = wh.difference(Point(*P).buffer(2.0))                  # Loch fuer die Huelse (vernietet)
-        if KOPPEL: wh = wh.difference(Point(P[0], P[1] - L1).buffer(1.0))          # Gewinde M2 fuer den Kugelbolzen
+        if KOPPEL: wh = wh.difference(Point(P[0], P[1] - L1).buffer(1.5))          # Gewinde M3 fuer den Kugelbolzen
         else: wh = wh.difference(sbox(P[0] - D_STIFT / 2 - 0.05, P[1] - rmax1, P[0] + D_STIFT / 2 + 0.05, P[1] - rmin1))
         wh = wh.difference(sbox(min(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] - D_STIFT / 2 - 0.05,
                                 max(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] + D_STIFT / 2 + 0.05))
         wh = srot(wh, phi(th0, nm), origin=P)
         s_wh = xy(wh, *Z_WH)
-        if KOPPEL:                                             # Kugelbolzen M2 im kurzen Schenkel (mit dem Hebel verschraubt)
-            kx_, ky_, kz_ = _kug_w(nm, phi(th0, nm))
-            kb = zyl(1.0, (kx_, ky_, Z_WH[0]), (0, 0, 1), Z_WH[1] - Z_WH[0]).fuse(zyl(2.5, (kx_, ky_, Z_WH[1]), (0, 0, 1), 1.0)) \
-                .fuse(zyl(R_HALS, (kx_, ky_, Z_WH[1] + 0.99), (0, 0, 1), H_KUG - 1.0)).fuse(cq.Solid.makeSphere(R_KUG, V(kx_, ky_, kz_), angleDegrees1=-90, angleDegrees2=90))
-            s_wh = s_wh.fuse(kb)
+        if KOPPEL:                                             # Kugelbolzen M3 im kurzen Schenkel eingeschraubt (dreht mit dem Hebel)
+            s_wh = s_wh.fuse(_kugelbolzen(cq, V(*_kug_w(nm, phi(th0, nm))), V(0, 0, 1), Z_WH[1] - Z_WH[0]))
         # 29.11. (Johann): abgesetzte Huelse, mit dem Winkelhebel vernietet; Achse im Lagerbock eingepresst, oben Sicherungsring
         hue = zyl(2.5, (P[0], P[1], Z_WH[0] - 0.9), (0, 0, 1), 0.91).fuse(zyl(2.0, (P[0], P[1], Z_WH[0]), (0, 0, 1), Z_WH[1] - Z_WH[0])) \
             .fuse(zyl(2.5, (P[0], P[1], Z_WH[1] - 0.01), (0, 0, 1), 0.41)).cut(zyl(D_STIFT / 2 + 0.05, (P[0], P[1], Z_WH[0] - 2), (0, 0, 1), 5))
@@ -453,7 +473,7 @@ def _lage(n_, s_, th):
         return s_.rotate(V(XM, 0, Z_W), V(XM, 1, Z_W), -(th - th0))
     if n_ == "Register_Querschieber": return s_.translate(V(u_qs(th) - u_qs(th0), 0, 0))
     if n_.startswith("Register_Koppelstange_"):
-        nm = n_[-1]
+        nm = n_.split("_")[2]
         k0, w0 = V(*_kug_k(th0, nm)), V(*_kug_w(nm, phi(th0, nm))); k1, w1 = V(*_kug_k(th, nm)), V(*_kug_w(nm, phi(th, nm)))
         a0, a1 = (w0 - k0).normalized(), (w1 - k1).normalized()
         ach = a0.cross(a1); w_ = math.degrees(math.asin(min(1.0, ach.Length)))
@@ -482,9 +502,11 @@ def wege(INSTR, L, teile, schritt=2.0):
         return not (a.xmax < b.xmin or b.xmax < a.xmin or a.ymax < b.ymin or b.ymax < a.ymin or a.zmax < b.zmin or b.zmax < a.zmin)
     paare = [("Registerhebel", "Registerhebel_Bedienhebel"), ("Register_Kurbel", "Register_Querschieber"), ("Register_Querschieber", "Register_Winkelhebel_B"),
              ("Register_Querschieber", "Register_Winkelhebel_A"), ("Register_Winkelhebel_B", "Register_Kulisse_B"),
-             ("Register_Winkelhebel_A", "Register_Kulisse_A"), ("Register_Kurbel", "Register_Koppelstange_B"), ("Register_Kurbel", "Register_Koppelstange_A"),
-             ("Register_Koppelstange_B", "Register_Winkelhebel_B"), ("Register_Koppelstange_A", "Register_Winkelhebel_A"),
-             ("Register_Koppelstange_B", "Register_Koppelstange_A"), ("Register_Koppelstange_B", "Register_Kulisse_B"), ("Register_Koppelstange_A", "Register_Kulisse_A")]
+             ("Register_Winkelhebel_A", "Register_Kulisse_A")]
+    kop = sorted(n_ for n_ in namen_bew if n_.startswith("Register_Koppelstange_"))
+    for k_ in kop:
+        paare += [(k_, o_) for o_ in ("Register_Kurbel", "Register_Winkelhebel_B", "Register_Winkelhebel_A", "Register_Kulisse_B", "Register_Kulisse_A")]
+        paare += [(k_, o_) for o_ in kop if o_.split("_")[2] != k_.split("_")[2] and o_ > k_]
     for nm in ("B", "A"):
         paare += [(f"Register_Kulisse_{nm}", n_) for n_ in namen_bew if n_.startswith(f"Register_Leiste_{nm}_")]
     koll = {}
@@ -689,29 +711,22 @@ def _knick_aussen(teile, a_, b_):
     teile.append(("Register_Kurbel_Mutter", platte(drehe(mutter(), th0), D_KUR + 2.0, D_KUR + 2.0 + T_MU), "Stahl"))
     # Kurbel (zeigt nach oben) mit Stift zur Rueckwand in den Querschieber
     kur = unary_union([Point(0, 0).buffer(7.0), sbox(-3.2, 0, 3.2, R_KUR), Point(0, R_KUR).buffer(3.2)]
-                      + ([Point(-E_KUG, R_KUR).buffer(3.2), Point(E_KUG, R_KUR).buffer(3.2), sbox(-E_KUG, R_KUR - 3.2, E_KUG, R_KUR + 3.2)] if KOPPEL else []))
+                      + ([Point(-E_KUG, R_KUR).buffer(4.0), Point(E_KUG, R_KUR).buffer(4.0), sbox(-E_KUG, R_KUR - 4.0, E_KUG, R_KUR + 4.0)] if KOPPEL else []))
     kur = drehe(kur.difference(zweiflach(M_WK / 2 + 0.02, SF_WK + 0.04)), th0)
     s_kur = platte(kur, D_KUR, D_KUR + 2.0)
     kx_, ks_ = drehe(Point(0, R_KUR), th0).coords[0]
     p_k = P + n_in * (D_KUR + 0.01) + x_ * kx_ + u_ * ks_
     if KOPPEL:                                                    # Kugelbolzen nach innen, zwei Koppelstangen zu den Winkelhebeln
-        p_f = P + n_in * (D_KUR + 2.0) + x_ * kx_ + u_ * ks_
-        for nm in ("B", "A"):                                        # je ein Kugelbolzen M2, im Kurbelkopf verschraubt
-            km_ = V(*_kug_k(th0, nm)); pf_ = km_ - n_in * H_KUG
-            s_kur = s_kur.fuse(cq.Solid.makeCylinder(2.5, 1.0, pf_ - n_in * 0.01, n_in)).fuse(cq.Solid.makeCylinder(R_HALS, H_KUG - 0.9, pf_ + n_in * 0.98, n_in)) \
-                .fuse(cq.Solid.makeSphere(R_KUG, km_, angleDegrees1=-90, angleDegrees2=90))
+        for nm in ("B", "A"):                                        # je ein Kugelbolzen M3, im Kurbelkopf eingeschraubt
+            s_kur = s_kur.fuse(_kugelbolzen(cq, V(*_kug_k(th0, nm)), n_in, 2.0))
         for nm in ("B", "A"):
             kmit = V(*_kug_k(th0, nm))
             wmit = V(*_kug_w(nm, phi(th0, nm)))
             ax_ = (wmit - kmit).normalized(); lg_ = (wmit - kmit).Length
-            stg = cq.Solid.makeCylinder(R_STG, lg_ - 2 * (L_PF / 2 - 0.5), kmit + ax_ * (L_PF / 2 - 0.5), ax_)
-            for c_, sa_ in ((kmit, n_in), (wmit, V(0, 0, 1))):
-                pf = cq.Solid.makeCylinder(R_PF, L_PF, c_ - ax_ * (L_PF / 2), ax_)
-                pf = pf.cut(cq.Solid.makeSphere(R_KUG + 0.05, c_, angleDegrees1=-90, angleDegrees2=90))
-                pf = pf.cut(cq.Solid.makeCylinder(2.0, 20.0, c_ - sa_ * 10.0, sa_))   # Oeffnung fuer den Hals (durchgehend)
-                stg = stg.fuse(pf)
-            teile.append((f"Register_Koppelstange_{nm}", stg, "Kunststoff"))
-            print(f"   Koppelstange {nm}: Laenge {lg_:.1f} mm (Kugelmitte zu Kugelmitte), Neigung {math.degrees(math.asin(abs(ax_.z))):.1f} Grad")
+            teile.append((f"Register_Koppelstange_{nm}_Pfanne_Kurbel", _pfanne(cq, kmit, ax_, n_in), "Kunststoff"))
+            teile.append((f"Register_Koppelstange_{nm}_Pfanne_Winkelhebel", _pfanne(cq, wmit, ax_ * -1, V(0, 0, 1)), "Kunststoff"))
+            teile.append((f"Register_Koppelstange_{nm}_Gewindestange", cq.Solid.makeCylinder(R_STG, lg_ - 10.0, kmit + ax_ * 5.0, ax_), "Stahl"))
+            print(f"   Koppelstange {nm}: M3, Laenge {lg_:.1f} mm (Kugelmitte zu Kugelmitte), Gewindestange {lg_ - 10.0:.1f} mm, Neigung {math.degrees(math.asin(abs(ax_.z))):.1f} Grad")
     else:
         laenge = (p_k.y - (Y_QS[0] + 0.2)) * k_
         s_kur = s_kur.fuse(cq.Solid.makeCylinder(D_STIFT / 2, laenge, p_k, n_in * -1))
@@ -744,9 +759,9 @@ def _knick_aussen(teile, a_, b_):
             bb = s_.BoundingBox()
             ausk.append(cq.Solid.makeBox(bb.xlen + 1.0, 5.0, bb.zmax + 0.5 - 45.0, V(bb.xmin - 0.5, RI - 1.0, 45.0)))
     # aussen: Freiraum fuer Mutter und Wellenende; innen: flache Tasche im Boden fuer Kurbelnabe und Mutter (SW 12)
-    mu_frei = cq.Solid.makeCylinder(7.6, 5.6, P - n_in * 5.6, n_in)
+    mu_frei = cq.Solid.makeCylinder(9.5, 40.0, P + n_in * (D_HEB[0] + 0.3), n_in * -1)   # Steckschluessel SW12 (D19) von aussen bis zur Mutter
     ku_frei = cq.Solid.makeCylinder(7.4, 4.6, P + n_in * 5.6, n_in)
-    raus = {"Rahmen_hinten": [frei_s, welle_l, mu_frei], "Diskantboden": [frei_s, ku_frei], "Bodenleder": [frei_s, ku_frei], "Rahmenleiste_vorne": ausk,
+    raus = {"Rahmen_hinten": [frei_s, welle_l, mu_frei], "Diskantboden": [frei_s, ku_frei, mu_frei], "Bodenleder": [frei_s, ku_frei, mu_frei], "Rahmenleiste_vorne": ausk,
             "Register_Aufdoppelung": [mu_frei],
             "Verstaerkungsleiste_innen": [frei_s, cq.Solid.makeBox(48.0, 40.0, 6.0, V(XM - 24.0, RI, 4.0))],
             "Griffstock_Abdeckung": schrauben + [frei_s]}
