@@ -264,6 +264,21 @@ def arm_durchgehend(r, ya, yk, pfad):
         yc0 = max(yk - 12.0, ya + 6.0)
         prof = _SPG([(bd[0], y0), (U_KL, yc0), (U_KL, ytip), (U_KL + 2.0, ytip), (U_KL + 2.0, yc0),
                      (max(U_KL + 2.0, bd[0] + h_ / 2), yc0 - 1.0), (bd[1], y0)])
+    elif r == 2 and globals().get("STR_HUMP"):
+        # 29.11. Strasser: G-Arm als gebogener Draht (2,5 hoch): vom Hebel auf den Buckel ueber den F-Klappen, dann auf die G-Klappe
+        _w = 2.5; yh0, yh1, ub_ = STR_HUMP
+        um_ = (bd[0] + bd[1]) / 2; uh_ = max(ub_ + _w / 2, um_)
+        yz1 = max(yk - 11.0, yh1 + 9.0)                  # nach dem Buckel schraeg hinunter auf die Klappe (gedrueckt unter dem Deckel)
+        _c = [(y0, um_), (max(yh0, y0 + 1.0), uh_), (yh1 + 2.0, uh_), (yz1, U_KL + _w / 2), (ytip, U_KL + _w / 2)]
+        prof = _SPG([(u_ - _w / 2, y_) for y_, u_ in _c] + [(u_ + _w / 2, y_) for y_, u_ in reversed(_c)]).buffer(0)
+        prof = prof.union(_SPG([(bd[0], y0), (bd[1], y0), (um_ + _w / 2, y0 + 1.5), (um_ - _w / 2, y0 + 1.5)]).buffer(0)).buffer(0)
+    elif r == 3 and globals().get("STR_HUMP"):
+        # 29.11. Strasser: C-Arm als Draht (2,5 hoch) niedrig zwischen den F-Klappen durch, dann auf die C-Klappe
+        _w = 2.5; um_ = (bd[0] + bd[1]) / 2; uc_ = U_KL + 6.0
+        yz0 = max(yk - 18.0, ya + 8.0); yz1 = yz0 + 7.0
+        _c = [(y0, um_), (y0 + 6.0, uc_), (yz0, uc_), (yz1, U_KL + _w / 2), (ytip, U_KL + _w / 2)]
+        prof = _SPG([(u_ - _w / 2, y_) for y_, u_ in _c] + [(u_ + _w / 2, y_) for y_, u_ in reversed(_c)]).buffer(0)
+        prof = prof.union(_SPG([(bd[0], y0), (bd[1], y0), (um_ + _w / 2, y0 + 1.5), (um_ - _w / 2, y0 + 1.5)]).buffer(0)).buffer(0)
     else:               # Reihen 1-3: Arm hoch (Freiraum bei gedrueckter Taste), Z-foermige Stufe hinunter auf die Klappe
         yz0 = max(yk - 18.0, ya + 2.0); yz1 = yz0 + 7.0
         oben_ = max(bd[0] + h_ / 2, bd[0] + 2.0)

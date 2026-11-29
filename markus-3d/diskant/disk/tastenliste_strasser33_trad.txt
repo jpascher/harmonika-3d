@@ -10,7 +10,7 @@ griffstock     = traditionell
 griffstock_schnitt = muster/strasser_griffstock.dxf   # Johanns Strasser-Schnitt: Teil 1 = G, Teil 2 = C/F
 gehaeuse_x     = 300
 verdeck_muster = keines
-verdeck_hoehe  = 28        # Knoepfe F sitzen tiefer als bei Marie (Unterkante u 28,7)
+verdeck_hoehe  = 31.5      # unter dem Deckel laeuft der gedrueckte G-Draht (bis u 27); um die F-Knoepfe ausgespart
 verdeck_leiste = nein
 boden_dxf      = muster/marie_boden.dxf   # nur fuer den 2-choerigen Klappenumriss (Griffstockfuesse setzt hebel.py)
 

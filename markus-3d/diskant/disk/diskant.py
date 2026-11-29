@@ -866,6 +866,11 @@ if os.environ.get("MECHANIK", "1") == "1":
     # umlaufende Aussenkante der Deckplatte an den freien Seiten R 0,5
     _gsf = [s_ for n_, s_, f_ in teile if n_ in ("Griffstock_Koerper", "Griffstock_Teil2", "Griffstock_Abdeckung", "Kunststoffteil_Lagerblock", "Dreieckleiste")]
     _gsf.append(prisma_uy(_pts(_gr(HUELLE_G.buffer(1.0))), L / 2, L + 20.0))   # ganzer Griffstockbereich inkl. Holzhebel + 1 mm Luft
+    if (INSTR or {}).get("verdeck_hoehe"):     # 29.11. Strasser: Verdeck reicht bis unter die Knoepfe -> um jeden Knopf 1,5 mm frei
+        for n_, s_, f_ in teile:
+            if n_.endswith("/Knopf"):
+                b_ = s_.BoundingBox()
+                _gsf.append(cq.Solid.makeBox(b_.xlen + 3.0, b_.ylen + 6.0, b_.zlen + 3.0, cq.Vector(b_.xmin - 1.5, b_.ymin - 1.5, b_.zmin - 1.5)))
     _neu = []
     for n_, s_, f_ in teile:
         if f_ == "Verdeck":

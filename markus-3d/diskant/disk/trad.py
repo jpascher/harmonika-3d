@@ -88,8 +88,15 @@ if STRASSER:
     def _M(p): return tuple(float(v_) for v_ in _Ms(p))
     def _Minv(q): return tuple(float(v_) for v_ in _Msi(q))
     P12 = _TP([_Msi(q_) for q_ in _sd["P1"]]).buffer(0); P34 = _TP([_Msi(q_) for q_ in _sd["P2"]]).buffer(0)
-    A12, A34 = _Msi(_sd["A1"]), _Msi(_sd["A2"])
-    _A_neu = {2: _sd["A1"], 3: _sd["A2"], 4: _sd["A2"]}
+    # 29.11. 21:55 (Johann): Lagerungen und Alu-Hebel wie Marie traditionell (das Original hatte gebogene Draehte, die Klappen
+    # oeffneten sehr unterschiedlich); griffstock_achsen = schnitt nimmt stattdessen die Achsen aus seiner Strasser-Zeichnung
+    _ACH_SCHNITT = str(INSTR.get("griffstock_achsen", "marie")).lower() == "schnitt"
+    if _ACH_SCHNITT:
+        A12, A34 = _Msi(_sd["A1"]), _Msi(_sd["A2"])
+        _A_neu = {2: _sd["A1"], 3: _sd["A2"], 4: _sd["A2"]}
+    else:
+        A12, A34 = _Msi(_A_alt[2]), _Msi(_A_alt[3])
+        _A_neu = dict(_A_alt)
     # Alu-Teile aus der Marie-Zeichnung, mit der Achse mitverschoben
     for r_ in (2, 3, 4):
         _d_ = (_A_neu[r_][0] - _A_alt[r_][0], _A_neu[r_][1] - _A_alt[r_][1])
@@ -97,7 +104,7 @@ if STRASSER:
     X_GR34 = P34.bounds[2] - WAND_T; Y_GR34 = P34.bounds[3] - WAND_T
     X_GR12 = P12.bounds[2] - WAND_T; Y_OB12 = P12.bounds[3] - WAND_T
     print("Traditionell/Strasser: Schnitt", STRASSER, f"Wandneigung {math.degrees(_sd['phi']):.1f} Grad, Achsen (u, Y)",
-          tuple(round(v_, 2) for v_ in _sd["A1"]), tuple(round(v_, 2) for v_ in _sd["A2"]))
+          tuple(round(v_, 2) for v_ in _A_neu[2]), tuple(round(v_, 2) for v_ in _A_neu[3]), "(Marie)" if not _ACH_SCHNITT else "(Schnitt)")
 # Stufen (Oberkanten) aus der Zeichnung: Reihe 4 bis 83,92, Reihe 3 bis Oberkante Teil 2, Reihe 2 bis zur Stufe 1, Reihe 1 bis Teil-1-Kammer
 _ys34 = sorted(set(round(q_[1], 2) for q_ in (P34.exterior.coords if STRASSER else _tpoly[1])))
 _ys12 = sorted(set(round(q_[1], 2) for q_ in (P12.exterior.coords if STRASSER else _tpoly[0])))
@@ -159,6 +166,21 @@ KNOPF_VOR, KNOPF_VOR_R = {}, {}
 _sweep_holz, _sweep_alu = {}, {}
 def _rot(pg, wink, um):
     return _taff.rotate(pg, wink, origin=um, use_radians=False)
+# 29.11. 22:00 (Johann: "das Original hat gebogene Draehte"): Strasser - die F-Klappe oeffnet wegen des kurzen F-Hebels sehr
+# weit; der G-Arm laeuft darueber als gebogener Draht (2,5 hoch) in einem Buckel ueber dem gedrueckten F-Klappenbereich
+STR_HUMP = None
+if STRASSER and 4 in HEBEL_X and 2 in HEBEL_X:
+    _kF = knopf_u[3]
+    if JP: _kF = (_kF[0] + JP_KNOPF_D[4][0], _kF[1] + JP_KNOPF_D[4][1])
+    _aF = _M(A34)
+    _thF = _THUB / math.hypot(_kF[0] - _aF[0], _kF[1] - _aF[1])
+    _yF = [s_.BoundingBox() for n_k, s_, f_ in teile if n_k.startswith("Hebel_R4_") and n_k.endswith("/Klappe")]
+    if _yF:
+        _yF0, _yF1 = min(b_.ymin for b_ in _yF), max(b_.ymax for b_ in _yF)
+        _ub = U_KL4 + (_yF1 - _aF[1]) * math.tan(_thF * 1.1) + 1.0
+        STR_HUMP = (_yF0 - 4.0, _yF1 + 2.0, _ub)
+        print(f"Traditionell/Strasser: F-Hub {math.degrees(_thF):.1f} Grad, F-Klappen Y {_yF0:.1f}-{_yF1:.1f} heben bis u {_ub - 1.0:.1f}; "
+              f"G-Draht darueber ab u {_ub:.1f}")
 for n_, (r, x, k, kr) in enumerate(zuordnung):
     G = f"Hebel_R{r}_{n_+1:02d}"
     xk = x + KV[r]                                        # Holzhebel, Kammer und Knopf in Knopf-X (mit Knopfversatz)
@@ -248,7 +270,7 @@ for n_, (r, x, k, kr) in enumerate(zuordnung):
     _p0, _p1 = _Minv((bd[0], ya + 0.5)), _Minv((bd[1], ya + 0.5))
     # 21.11.: Alu aus Johanns Zeichnung; zum Holz hin ueber die ganze Hebelbreite (Anbindung), zum Arm hin an das Armband bei ya
     Ca = JP_ALU[r]
-    if STRASSER and r == 2:      # 29.11.: G-Alu gerade von der Achse schraeg unter der Achse C/F durch zum Armanfang
+    if STRASSER and _ACH_SCHNITT and r == 2:      # 29.11.: G-Alu gerade von der Achse schraeg unter der Achse C/F durch zum Armanfang
         _wp = _TPt((A34[0], A34[1] - AUS_ABST - 0.5 - 2.5)).buffer(2.5, 32)
         _xv = P34.bounds[0] - 2.0                          # vor Teil 2 auf die Hoehe des Arms
         _yv0, _yv1 = sorted((_p0[1], _p1[1]))
@@ -467,6 +489,8 @@ if os.environ.get("KOLLISION"):
     _d = {n_: s_ for n_, s_, f_ in teile}
     _fest = [n_ for n_ in _d if n_.startswith(("Griffstock_Koerper", "Griffstock_Teil2", "Achse_durchgehend"))]
     _hebel = sorted(set(n_.split("/")[0] for n_ in _d if n_.startswith("Hebel_R") and "/" in n_))
+    if "Verdeck_Deckplatte" in _d:             # Deckel wie spaeter in diskant.py um den Griffstock (+1 mm) ausgespart
+        _d["Verdeck_Deckplatte"] = _d["Verdeck_Deckplatte"].cut(prisma_uy(_pp(_gr(HUELLE_G.buffer(1.0))), (GS_X0 + GS_X1) / 2, _LGS + 20.0))
     def _bb_ueber(a_, b_):
         A_, B_ = a_.BoundingBox(), b_.BoundingBox()
         return not (A_.xmax < B_.xmin or B_.xmax < A_.xmin or A_.ymax < B_.ymin or B_.ymax < A_.ymin or A_.zmax < B_.zmin or B_.zmax < A_.zmin)
@@ -491,7 +515,7 @@ if os.environ.get("KOLLISION"):
         gedr = {n_: _d[n_].rotate(cq.Vector(xk_, Y_, Z_), cq.Vector(xk_ + 1.0, Y_, Z_), sg_ * th_) for n_ in beweg}
         andere = _fest + [n_ for n_ in _d if n_.startswith("Hebel_R") and not n_.startswith(G + "/")]
         for n1_, s1_ in gedr.items():
-            for n2_ in andere:
+            for n2_ in andere + (["Verdeck_Deckplatte"] if n1_.endswith("/Hebel_Alu") and "Verdeck_Deckplatte" in _d else []):
                 s2_ = _d[n2_]
                 if not _bb_ueber(s1_, s2_): continue
                 try: v_ = s1_.intersect(s2_).Volume()
