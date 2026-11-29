@@ -126,7 +126,9 @@ def main():
             if os.path.exists(modell + ".kollision.json"): os.rename(modell + ".kollision.json", neu_ + ".kollision.json")
             modell = neu_
         name = os.path.basename(modell)[:-5]
-        lauf([py, os.path.join(HIER, "platten_dxf.py"), modell, os.path.join(roh, "Fraesteile_2D"), "--teil", "diskant"], HIER, log)
+        if not nur_reg:                                      # nur Register: keine 2D-Fraesdaten und keine Vorschau (spart ~15 min)
+            lauf([py, os.path.join(HIER, "platten_dxf.py"), modell, os.path.join(roh, "Fraesteile_2D"), "--teil", "diskant"], HIER, log)
+        else: vorschau = False
         shutil.copy(liste, os.path.join(roh, "tastenliste.txt"))
         alle = [p for p in glob.glob(os.path.join(roh, "**", "*"), recursive=True) if os.path.isfile(p)]
         packe(os.path.join(aus, name + "_mit_Fraesdaten.zip"), alle, roh)

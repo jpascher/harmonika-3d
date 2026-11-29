@@ -872,8 +872,9 @@ for n_w, b_ in _wb:
     for yf in (2.5, 37.5):
         _z_auf = -3.0
         _kopf = cq.Workplane("XY").polygon(6, 5.0 / math.cos(math.pi / 6)).extrude(1.7).val().rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 30).translate(cq.Vector(xs_, ym_ - 20 + yf, _z_auf - 1.7))
-        teile.append((f"Schraube_Stuetze_{s_n}_{int(yf)}", _kopf.fuse(cq.Solid.makeCylinder(1.2, 8.0, cq.Vector(xs_, ym_ - 20 + yf, _z_auf), cq.Vector(0, 0, 1))), "Schraube"))
-        _boden_l.append(cq.Solid.makeCylinder(1.2, 9.0, cq.Vector(xs_, ym_ - 20 + yf, _z_auf - 0.5), cq.Vector(0, 0, 1)))
+        _ls = 5.8 if SCHIEBER else 8.0                          # Registerschieber: Spitze unter der Traegertasche (Z 3) bleiben
+        teile.append((f"Schraube_Stuetze_{s_n}_{int(yf)}", _kopf.fuse(cq.Solid.makeCylinder(1.2, _ls, cq.Vector(xs_, ym_ - 20 + yf, _z_auf), cq.Vector(0, 0, 1))), "Schraube"))
+        _boden_l.append(cq.Solid.makeCylinder(1.2, _ls + 0.7, cq.Vector(xs_, ym_ - 20 + yf, _z_auf - 0.5), cq.Vector(0, 0, 1)))
         stz = stz.cut(cq.Solid.makeCylinder(1.3, 4.0, cq.Vector(xs_, ym_ - 20 + yf, _z_auf - 0.5), cq.Vector(0, 0, 1)))
     _l_schr = abs(xi - xa) + 1.1 + 3.0                          # durch Wand, Luft und Stuetze
     stz = stz.cut(cq.Solid.makeCylinder(1.2, 6.0, cq.Vector(xi, ym_, _Z_SCHR), cq.Vector(ri, 0, 0)))     # Gewinde M2,4

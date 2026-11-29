@@ -573,6 +573,12 @@ def _knick_aussen(teile, a_, b_):
             .extrude(44.0).translate((XM - 22.0, 0, 0)).val())
     welle_l = cq.Solid.makeCylinder(D_WELLE / 2 + 0.05, 60, P - n_in * 20, n_in)
     dopp = dopp.cut(frei_s).cut(cq.Solid.makeCylinder(4.5, T_DOPP + 3, P - n_in * 1.5, n_in))
+    db_ = dopp.BoundingBox()
+    for nm_, s_, f_ in teile:                                   # Koepfe der Dreieck-Schrauben: Taschen in der Aufdoppelung
+        if nm_.startswith("Schraube_Boden_Dreieck_"):
+            bb = s_.BoundingBox()
+            if bb.xmax > db_.xmin and bb.xmin < db_.xmax and bb.ymax > db_.ymin and bb.ymin < db_.ymax and bb.zmax > db_.zmin:
+                dopp = dopp.cut(cq.Solid.makeBox(bb.xlen + 0.6, bb.ylen + 0.6, bb.zmax - db_.zmin + 0.31, V(bb.xmin - 0.3, bb.ymin - 0.3, db_.zmin - 0.01)))
     teile.append(("Register_Aufdoppelung", dopp, "Holz"))
     teile.append(("Registerhebel_Buchse", cq.Solid.makeCylinder(4.49, T_DOPP + 1.5, P - n_in * 1.5, n_in)
                   .cut(cq.Solid.makeCylinder(D_WELLE / 2 + 0.05, 20, P - n_in * 5, n_in)), "Messing"))
@@ -604,7 +610,15 @@ def _knick_aussen(teile, a_, b_):
         teile.append((f"Registerhebel_Rastbogen_Schraube_{j+1}", sch, "Stahl"))
     teile.append(("Registerhebel_Rastbogen", rb, "Stahl"))
     # Schnitte
-    raus = {"Rahmen_hinten": [frei_s, welle_l], "Diskantboden": [frei_s], "Bodenleder": [frei_s],
+    # Balgleiste innen (Rahmenleiste_vorne, Z ab 46) oertlich ausklinken: Kurbelbogen und Deckel der Querschieberfuehrungen
+    ausk = []
+    xk_ = R_KUR * math.sin(math.radians(max(abs(TH_MIN), abs(TH_MAX)) + 1.0)) + 4.5
+    ausk.append(cq.Solid.makeBox(2 * xk_, 5.0, 4.0, V(XM - xk_, RI - 1.0, 45.0)))
+    for nm_, s_, f_ in teile:
+        if nm_.startswith("Register_Fuehrung_Querschieber_"):
+            bb = s_.BoundingBox()
+            ausk.append(cq.Solid.makeBox(bb.xlen + 1.0, 5.0, bb.zmax + 0.5 - 45.0, V(bb.xmin - 0.5, RI - 1.0, 45.0)))
+    raus = {"Rahmen_hinten": [frei_s, welle_l], "Diskantboden": [frei_s], "Bodenleder": [frei_s], "Rahmenleiste_vorne": ausk,
             "Verstaerkungsleiste_innen": [frei_s, cq.Solid.makeBox(48.0, 40.0, 6.0, V(XM - 24.0, RI, 4.0))],
             "Griffstock_Abdeckung": schrauben + [frei_s]}
     neu = []
