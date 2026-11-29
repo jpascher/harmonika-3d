@@ -567,9 +567,11 @@ for f in dateien:
         return prof[-1][1] if x > prof[-1][0] else prof[0][1]
     if tief_links:
         xf = X1 - 40.0; zf = max(z_at(xf), z_at(X1))
+        if SCHIEBER: zf = max(zf, Z_LE0 - 2.0 - 0.1)          # 29.11.: Riegel (2 mm) greift unter die Balgleiste
         prof = [q for q in prof if q[0] < xf] + [(xf, zf), (X1 + 1, zf)]
     else:
         xf = X0 + 40.0; zf = max(z_at(xf), z_at(X0))
+        if SCHIEBER: zf = max(zf, Z_LE0 - 2.0 - 0.1)
         prof = [(X0 - 1, zf), (xf, zf)] + [q for q in prof if q[0] > xf]
     ztop = 200.0
     deckel = (cq.Workplane("XZ").polyline(prof + [(X1 + 1, ztop), (X0 - 1, ztop)]).close()
@@ -664,6 +666,76 @@ if SCHIEBER and INSTR is not None and INSTR["choerig"] == 3:
         print(f"   Registerhebel: Bohrung in {_n}")
     teile += [(n_, s_, f_) for n_, s_, f_ in _mt]
     REGMECH = _rm
+    # 29.11. (Johann): Stimmstoecke ueber der Mechanik (Sicherheitsabstand) bis an die Balgleiste verlaengern;
+    # niedrige Seite: Verriegelungsschieber wie ueblich, greift statt unter die Rastschraube unter die Balgleiste
+    # (bzw. in eine Ausnehmung der Leiste); tiefe Seite: Nase greift unter die eingeklebte Balgleiste
+    LUFT_MECH, H_NASE_L = 1.5, 4.0
+    _env = []
+    for _n, _s, _f in teile:
+        if not _n.startswith("Register") or _n.startswith("Registerschieber"): continue
+        for _t in (_rm.TH_MIN, _rm.TH0, _rm.TH_MAX):
+            _l = _rm._lage(_n, _s, _t) if _rm._lage(_n, _s, _rm.TH0) is not None else _s
+            _env.append((_l, _l.BoundingBox()))
+            if _rm._lage(_n, _s, _rm.TH0) is None: break
+    def _z_mech(x0_, x1_, y0_, y1_):
+        z_ = Z_ST + T_SOLE
+        for s_, b_ in _env:
+            if b_.xmax > x0_ and b_.xmin < x1_ and b_.ymax > y0_ and b_.ymin < y1_ and b_.zmax > z_:
+                try:
+                    c_ = s_.intersect(box(x0_, x1_, y0_, y1_, -10, 200))
+                    if c_.Volume() > 1e-4: z_ = max(z_, c_.BoundingBox().zmax)
+                except Exception:
+                    z_ = max(z_, b_.zmax)
+        return z_
+    _leiste = {n_: i_ for i_, (n_, s_, f_) in enumerate(teile) if n_ in ("Rahmenleiste_links", "Rahmenleiste_rechts")}
+    _ext_info = []
+    for reihe, yc_, A_, zb_, zt, xe, tl in STOCK_INFO:
+        i_st = [i_ for i_, (n_, s_, f_) in enumerate(teile) if n_.startswith(f"Stimmstock_{reihe}_") and not n_.endswith("_Sohle")][0]
+        n_st, s_st, f_st = teile[i_st]
+        bb_ = s_st.BoundingBox()
+        for x_end, d_ in ((bb_.xmin, -1), (bb_.xmax, 1)):
+            nied = (d_ == 1) == tl                              # niedrige Seite (Riegel): rechts, wenn die tiefe Seite links ist
+            x_w = XW1 if d_ == 1 else XW0                        # Rahmen-Innenwand
+            x_le = x_w - d_ * (T_LE + 0.3)                       # vor der Balgleiste
+            lo_, hi_ = sorted((x_end, x_le))
+            z0_ = _z_mech(lo_ - 1, hi_ + 1, bb_.ymin, bb_.ymax) + LUFT_MECH
+            fl_ = [f for f in s_st.Faces() if abs(f.normalAt().x) > 0.99 and abs(f.Center().x - x_end) < 0.05]
+            ext_ = None
+            for f in fl_:
+                c_ = f.intersect(box(x_end - 1, x_end + 1, bb_.ymin - 1, bb_.ymax + 1, z0_, 300))
+                for g in c_.Faces():
+                    e_ = cq.Solid.extrudeLinear(g, cq.Vector(x_le - x_end, 0, 0))
+                    ext_ = e_ if ext_ is None else ext_.fuse(e_)
+                    if not nied:                                 # Nase unter die Balgleiste
+                        gn = g.translate(cq.Vector(x_le - x_end, 0, 0)).intersect(box(x_le - 1, x_le + 1, bb_.ymin - 1, bb_.ymax + 1, Z_LE0 - H_NASE_L, Z_LE0 - 0.2))
+                        for h in gn.Faces():
+                            ext_ = ext_.fuse(cq.Solid.extrudeLinear(h, cq.Vector(d_ * (T_LE + 0.3 - 0.5), 0, 0)))
+            if ext_ is not None:
+                s_st = s_st.fuse(ext_)
+                _ext_info.append((reihe, "niedrig" if nied else "tief", round(z0_, 1)))
+        teile[i_st] = (n_st, s_st, f_st)
+        # Verriegelungsschieber an der niedrigen Seite: Zunge (Schlitzende) 2,2 mm unter der Balgleiste
+        d = 1 if tl else -1
+        x_w = XW1 if tl else XW0
+        yt = yc_ + (zt - zb_) * math.tan(math.radians(A_))
+        u_min = min(q[0] for q in rg_aussen)
+        welt = lambda u, d=d, x_w=x_w: (x_w - d * 0.8) - d * (u - u_min)
+        def platz(s_, d=d, x_w=x_w, yt=yt, zt=zt):
+            s_ = s_.mirror("YZ") if d == 1 else s_
+            return s_.translate(cq.Vector((x_w - d * 0.8) - d * (0 - u_min), yt, zt))
+        neig = lambda s_, yt=yt, zt=zt, A_=A_: s_.rotate(cq.Vector(0, yt, zt), cq.Vector(1, yt, zt), -A_)
+        teile.append((f"Schieber_{reihe}", neig(platz(flach).fuse(platz(schenkel))), "Stahl"))
+        for i, u in enumerate((-30.0 + 3.5, -15.0 + 3.5)):
+            sr_ = neig(schraube(welt(u), yt, zt + T_SB, 12.0, 5.5))
+            teile.append((f"Schraube_Schieber_{reihe}_{i+1}", sr_, "Schraube"))
+            n_st2, s_st2, f_st2 = teile[i_st]; teile[i_st] = (n_st2, s_st2.cut(sr_), f_st2)       # vorgebohrt
+        if zt + T_SB > Z_LE0 - 0.1:                              # Riegel liegt hoeher als die Leistenunterkante: Ausnehmung in der Leiste
+            n_le = "Rahmenleiste_rechts" if d == 1 else "Rahmenleiste_links"
+            if n_le in _leiste:
+                j_ = _leiste[n_le]; nl_, sl_, fl2_ = teile[j_]
+                xa_, xb_ = sorted((x_w - d * (T_LE + 0.5), x_w - d * 0.5))
+                teile[j_] = (nl_, sl_.cut(neig(box(xa_, xb_, yt - 6.0, yt + 6.0, zt - 0.2, zt + T_SB + 0.4))), fl2_)
+    print("Stimmstock-Verlaengerung (Reihe, Seite, Unterkante Z):", _ext_info)
 
 # ---------------- Verdeck (aussen, Z < 0) ----------------
 vm = ezdxf.readfile("verdeck.dxf").modelspace()
