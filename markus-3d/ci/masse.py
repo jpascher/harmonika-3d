@@ -480,7 +480,7 @@ def main():
     print(f"Modell {os.path.basename(ar.ein)}: {len(teile)} Teile, Gehaeuse {L0:g} x {B0:g} mm (fertig)", flush=True)
     schritte = []
     if ar.breite is not None and abs(ar.breite - B0) > 0.05:
-        if not 200.0 - 1e-6 <= ar.breite <= 215.0 + 1e-6: raise MassFehler(f"Breite {ar.breite:g} mm ausserhalb 200-215 mm")
+        if not 180.0 - 1e-6 <= ar.breite <= 215.0 + 1e-6: raise MassFehler(f"Breite {ar.breite:g} mm ausserhalb 180-215 mm")   # 29.11.: 3-Reiher (Strasser 185)
         dB = round(ar.breite - B0, 2)
         if dB > 0:
             p, arten = suche_einfuegen(teile, 1, Y1 - 6.0, Y1 - 120.0, -0.5)
@@ -489,7 +489,7 @@ def main():
             print(f"Breite +{dB:g} mm: Ebene Y {p:.1f} (vorne)", flush=True)
         else:
             # gesucht wird nahe den Laengswaenden (Leisten, Waende, Freiraum vor/hinter den Stimmplatten); Diskant nur vorne
-            zonen = [(Y1 - 25.0, Y1 - 0.5)] + ([(Y0 + 0.5, Y0 + 25.0)] if ar.teil == "bass" else [])
+            zonen = [(Y1 - (45.0 if dB < -15.0 else 25.0), Y1 - 0.5)] + ([(Y0 + 0.5, Y0 + 25.0)] if ar.teil == "bass" else [])   # 29.11.: 3-Reiher braucht tiefere Suche
             streifen, summe, moeglich = [], 0.0, 0.0
             for von, bis in zonen:
                 st_, su_, mo_ = suche_streifen(teile, 1, von, bis, -dB - summe)
