@@ -121,7 +121,7 @@ def main():
         if neu_ != modell: os.remove(modell); modell = neu_
         if nur_reg:
             _rh = os.environ.get("REG_HEBEL", "zwei").strip() or "zwei"
-            neu_ = os.path.join(roh, "Register_Markus" + ("" if _rh == "zwei" else "_" + _rh.replace("knick_", "Knick").replace("a", "A").replace("b", "B")) + ".step")
+            neu_ = os.path.join(roh, "Register_Markus" + ("" if _rh == "zwei" else "_Knick" + _rh[-1].upper()) + ".step")
             os.rename(modell, neu_)
             if os.path.exists(modell + ".kollision.json"): os.rename(modell + ".kollision.json", neu_ + ".kollision.json")
             modell = neu_

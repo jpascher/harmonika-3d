@@ -93,7 +93,7 @@ def pruefe(w):
         if a["teil"] != "diskant" or a["instrument"] != "markus": raise ValueError("Registerschieber gibt es nur beim Diskant Markus (3-choerig)")
         a["titel"] += ", Registerschieber" + (", nur Registermechanik" if a["nur_register"] else "")
         rh_ = (a.get("register_hebel") or "zwei").strip().lower()
-        if rh_ not in ("zwei", "knick_a", "knick_b"): raise ValueError(f"Registerhebel '{rh_}' unbekannt")
+        if rh_ not in ("zwei", "knick_a", "knick_b", "knick_c"): raise ValueError(f"Registerhebel '{rh_}' unbekannt")
         a["register_hebel"] = rh_
         if rh_ != "zwei": a["titel"] += f", Hebel {rh_}"
         if a.get("klappenteilung"):

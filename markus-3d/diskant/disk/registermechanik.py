@@ -38,7 +38,8 @@ Z_WH = (18.5, 20.0)                                             # Winkelhebel 1,
 # Rahmen aussen eingeschnitten, innen schraeg aufgedoppelt, Querschieber oben an der Rueckwand.
 #   knick_a: Winkelhebel hoch (Z 28,5), lange Kulissenstifte;  knick_b: Winkelhebel unten, lange Stifte am Querschieber
 REG_HEBEL = os.environ.get("REG_HEBEL", "zwei").strip().lower() or "zwei"
-KNICK = REG_HEBEL in ("knick_a", "knick_b")
+KNICK = REG_HEBEL in ("knick_a", "knick_b", "knick_c")
+KOPPEL = REG_HEBEL == "knick_c"                                # 29.11. (Johann): wie knick_b, aber Kurbel -> Winkelhebel ueber zwei Kugelgelenkstangen
 A_DK, B_DK = 5.13, 0.1944                                       # Abdeckung (aussen): Y = A + B*z, wird in aussen() nachgemessen
 Z_PK, R_G, T_DOPP, D_KUR = 11.0, 105.0, 5.5, 6.0                # Lager (Z am Knick), Griffradius, Aufdoppelung, Kurbelabstand
 if KNICK:
@@ -47,6 +48,11 @@ if KNICK:
     UEBER = TH_END * 2.0 / 25.0
     Y_QS, Z_QS = (4.7, 7.7), (34.0, 44.0)                       # Querschieber oben an der Rueckwand
     if REG_HEBEL == "knick_a": Z_WH = (28.5, 30.0)
+if KOPPEL:
+    L1 = 18.6                                                   # kurzer Schenkel bis Kugelmitte (gleicher Kulissenweg wie mit Kreuzschleife)
+    H_KUG, R_KUG, R_HALS = 4.5, 2.4, 1.25                       # Kugelbolzen M2: Kugel D4,8, Kugelmitte 4,5 ueber der Auflage, Hals D2,5
+    R_PF, L_PF, R_STG = 3.2, 7.0, 1.0                           # Kugelpfanne D6,4 x 7, Gewindestange M2
+    E_KUG = 4.3                                                 # Kurbel: zwei Kugelbolzen nebeneinander quer zum Arm (B links, A rechts)
 # Leiste / Kulisse
 Z_LEI = (5.55, 7.05); B_LEI = 5.6                               # Leiste Messing 1,5 mm direkt auf den Schieberlaschen, Bolzen eingepresst (niedrig gegen Kippen)
 Z_BUND = 7.05                                                   # Bolzen D3 bis Leistenoberkante, darueber Zapfen D1
@@ -111,8 +117,44 @@ def _stift_lager(cq, x, y, z0, z1):
 
 
 def u_qs(th): return R_KUR * math.sin(math.radians(th))                     # Querschieber X
-def phi(th): return math.degrees(math.atan(u_qs(th) / L1))                    # Winkelhebel (CCW +)
-def yd(th, s): return PY + s * LX * u_qs(th) / L1                             # Kulissen-Antriebsstift Y (B: s=-1, A: s=+1)
+def _phi_q(th): return math.degrees(math.atan(u_qs(th) / L1))                 # Winkelhebel (CCW +), Kreuzschleife
+
+
+def _kug_k(th, nm="B"):
+    """Kugelmitte am Kurbelkopf (Variante knick_c) bei Hebelwinkel th; Kugel B links (-x), A rechts (+x) neben der Armmitte."""
+    XM = KIN["XM"]; k_ = math.sqrt(1 + B_DK * B_DK)
+    n_ = (0.0, 1.0 / k_, -B_DK / k_); u_ = (0.0, B_DK / k_, 1.0 / k_)
+    d_ = D_KUR + 2.0 + H_KUG; t_ = math.radians(th); e_ = -E_KUG if nm == "B" else E_KUG
+    lx = e_ * math.cos(t_) + R_KUR * math.sin(t_); ls = -e_ * math.sin(t_) + R_KUR * math.cos(t_)     # wie drehe(): rechtsdrehend
+    return (XM + lx, A_DK + B_DK * Z_PK + n_[1] * d_ + u_[1] * ls, Z_PK + n_[2] * d_ + u_[2] * ls)
+
+
+def _kug_w(nm, ph):
+    f_ = math.radians(ph)
+    return (KIN["piv"][nm] + L1 * math.sin(f_), PY - L1 * math.cos(f_), Z_WH[1] + H_KUG)
+
+
+_PHI_CACHE = {}
+def _phi_k(th, nm):
+    """Winkelhebelwinkel aus der Koppelstange (Laenge aus der Mittellage th = 0, phi = 0)."""
+    key = (round(th, 6), nm, KIN["XM"], KIN["piv"][nm])
+    if key in _PHI_CACHE: return _PHI_CACHE[key]
+    def dist(a, b): return math.sqrt(sum((p - q) ** 2 for p, q in zip(a, b)))
+    lr = dist(_kug_w(nm, 0.0), _kug_k(0.0, nm)); T = _kug_k(th, nm)
+    lo, hi = -60.0, 60.0
+    flo = dist(_kug_w(nm, lo), T) - lr
+    for _ in range(80):
+        mi = (lo + hi) / 2; fm = dist(_kug_w(nm, mi), T) - lr
+        if (fm > 0) == (flo > 0): lo, flo = mi, fm
+        else: hi = mi
+    _PHI_CACHE[key] = (lo + hi) / 2
+    return _PHI_CACHE[key]
+
+
+def phi(th, nm="B"): return _phi_k(th, nm) if KOPPEL else _phi_q(th)
+def yd(th, s):                                                                # Kulissen-Antriebsstift Y (B: s=-1, A: s=+1)
+    if KOPPEL: return PY + s * LX * math.tan(math.radians(_phi_k(th, "B" if s < 0 else "A")))
+    return PY + s * LX * u_qs(th) / L1
 
 
 def teile(INSTR, L, RI, B, box):
@@ -169,6 +211,7 @@ def teile(INSTR, L, RI, B, box):
     xk["B"], xk["A"] = (bx[0] + bx[1]) / 2, (ax[0] + ax[1]) / 2
     piv = {"B": xk["B"] + LX, "A": xk["A"] - LX}
     sgn = {"B": -1, "A": 1}
+    KIN.update(XM=XM, piv=piv)
 
     # ---- Bereich, den die Schieberlaschen ueberstreichen (Z 5,0-5,5): Schrauben in den Boden muessen daneben liegen
     _sw = []
@@ -183,47 +226,48 @@ def teile(INSTR, L, RI, B, box):
                 return y_ + d_
         return None
 
-    # ---- Querschieber (Kreuzschleife) mit Fuehrungen auf der Verstaerkungsleiste
+    # ---- Querschieber (Kreuzschleife) mit Fuehrungen auf der Verstaerkungsleiste (entfaellt bei knick_c: Koppelstangen)
     u0 = u_qs(th0)
-    qs = box(piv["B"] - 5.0 + u0, piv["A"] + 5.0 + u0, *Y_QS, *Z_QS)
-    if KNICK:
-        kx = XM + u0
-        k_ = math.sqrt(1 + B_DK * B_DK); P_ = (A_DK + B_DK * Z_PK, Z_PK)          # Lager (Y, Z) auf der Abdeckungsebene
-        def stift_z(t, y_):                                    # Z des Kurbelstifts (Achse ~Y) bei Y = y_
-            c_ = math.cos(math.radians(t))
-            y0_ = P_[0] + (R_KUR * c_ * B_DK + D_KUR) / k_; z0_ = P_[1] + (R_KUR * c_ - D_KUR * B_DK) / k_
-            return z0_ + (y0_ - y_) * B_DK
-        pz_ = [stift_z(t, y_) for t in (TH_MIN, 0.0, TH_MAX) for y_ in Y_QS]
-    else:
-        pz_ = [Z_W - R_KUR * math.cos(math.radians(t)) for t in (TH_MIN, 0.0, TH_MAX)]
-    qs = qs.cut(box(kx - D_STIFT / 2 - 0.05, kx + D_STIFT / 2 + 0.05, Y_QS[0] - 1, Y_QS[1] + 1, min(pz_) - D_STIFT / 2 - 0.3, max(pz_) + D_STIFT / 2 + 0.3))
-    for nm in ("B", "A"):
-        if KNICK:                                              # Arm vom Querschieber zur Winkelhebel-Ebene, Stift nach unten
-            qs = qs.fuse(box(piv[nm] + u0 - 4.0, piv[nm] + u0 + 4.0, Y_QS[1] - 0.01, PY - L1 + 3.5, Z_QS[0], Z_QS[0] + 2.0))
-            qs = qs.fuse(_stift_lager(cq, piv[nm] + u0, PY - L1, Z_WH[0] - 0.6, Z_QS[0] + 0.01))
-        else:
-            qs = qs.fuse(_stift_lager(cq, piv[nm] + u0, (Y_QS[0] + Y_QS[1]) / 2, Z_QS[1] - 0.01, Z_WH[1] + 0.6))
-    out.append(("Register_Querschieber", qs, "Stahl"))
     hub_qs = u_qs(TH_MAX) - u_qs(TH_MIN)
-    for i, xg in enumerate((XM - 40.0, XM + 40.0) if KNICK else ()):   # Fuehrungen an der Rueckwand, je 2 Schrauben in den Rahmen
-        f_ = box(xg - 5, xg + 5, RI, Y_QS[1] + 1.0, Z_QS[0] - 2.5, Z_QS[1] + 2.5)
-        f_ = f_.cut(box(xg - 6, xg + 6, RI - 1, Y_QS[1] + 0.1, Z_QS[0] - 0.1, Z_QS[1] + 0.1))
-        for j, zs_ in enumerate((Z_QS[0] - 1.3, Z_QS[1] + 1.3)):
-            ye_ = Y_QS[1] + 1.0
-            sch = zyl(D_SCHR / 2, (xg, ye_ - HK_SCHR, zs_), (0, -1, 0), ye_ - HK_SCHR - RI + 3.5).fuse(zyl(DK_SCHR / 2, (xg, ye_, zs_), (0, -1, 0), HK_SCHR))
-            f_ = f_.cut(zyl(DK_SCHR / 2 + 0.1, (xg, ye_ + 0.1, zs_), (0, -1, 0), HK_SCHR + 0.2)).cut(zyl(D_SCHR / 2 + 0.05, (xg, ye_ + 1, zs_), (0, -1, 0), 10))
-            schnitte.append(("Rahmen_hinten", zyl(D_SCHR / 2 + 0.05, (xg, RI + 1.0, zs_), (0, -1, 0), 5)))
-            out.append((f"Register_Schraube_Querschieberfuehrung_{i+1}_{j+1}", sch, "Stahl"))
-        out.append((f"Register_Fuehrung_Querschieber_{i+1}", f_, "POM"))
-    for i, xg in enumerate(() if KNICK else (XM - 40.0, XM + 40.0)):
-        f_ = box(xg - 4, xg + 4, Y_QS[0] - 1.0, Y_QS[1] + 1.0, Z_QS[0] - 1.0, Z_QS[1] + 1.0)
-        f_ = f_.cut(box(xg - 5, xg + 5, Y_QS[0] - 0.1, Y_QS[1] + 0.1, Z_QS[0] - 0.1, Z_QS[1] + 0.1))
-        f_ = f_.fuse(box(xg - 4, xg + 4, Y_QS[1] + 1.0, Y_QS[1] + 5.5, Z_QS[0] - 1.0, Z_QS[0] + 0.5))     # Fuss neben dem Querschieber
-        for j, xs_ in enumerate((xg - 2.2, xg + 2.2)):
-            sch, wz, wu = _schraube(cq, xs_, Y_QS[1] + 3.25, Z_QS[0] + 0.5 + HK_SCHR, 9.0 - 4.0, False)
-            f_ = f_.cut(wz); VERST_LOECHER.append(wu)
-            out.append((f"Register_Schraube_Querschieberfuehrung_{i+1}_{j+1}", sch, "Stahl"))
-        out.append((f"Register_Fuehrung_Querschieber_{i+1}", f_, "POM"))
+    if not KOPPEL:
+        qs = box(piv["B"] - 5.0 + u0, piv["A"] + 5.0 + u0, *Y_QS, *Z_QS)
+        if KNICK:
+            kx = XM + u0
+            k_ = math.sqrt(1 + B_DK * B_DK); P_ = (A_DK + B_DK * Z_PK, Z_PK)          # Lager (Y, Z) auf der Abdeckungsebene
+            def stift_z(t, y_):                                    # Z des Kurbelstifts (Achse ~Y) bei Y = y_
+                c_ = math.cos(math.radians(t))
+                y0_ = P_[0] + (R_KUR * c_ * B_DK + D_KUR) / k_; z0_ = P_[1] + (R_KUR * c_ - D_KUR * B_DK) / k_
+                return z0_ + (y0_ - y_) * B_DK
+            pz_ = [stift_z(t, y_) for t in (TH_MIN, 0.0, TH_MAX) for y_ in Y_QS]
+        else:
+            pz_ = [Z_W - R_KUR * math.cos(math.radians(t)) for t in (TH_MIN, 0.0, TH_MAX)]
+        qs = qs.cut(box(kx - D_STIFT / 2 - 0.05, kx + D_STIFT / 2 + 0.05, Y_QS[0] - 1, Y_QS[1] + 1, min(pz_) - D_STIFT / 2 - 0.3, max(pz_) + D_STIFT / 2 + 0.3))
+        for nm in ("B", "A"):
+            if KNICK:                                              # Arm vom Querschieber zur Winkelhebel-Ebene, Stift nach unten
+                qs = qs.fuse(box(piv[nm] + u0 - 4.0, piv[nm] + u0 + 4.0, Y_QS[1] - 0.01, PY - L1 + 3.5, Z_QS[0], Z_QS[0] + 2.0))
+                qs = qs.fuse(_stift_lager(cq, piv[nm] + u0, PY - L1, Z_WH[0] - 0.6, Z_QS[0] + 0.01))
+            else:
+                qs = qs.fuse(_stift_lager(cq, piv[nm] + u0, (Y_QS[0] + Y_QS[1]) / 2, Z_QS[1] - 0.01, Z_WH[1] + 0.6))
+        out.append(("Register_Querschieber", qs, "Stahl"))
+        for i, xg in enumerate((XM - 40.0, XM + 40.0) if KNICK else ()):   # Fuehrungen an der Rueckwand, je 2 Schrauben in den Rahmen
+            f_ = box(xg - 5, xg + 5, RI, Y_QS[1] + 1.0, Z_QS[0] - 2.5, Z_QS[1] + 2.5)
+            f_ = f_.cut(box(xg - 6, xg + 6, RI - 1, Y_QS[1] + 0.1, Z_QS[0] - 0.1, Z_QS[1] + 0.1))
+            for j, zs_ in enumerate((Z_QS[0] - 1.3, Z_QS[1] + 1.3)):
+                ye_ = Y_QS[1] + 1.0
+                sch = zyl(D_SCHR / 2, (xg, ye_ - HK_SCHR, zs_), (0, -1, 0), ye_ - HK_SCHR - RI + 3.5).fuse(zyl(DK_SCHR / 2, (xg, ye_, zs_), (0, -1, 0), HK_SCHR))
+                f_ = f_.cut(zyl(DK_SCHR / 2 + 0.1, (xg, ye_ + 0.1, zs_), (0, -1, 0), HK_SCHR + 0.2)).cut(zyl(D_SCHR / 2 + 0.05, (xg, ye_ + 1, zs_), (0, -1, 0), 10))
+                schnitte.append(("Rahmen_hinten", zyl(D_SCHR / 2 + 0.05, (xg, RI + 1.0, zs_), (0, -1, 0), 5)))
+                out.append((f"Register_Schraube_Querschieberfuehrung_{i+1}_{j+1}", sch, "Stahl"))
+            out.append((f"Register_Fuehrung_Querschieber_{i+1}", f_, "POM"))
+        for i, xg in enumerate(() if KNICK else (XM - 40.0, XM + 40.0)):
+            f_ = box(xg - 4, xg + 4, Y_QS[0] - 1.0, Y_QS[1] + 1.0, Z_QS[0] - 1.0, Z_QS[1] + 1.0)
+            f_ = f_.cut(box(xg - 5, xg + 5, Y_QS[0] - 0.1, Y_QS[1] + 0.1, Z_QS[0] - 0.1, Z_QS[1] + 0.1))
+            f_ = f_.fuse(box(xg - 4, xg + 4, Y_QS[1] + 1.0, Y_QS[1] + 5.5, Z_QS[0] - 1.0, Z_QS[0] + 0.5))     # Fuss neben dem Querschieber
+            for j, xs_ in enumerate((xg - 2.2, xg + 2.2)):
+                sch, wz, wu = _schraube(cq, xs_, Y_QS[1] + 3.25, Z_QS[0] + 0.5 + HK_SCHR, 9.0 - 4.0, False)
+                f_ = f_.cut(wz); VERST_LOECHER.append(wu)
+                out.append((f"Register_Schraube_Querschieberfuehrung_{i+1}_{j+1}", sch, "Stahl"))
+            out.append((f"Register_Fuehrung_Querschieber_{i+1}", f_, "POM"))
 
     # ---- je Seite: Winkelhebel, Leiste mit Bolzen und Lagern, Kulissenblech, Fuehrungen
     steil = {}
@@ -231,16 +275,24 @@ def teile(INSTR, L, RI, B, box):
         s_ = sgn[nm]; P = (piv[nm], PY)
         # Winkelhebel (Arm 1 nach -Y zum Querschieber, Arm 2 nach -X (B) bzw. +X (A) zur Kulisse)
         d2 = -1 if nm == "B" else 1
-        rmin2, rmax2 = LX - 2.0, LX / math.cos(math.radians(max(abs(phi(TH_MIN)), abs(phi(TH_MAX))))) + 2.0
-        rmin1, rmax1 = L1 - 1.6, L1 / math.cos(math.radians(max(abs(phi(TH_MIN)), abs(phi(TH_MAX))))) + 1.6
+        phmax = max(abs(phi(TH_MIN, nm)), abs(phi(TH_MAX, nm)))
+        rmin2, rmax2 = LX - 2.0, LX / math.cos(math.radians(phmax)) + 2.0
+        rmin1, rmax1 = L1 - 1.6, (L1 + 1.6 if KOPPEL else L1 / math.cos(math.radians(phmax)) + 1.6)
         wh = unary_union([Point(*P).buffer(5.0), sbox(P[0] - 3.0, P[1] - rmax1 - 2.5, P[0] + 3.0, P[1]),
                           sbox(min(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] - 3.0, max(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] + 3.0)])
         wh = wh.difference(Point(*P).buffer(D_STIFT / 2 + 0.05))
-        wh = wh.difference(sbox(P[0] - D_STIFT / 2 - 0.05, P[1] - rmax1, P[0] + D_STIFT / 2 + 0.05, P[1] - rmin1))
+        if KOPPEL: wh = wh.difference(Point(P[0], P[1] - L1).buffer(1.0))          # Gewinde M2 fuer den Kugelbolzen
+        else: wh = wh.difference(sbox(P[0] - D_STIFT / 2 - 0.05, P[1] - rmax1, P[0] + D_STIFT / 2 + 0.05, P[1] - rmin1))
         wh = wh.difference(sbox(min(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] - D_STIFT / 2 - 0.05,
                                 max(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] + D_STIFT / 2 + 0.05))
-        wh = srot(wh, phi(th0), origin=P)
-        out.append((f"Register_Winkelhebel_{nm}", xy(wh, *Z_WH), "Messing"))
+        wh = srot(wh, phi(th0, nm), origin=P)
+        s_wh = xy(wh, *Z_WH)
+        if KOPPEL:                                             # Kugelbolzen M2 im kurzen Schenkel (mit dem Hebel verschraubt)
+            kx_, ky_, kz_ = _kug_w(nm, phi(th0, nm))
+            kb = zyl(1.0, (kx_, ky_, Z_WH[0]), (0, 0, 1), Z_WH[1] - Z_WH[0]).fuse(zyl(2.5, (kx_, ky_, Z_WH[1]), (0, 0, 1), 1.0)) \
+                .fuse(zyl(R_HALS, (kx_, ky_, Z_WH[1] + 0.99), (0, 0, 1), H_KUG - 1.0)).fuse(cq.Solid.makeSphere(R_KUG, V(kx_, ky_, kz_), angleDegrees1=-90, angleDegrees2=90))
+            s_wh = s_wh.fuse(kb)
+        out.append((f"Register_Winkelhebel_{nm}", s_wh, "Messing"))
         out.append((f"Register_Winkelhebel_{nm}_Achse", zyl(D_STIFT / 2, (P[0], P[1], 9.0), (0, 0, 1), Z_WH[1] + 1.0 - 9.0), "Stahl"))
         lb = zyl(4.0, (P[0], P[1], 9.0), (0, 0, 1), Z_WH[0] - 0.1 - 9.0).fuse(zyl(7.5, (P[0], P[1], 9.0), (0, 0, 1), 1.5))
         lb = lb.cut(zyl(D_STIFT / 2 + 0.05, (P[0], P[1], 8.0), (0, 0, 1), 40))
@@ -376,9 +428,16 @@ def _lage(n_, s_, th):
         if n_ == "Registerhebel_Buchse" or n_.startswith("Registerhebel_Rastbogen"): return None
         return s_.rotate(V(XM, 0, Z_W), V(XM, 1, Z_W), -(th - th0))
     if n_ == "Register_Querschieber": return s_.translate(V(u_qs(th) - u_qs(th0), 0, 0))
+    if n_.startswith("Register_Koppelstange_"):
+        nm = n_[-1]
+        k0, w0 = V(*_kug_k(th0, nm)), V(*_kug_w(nm, phi(th0, nm))); k1, w1 = V(*_kug_k(th, nm)), V(*_kug_w(nm, phi(th, nm)))
+        a0, a1 = (w0 - k0).normalized(), (w1 - k1).normalized()
+        ach = a0.cross(a1); w_ = math.degrees(math.asin(min(1.0, ach.Length)))
+        if ach.Length > 1e-9: s_ = s_.rotate(k0, k0 + ach.normalized(), w_)
+        return s_.translate(k1 - k0)
     for nm in ("B", "A"):
         if n_ == f"Register_Winkelhebel_{nm}":
-            P = KIN["piv"][nm]; return s_.rotate(V(P, PY, 0), V(P, PY, 1), phi(th) - phi(th0))
+            P = KIN["piv"][nm]; return s_.rotate(V(P, PY, 0), V(P, PY, 1), phi(th, nm) - phi(th0, nm))
         if n_ == f"Register_Kulisse_{nm}":
             s = -1 if nm == "B" else 1; return s_.translate(V(0, yd(th, s) - yd(th0, s), 0))
         if n_.startswith(f"Register_Leiste_{nm}"):
@@ -399,7 +458,9 @@ def wege(INSTR, L, teile, schritt=2.0):
         return not (a.xmax < b.xmin or b.xmax < a.xmin or a.ymax < b.ymin or b.ymax < a.ymin or a.zmax < b.zmin or b.zmax < a.zmin)
     paare = [("Registerhebel", "Registerhebel_Bedienhebel"), ("Register_Kurbel", "Register_Querschieber"), ("Register_Querschieber", "Register_Winkelhebel_B"),
              ("Register_Querschieber", "Register_Winkelhebel_A"), ("Register_Winkelhebel_B", "Register_Kulisse_B"),
-             ("Register_Winkelhebel_A", "Register_Kulisse_A")]
+             ("Register_Winkelhebel_A", "Register_Kulisse_A"), ("Register_Kurbel", "Register_Koppelstange_B"), ("Register_Kurbel", "Register_Koppelstange_A"),
+             ("Register_Koppelstange_B", "Register_Winkelhebel_B"), ("Register_Koppelstange_A", "Register_Winkelhebel_A"),
+             ("Register_Koppelstange_B", "Register_Koppelstange_A"), ("Register_Koppelstange_B", "Register_Kulisse_B"), ("Register_Koppelstange_A", "Register_Kulisse_A")]
     for nm in ("B", "A"):
         paare += [(f"Register_Kulisse_{nm}", n_) for n_ in namen_bew if n_.startswith(f"Register_Leiste_{nm}_")]
     koll = {}
@@ -584,13 +645,33 @@ def _knick_aussen(teile, a_, b_):
                   .cut(cq.Solid.makeCylinder(D_WELLE / 2 + 0.05, 20, P - n_in * 5, n_in)), "Messing"))
     teile.append(("Registerhebel_Welle", cq.Solid.makeCylinder(D_WELLE / 2, D_KUR + 2.0 + T_RB + T_HEB + 1.0, P - n_in * (T_RB + T_HEB + 1.0), n_in), "Stahl"))
     # Kurbel (zeigt nach oben) mit Stift zur Rueckwand in den Querschieber
-    kur = unary_union([Point(0, 0).buffer(5.0), sbox(-3.2, 0, 3.2, R_KUR), Point(0, R_KUR).buffer(3.2)])
+    kur = unary_union([Point(0, 0).buffer(5.0), sbox(-3.2, 0, 3.2, R_KUR), Point(0, R_KUR).buffer(3.2)]
+                      + ([Point(-E_KUG, R_KUR).buffer(3.2), Point(E_KUG, R_KUR).buffer(3.2), sbox(-E_KUG, R_KUR - 3.2, E_KUG, R_KUR + 3.2)] if KOPPEL else []))
     kur = drehe(kur, th0).difference(Point(0, 0).buffer(D_WELLE / 2 + 0.01))
     s_kur = platte(kur, D_KUR, D_KUR + 2.0)
     kx_, ks_ = drehe(Point(0, R_KUR), th0).coords[0]
     p_k = P + n_in * (D_KUR + 0.01) + x_ * kx_ + u_ * ks_
-    laenge = (p_k.y - (Y_QS[0] + 0.2)) * k_
-    s_kur = s_kur.fuse(cq.Solid.makeCylinder(D_STIFT / 2, laenge, p_k, n_in * -1))
+    if KOPPEL:                                                    # Kugelbolzen nach innen, zwei Koppelstangen zu den Winkelhebeln
+        p_f = P + n_in * (D_KUR + 2.0) + x_ * kx_ + u_ * ks_
+        for nm in ("B", "A"):                                        # je ein Kugelbolzen M2, im Kurbelkopf verschraubt
+            km_ = V(*_kug_k(th0, nm)); pf_ = km_ - n_in * H_KUG
+            s_kur = s_kur.fuse(cq.Solid.makeCylinder(2.5, 1.0, pf_ - n_in * 0.01, n_in)).fuse(cq.Solid.makeCylinder(R_HALS, H_KUG - 0.9, pf_ + n_in * 0.98, n_in)) \
+                .fuse(cq.Solid.makeSphere(R_KUG, km_, angleDegrees1=-90, angleDegrees2=90))
+        for nm in ("B", "A"):
+            kmit = V(*_kug_k(th0, nm))
+            wmit = V(*_kug_w(nm, phi(th0, nm)))
+            ax_ = (wmit - kmit).normalized(); lg_ = (wmit - kmit).Length
+            stg = cq.Solid.makeCylinder(R_STG, lg_ - 2 * (L_PF / 2 - 0.5), kmit + ax_ * (L_PF / 2 - 0.5), ax_)
+            for c_, sa_ in ((kmit, n_in), (wmit, V(0, 0, 1))):
+                pf = cq.Solid.makeCylinder(R_PF, L_PF, c_ - ax_ * (L_PF / 2), ax_)
+                pf = pf.cut(cq.Solid.makeSphere(R_KUG + 0.05, c_, angleDegrees1=-90, angleDegrees2=90))
+                pf = pf.cut(cq.Solid.makeCylinder(2.0, 20.0, c_ - sa_ * 10.0, sa_))   # Oeffnung fuer den Hals (durchgehend)
+                stg = stg.fuse(pf)
+            teile.append((f"Register_Koppelstange_{nm}", stg, "Kunststoff"))
+            print(f"   Koppelstange {nm}: Laenge {lg_:.1f} mm (Kugelmitte zu Kugelmitte), Neigung {math.degrees(math.asin(abs(ax_.z))):.1f} Grad")
+    else:
+        laenge = (p_k.y - (Y_QS[0] + 0.2)) * k_
+        s_kur = s_kur.fuse(cq.Solid.makeCylinder(D_STIFT / 2, laenge, p_k, n_in * -1))
     teile.append(("Register_Kurbel", s_kur, "Stahl"))
     # Rastbogen flach auf der Abdeckung unter dem Griff
     ps_ = RASTEN
@@ -612,7 +693,7 @@ def _knick_aussen(teile, a_, b_):
     # Schnitte
     # Balgleiste innen (Rahmenleiste_vorne, Z ab 46) oertlich ausklinken: Kurbelbogen und Deckel der Querschieberfuehrungen
     ausk = []
-    xk_ = R_KUR * math.sin(math.radians(max(abs(TH_MIN), abs(TH_MAX)) + 1.0)) + 4.5
+    xk_ = R_KUR * math.sin(math.radians(max(abs(TH_MIN), abs(TH_MAX)) + 1.0)) + 4.5 + (E_KUG + 1.0 if KOPPEL else 0.0)
     ausk.append(cq.Solid.makeBox(2 * xk_, 5.0, 4.0, V(XM - xk_, RI - 1.0, 45.0)))
     for nm_, s_, f_ in teile:
         if nm_.startswith("Register_Fuehrung_Querschieber_"):
