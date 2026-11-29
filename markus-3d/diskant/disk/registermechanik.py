@@ -42,6 +42,14 @@ KNICK = REG_HEBEL in ("knick_a", "knick_b", "knick_c")
 KOPPEL = REG_HEBEL == "knick_c"                                # 29.11. (Johann): wie knick_b, aber Kurbel -> Winkelhebel ueber zwei Kugelgelenkstangen
 A_DK, B_DK = 5.13, 0.1944                                       # Abdeckung (aussen): Y = A + B*z, wird in aussen() nachgemessen
 Z_PK, R_G, T_DOPP, D_KUR = 11.0, 105.0, 5.5, 6.0                # Lager (Z am Knick), Griffradius, Aufdoppelung, Kurbelabstand
+# 29.11. (Johann): Mittelwelle D8 in eingeklebter Huelse 10/8, Enden M6 zweiflach (SW 5) fuer Hebel und Kurbel, je eine flache
+# Mutter M6 (SW 12, 1,8 mm); gerader Fuehrungsbuegel parallel zur Daumenleiste statt Rastbogen, Rastkerben radial,
+# Federdraht im Hebel, angeschraubter Kurbelknopf (steht ca. 10 mm ab)
+D_WK, M_WK, SF_WK, D_HUE = 8.0, 6.0, 5.0, 10.0
+SW_MU, T_MU = 12.0, 1.8
+S_BG, B_BG, T_BG = 88.0, 6.0, 1.0                               # Buegel: Abstand von der Achse, Breite, Dicke (Messing)
+R_KN, D_KN, H_KN = 101.0, 7.0, 10.0                             # Knopf: Lage, Schaft-D, Hoehe ueber dem Hebel
+D_S2, DK_S2, HK_S2 = 2.0, 3.8, 1.2                              # Schrauben M2 (Buegel)
 if KNICK:
     R_KUR = 34.0
     TH_END = math.degrees(math.asin(19.0 * math.sin(math.radians(25.0)) / R_KUR))   # gleicher Querschieberweg wie bisher
@@ -281,7 +289,7 @@ def teile(INSTR, L, RI, B, box):
         rmin1, rmax1 = L1 - 1.6, (L1 + 1.6 if KOPPEL else L1 / math.cos(math.radians(phmax)) + 1.6)
         wh = unary_union([Point(*P).buffer(5.0), sbox(P[0] - 3.0, P[1] - rmax1 - 2.5, P[0] + 3.0, P[1]),
                           sbox(min(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] - 3.0, max(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] + 3.0)])
-        wh = wh.difference(Point(*P).buffer(D_STIFT / 2 + 0.05))
+        wh = wh.difference(Point(*P).buffer(2.0))                  # Loch fuer die Huelse (vernietet)
         if KOPPEL: wh = wh.difference(Point(P[0], P[1] - L1).buffer(1.0))          # Gewinde M2 fuer den Kugelbolzen
         else: wh = wh.difference(sbox(P[0] - D_STIFT / 2 - 0.05, P[1] - rmax1, P[0] + D_STIFT / 2 + 0.05, P[1] - rmin1))
         wh = wh.difference(sbox(min(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] - D_STIFT / 2 - 0.05,
@@ -293,9 +301,17 @@ def teile(INSTR, L, RI, B, box):
             kb = zyl(1.0, (kx_, ky_, Z_WH[0]), (0, 0, 1), Z_WH[1] - Z_WH[0]).fuse(zyl(2.5, (kx_, ky_, Z_WH[1]), (0, 0, 1), 1.0)) \
                 .fuse(zyl(R_HALS, (kx_, ky_, Z_WH[1] + 0.99), (0, 0, 1), H_KUG - 1.0)).fuse(cq.Solid.makeSphere(R_KUG, V(kx_, ky_, kz_), angleDegrees1=-90, angleDegrees2=90))
             s_wh = s_wh.fuse(kb)
+        # 29.11. (Johann): abgesetzte Huelse, mit dem Winkelhebel vernietet; Achse im Lagerbock eingepresst, oben Sicherungsring
+        hue = zyl(2.5, (P[0], P[1], Z_WH[0] - 0.9), (0, 0, 1), 0.91).fuse(zyl(2.0, (P[0], P[1], Z_WH[0]), (0, 0, 1), Z_WH[1] - Z_WH[0])) \
+            .fuse(zyl(2.5, (P[0], P[1], Z_WH[1] - 0.01), (0, 0, 1), 0.41)).cut(zyl(D_STIFT / 2 + 0.05, (P[0], P[1], Z_WH[0] - 2), (0, 0, 1), 5))
+        s_wh = s_wh.fuse(hue)
         out.append((f"Register_Winkelhebel_{nm}", s_wh, "Messing"))
-        out.append((f"Register_Winkelhebel_{nm}_Achse", zyl(D_STIFT / 2, (P[0], P[1], 9.0), (0, 0, 1), Z_WH[1] + 1.0 - 9.0), "Stahl"))
-        lb = zyl(4.0, (P[0], P[1], 9.0), (0, 0, 1), Z_WH[0] - 0.1 - 9.0).fuse(zyl(7.5, (P[0], P[1], 9.0), (0, 0, 1), 1.5))
+        z_sr = Z_WH[1] + 0.5
+        ach = zyl(D_STIFT / 2, (P[0], P[1], 9.0), (0, 0, 1), z_sr + 0.9 - 9.0).cut(
+            zyl(D_STIFT / 2 + 0.1, (P[0], P[1], z_sr), (0, 0, 1), 0.6).cut(zyl(1.15, (P[0], P[1], z_sr - 1), (0, 0, 1), 3)))   # Nut fuer den Ring
+        out.append((f"Register_Winkelhebel_{nm}_Achse", ach, "Stahl"))
+        out.append((f"Register_Winkelhebel_{nm}_Sicherungsring", zyl(3.2, (P[0], P[1], z_sr), (0, 0, 1), 0.6).cut(zyl(1.16, (P[0], P[1], z_sr - 1), (0, 0, 1), 3)), "Stahl"))
+        lb = zyl(4.0, (P[0], P[1], 9.0), (0, 0, 1), Z_WH[0] - 1.0 - 9.0).fuse(zyl(7.5, (P[0], P[1], 9.0), (0, 0, 1), 1.5))
         lb = lb.cut(zyl(D_STIFT / 2 + 0.05, (P[0], P[1], 8.0), (0, 0, 1), 40))
         for j, dx_ in enumerate((-5.75, 5.75)):
             sch, wz, wu = _schraube(cq, P[0] + dx_, P[1], 10.5 + HK_SCHR, 9.0 - 4.0, False)
@@ -423,7 +439,8 @@ def _lage(n_, s_, th):
     import cadquery as cq
     V = cq.Vector
     th0, XM, G = TH0, KIN["XM"], KIN["G"]
-    if KNICK and (n_ in ("Registerhebel", "Registerhebel_Welle", "Register_Kurbel")):
+    if KNICK and (n_ in ("Registerhebel", "Registerhebel_Welle", "Register_Kurbel", "Register_Kurbel_Mutter", "Registerhebel_Mutter_aussen",
+                         "Registerhebel_Knopf", "Registerhebel_Knopfschraube", "Registerhebel_Rastfeder")):
         P = KIN["knick_P"]; nn = KIN["knick_n"]
         return s_.rotate(P, P + nn, th - th0)
     if KNICK and n_.startswith("Registerhebel"): return None
@@ -621,26 +638,41 @@ def _knick_aussen(teile, a_, b_):
         return s_
     def drehe(poly, th): return srot(poly, -th, origin=(0, 0))    # (x, s): Winkel wie die Kurbel (rechtsdrehend um n_in)
     ths = [TH_MIN + (TH_MAX - TH_MIN) * i / 28 for i in range(29)]
-    D_HEB = (-T_RB - T_HEB, -T_RB)                               # Hebel 1,5 mm ueber der Abdeckungsebene (wie der Rastbogen)
-    # Hebel: Nabe am Lager, Griff nach unten Richtung Daumenleiste, Raststift
+    D_HEB = (-T_HEB - 0.2, -0.2)                                   # Hebel 0,2 mm ueber der Abdeckung, unter dem Fuehrungsbuegel
+    def zweiflach(r_, sf_): return Point(0, 0).buffer(r_).intersection(sbox(-sf_ / 2, -r_ - 1, sf_ / 2, r_ + 1))
+    def mutter(): return Polygon([(SW_MU / math.sqrt(3) * math.cos(math.radians(30 + 60 * i)), SW_MU / math.sqrt(3) * math.sin(math.radians(30 + 60 * i))) for i in range(6)]).difference(Point(0, 0).buffer(M_WK / 2 + 0.02))
+    # Hebel: Nabe am Lager (Doppel-D fuer das M6-Ende der Welle), Griff nach unten Richtung Daumenleiste
     heb0 = unary_union([Point(0, 0).buffer(8.0), sbox(-4.5, -R_G, 4.5, 0), Point(0, -R_G).buffer(6.5)])
-    heb = drehe(heb0, th0).difference(Point(0, 0).buffer(D_WELLE / 2 + 0.01))
+    heb = drehe(heb0.difference(zweiflach(M_WK / 2 + 0.02, SF_WK + 0.04)), th0)
     s_heb = platte(heb, *D_HEB)
-    R_RG = R_G - 10.0
-    rx_, rs_ = drehe(Point(0, -R_RG), th0).coords[0]
-    s_heb = s_heb.fuse(cq.Workplane(pl(-T_RB)).center(rx_, rs_).circle(1.5).extrude(-1.2).val())      # Raststift zur Abdeckung
+    # Federdraht-Raste (Platzhalter): Draht D0,6 in einer Nut auf der Hebeloberseite unter dem Buegel, Rastkerben radial im Buegel
+    nut_f = drehe(sbox(-0.35, -S_BG - 5.0, 0.35, -S_BG + 5.0), th0)
+    s_heb = s_heb.cut(platte(nut_f, D_HEB[0] - 0.01, D_HEB[0] + 0.6))
+    teile.append(("Registerhebel_Rastfeder", platte(drehe(sbox(-0.3, -S_BG - 4.8, 0.3, -S_BG + 4.8), th0), D_HEB[0] + 0.01, D_HEB[0] + 0.6), "Federstahl"))
+    # Knopf (kleiner Kurbelknopf) mit Schraube M3 von oben in den Hebel
+    kx0_, ks0_ = drehe(Point(0, -R_KN), th0).coords[0]
+    pk_ = P + x_ * kx0_ + u_ * ks0_
+    dt_ = D_HEB[0]                                                # Hebeloberseite (aussen)
+    kn = cq.Solid.makeCylinder(D_KN / 2, H_KN - 3.0, pk_ + n_in * dt_, n_in * -1).fuse(cq.Solid.makeSphere(4.2, pk_ + n_in * (dt_ - H_KN + 4.2), angleDegrees1=-90, angleDegrees2=90))
+    kn = kn.cut(cq.Solid.makeCylinder(1.6, H_KN + 2, pk_ + n_in * (dt_ + 0.5), n_in * -1)).cut(cq.Solid.makeCylinder(2.9, 2.5, pk_ + n_in * (dt_ - H_KN - 0.5), n_in))
+    sk_ = cq.Solid.makeCylinder(2.75, 1.6, pk_ + n_in * (dt_ - H_KN + 0.1), n_in).fuse(cq.Solid.makeCylinder(1.5, H_KN - 1.6 + T_HEB - 0.15, pk_ + n_in * (dt_ - H_KN + 1.69), n_in))
+    s_heb = s_heb.cut(cq.Solid.makeCylinder(1.5, T_HEB + 1, pk_ + n_in * (dt_ - 0.5), n_in))
+    teile.append(("Registerhebel_Knopf", kn, "Holz"))
+    teile.append(("Registerhebel_Knopfschraube", sk_, "Stahl"))
     teile.append(("Registerhebel", s_heb, "Stahl"))
+    teile.append(("Registerhebel_Mutter_aussen", platte(drehe(mutter(), th0), D_HEB[0] - T_MU, D_HEB[0]), "Stahl"))
+    R_RG = S_BG
     # Freiraum fuer den Hebel (ueberstrichene Flaeche + 0,5) in Rahmen, Boden, Leder, Verstaerkungsleiste
     frei = unary_union([drehe(heb0.buffer(0.5), t) for t in ths + [TH_MIN - 1, TH_MAX + 1]])
-    frei_s = platte(frei, D_HEB[0] - 0.5, D_HEB[1] + 0.5)
+    frei_s = platte(frei, D_HEB[0] - 0.5, D_HEB[1] + 0.15)
     # Aufdoppelung innen: Keil zwischen Rahmen-Innenseite (Y = RI) und der Ebene T_DOPP hinter der Abdeckungsebene
     RI = 4.5
     zlo, zhi = 4.0, 28.0
     def ye(z, d): return a_ + b_ * z + d * k_
     dopp = (cq.Workplane("YZ").polyline([(RI, zlo), (RI, zhi), (ye(zhi, T_DOPP), zhi), (ye(zlo, T_DOPP), zlo)]).close()
             .extrude(44.0).translate((XM - 22.0, 0, 0)).val())
-    welle_l = cq.Solid.makeCylinder(D_WELLE / 2 + 0.05, 60, P - n_in * 20, n_in)
-    dopp = dopp.cut(frei_s).cut(cq.Solid.makeCylinder(4.5, T_DOPP + 3, P - n_in * 1.5, n_in))
+    welle_l = cq.Solid.makeCylinder(D_HUE / 2 + 0.05, T_DOPP + 1.0, P - n_in * 0.5, n_in)      # Bohrung fuer die eingeklebte Huelse
+    dopp = dopp.cut(frei_s).cut(welle_l)
     db_ = dopp.BoundingBox()
     for nm_, s_, f_ in teile:                                   # Koepfe der Dreieck-Schrauben: Taschen in der Aufdoppelung
         if nm_.startswith("Schraube_Boden_Dreieck_"):
@@ -648,13 +680,17 @@ def _knick_aussen(teile, a_, b_):
             if bb.xmax > db_.xmin and bb.xmin < db_.xmax and bb.ymax > db_.ymin and bb.ymin < db_.ymax and bb.zmax > db_.zmin:
                 dopp = dopp.cut(cq.Solid.makeBox(bb.xlen + 0.6, bb.ylen + 0.6, bb.zmax - db_.zmin + 0.31, V(bb.xmin - 0.3, bb.ymin - 0.3, db_.zmin - 0.01)))
     teile.append(("Register_Aufdoppelung", dopp, "Holz"))
-    teile.append(("Registerhebel_Buchse", cq.Solid.makeCylinder(4.49, T_DOPP + 1.5, P - n_in * 1.5, n_in)
-                  .cut(cq.Solid.makeCylinder(D_WELLE / 2 + 0.05, 20, P - n_in * 5, n_in)), "Messing"))
-    teile.append(("Registerhebel_Welle", cq.Solid.makeCylinder(D_WELLE / 2, D_KUR + 2.0 + T_RB + T_HEB + 1.0, P - n_in * (T_RB + T_HEB + 1.0), n_in), "Stahl"))
+    teile.append(("Registerhebel_Huelse", cq.Solid.makeCylinder(D_HUE / 2, T_DOPP, P, n_in).cut(cq.Solid.makeCylinder(D_WK / 2 + 0.02, T_DOPP + 2, P - n_in, n_in)), "Messing"))
+    # Welle: Koerper D8 (in der Huelse), Enden M6 zweiflach SW5 fuer Hebel (aussen) und Kurbel (innen)
+    zf_ = drehe(zweiflach(M_WK / 2, SF_WK), th0)
+    s_w = cq.Solid.makeCylinder(D_WK / 2, D_KUR + 0.2, P - n_in * 0.2, n_in)
+    s_w = s_w.fuse(platte(zf_, D_HEB[0] - T_MU - 0.8, -0.19)).fuse(platte(zf_, D_KUR - 0.01, D_KUR + 2.0 + T_MU + 0.8))
+    teile.append(("Registerhebel_Welle", s_w, "Stahl"))
+    teile.append(("Register_Kurbel_Mutter", platte(drehe(mutter(), th0), D_KUR + 2.0, D_KUR + 2.0 + T_MU), "Stahl"))
     # Kurbel (zeigt nach oben) mit Stift zur Rueckwand in den Querschieber
-    kur = unary_union([Point(0, 0).buffer(5.0), sbox(-3.2, 0, 3.2, R_KUR), Point(0, R_KUR).buffer(3.2)]
+    kur = unary_union([Point(0, 0).buffer(7.0), sbox(-3.2, 0, 3.2, R_KUR), Point(0, R_KUR).buffer(3.2)]
                       + ([Point(-E_KUG, R_KUR).buffer(3.2), Point(E_KUG, R_KUR).buffer(3.2), sbox(-E_KUG, R_KUR - 3.2, E_KUG, R_KUR + 3.2)] if KOPPEL else []))
-    kur = drehe(kur, th0).difference(Point(0, 0).buffer(D_WELLE / 2 + 0.01))
+    kur = drehe(kur.difference(zweiflach(M_WK / 2 + 0.02, SF_WK + 0.04)), th0)
     s_kur = platte(kur, D_KUR, D_KUR + 2.0)
     kx_, ks_ = drehe(Point(0, R_KUR), th0).coords[0]
     p_k = P + n_in * (D_KUR + 0.01) + x_ * kx_ + u_ * ks_
@@ -680,23 +716,24 @@ def _knick_aussen(teile, a_, b_):
         laenge = (p_k.y - (Y_QS[0] + 0.2)) * k_
         s_kur = s_kur.fuse(cq.Solid.makeCylinder(D_STIFT / 2, laenge, p_k, n_in * -1))
     teile.append(("Register_Kurbel", s_kur, "Stahl"))
-    # Rastbogen flach auf der Abdeckung unter dem Griff
-    ps_ = RASTEN
-    a0_, a1_ = min(ps_) - 4.0, max(ps_) + 4.0
-    def pkt(ang, r): return drehe(Point(0, -r), ang).coords[0]
-    ring = Polygon([pkt(a0_ + (a1_ - a0_) * i / 60, R_RG + 4.0) for i in range(61)] + [pkt(a1_ - (a1_ - a0_) * i / 60, R_RG - 1.0) for i in range(61)])
-    for a_k in ps_: ring = ring.difference(Point(*pkt(a_k, R_RG)).buffer(1.7))
-    rb = platte(ring, -T_RB, 0.0)
+    # Fuehrungsbuegel (gerade, parallel zur Daumenleiste) ueber dem Hebel, 2 Schrauben M2 in die Abdeckung, Rastkerben radial
+    tm_ = math.radians(max(abs(TH_MIN), abs(TH_MAX)) + 1.0)
+    xe_ = S_BG * math.tan(tm_) + 4.5 / math.cos(tm_) + 0.8
+    db0, db1 = D_HEB[0] - 0.3 - T_BG, D_HEB[0] - 0.3              # Buegelplatte (aussen), Luft 0,3 ueber dem Hebel
+    bg = platte(sbox(-xe_ - 6.0, -S_BG - B_BG / 2, xe_ + 6.0, -S_BG + B_BG / 2), db0, db1)
+    for sx in (-1, 1):
+        bg = bg.fuse(platte(sbox(min(sx * xe_, sx * (xe_ + 6.0)), -S_BG - B_BG / 2, max(sx * xe_, sx * (xe_ + 6.0)), -S_BG + B_BG / 2), db1 - 0.01, 0.0))
+    for a_k in RASTEN:                                            # Kerben in der Unterseite, radial zur Hebelachse
+        bg = bg.cut(platte(drehe(sbox(-0.4, -S_BG - B_BG, 0.4, -S_BG + B_BG), a_k), db1 - 0.35, db1 + 0.05))
     schrauben = []
-    for j, a_k in enumerate((a0_ + 1.5, 0.0, a1_ - 1.5)):
-        sx_, ss_ = pkt(a_k, R_RG + 2.4)
-        sch = cq.Workplane(pl(-T_RB)).center(sx_, ss_).circle(DK_SCHR / 2).extrude(-(HK_SCHR - 0.02)).val().fuse(
-            cq.Workplane(pl(-T_RB + HK_SCHR)).center(sx_, ss_).circle(D_SCHR / 2).extrude(-(3.0 + T_RB - HK_SCHR)).val())
-        loch = cq.Workplane(pl(-T_RB - 1.0)).center(sx_, ss_).circle(DK_SCHR / 2 + 0.1).extrude(-(1.0 + HK_SCHR + 0.05)).val().fuse(
-            cq.Workplane(pl(-T_RB - 1.0)).center(sx_, ss_).circle(D_SCHR / 2 + 0.05).extrude(-8.0).val())
-        rb = rb.cut(loch); schrauben.append(loch)
-        teile.append((f"Registerhebel_Rastbogen_Schraube_{j+1}", sch, "Stahl"))
-    teile.append(("Registerhebel_Rastbogen", rb, "Stahl"))
+    for j, sx in enumerate((-1, 1)):
+        cx_ = sx * (xe_ + 3.0); cs_ = -S_BG
+        sch = cq.Workplane(pl(db0)).center(cx_, cs_).circle(DK_S2 / 2).extrude(HK_S2 - 0.02).val().fuse(
+            cq.Workplane(pl(db0 - HK_S2)).center(cx_, cs_).circle(D_S2 / 2).extrude(-(HK_S2 + 4.0 - db0)).val())
+        loch = cq.Workplane(pl(db0)).center(cx_, cs_).circle(D_S2 / 2 + 0.05).extrude(-(6.0 - db0)).val()
+        bg = bg.cut(loch); schrauben.append(loch)
+        teile.append((f"Registerhebel_Buegel_Schraube_{j+1}", sch, "Stahl"))
+    teile.append(("Registerhebel_Fuehrungsbuegel", bg, "Messing"))
     # Schnitte
     # Balgleiste innen (Rahmenleiste_vorne, Z ab 46) oertlich ausklinken: Kurbelbogen und Deckel der Querschieberfuehrungen
     ausk = []
@@ -706,7 +743,11 @@ def _knick_aussen(teile, a_, b_):
         if nm_.startswith("Register_Fuehrung_Querschieber_"):
             bb = s_.BoundingBox()
             ausk.append(cq.Solid.makeBox(bb.xlen + 1.0, 5.0, bb.zmax + 0.5 - 45.0, V(bb.xmin - 0.5, RI - 1.0, 45.0)))
-    raus = {"Rahmen_hinten": [frei_s, welle_l], "Diskantboden": [frei_s], "Bodenleder": [frei_s], "Rahmenleiste_vorne": ausk,
+    # aussen: Freiraum fuer Mutter und Wellenende; innen: flache Tasche im Boden fuer Kurbelnabe und Mutter (SW 12)
+    mu_frei = cq.Solid.makeCylinder(7.6, 5.6, P - n_in * 5.6, n_in)
+    ku_frei = cq.Solid.makeCylinder(7.4, 4.6, P + n_in * 5.6, n_in)
+    raus = {"Rahmen_hinten": [frei_s, welle_l, mu_frei], "Diskantboden": [frei_s, ku_frei], "Bodenleder": [frei_s, ku_frei], "Rahmenleiste_vorne": ausk,
+            "Register_Aufdoppelung": [mu_frei],
             "Verstaerkungsleiste_innen": [frei_s, cq.Solid.makeBox(48.0, 40.0, 6.0, V(XM - 24.0, RI, 4.0))],
             "Griffstock_Abdeckung": schrauben + [frei_s]}
     neu = []
