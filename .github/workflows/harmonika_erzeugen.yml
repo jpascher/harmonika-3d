@@ -76,6 +76,11 @@ on:
         description: "Nur Registermechanik (Name Register_Markus): Boden, Stimmstoecke ohne Platten, Rahmen hinten, Griffstock-Abdeckung, Registerteile"
         type: boolean
         default: false
+      register_hebel:
+        description: "Registerhebel: zwei (oberer Hebel + Bedienhebel mit Gabel), knick_a (ein Hebel am Knick, Winkelhebel hoch), knick_b (ein Hebel am Knick, lange Stifte)"
+        type: choice
+        options: [zwei, knick_a, knick_b]
+        default: zwei
       vorschau:
         description: "Vorschau (GLB + Bild) erzeugen"
         type: boolean
@@ -110,6 +115,7 @@ jobs:
       schieber: ${{ steps.p.outputs.schieber }}
       klappenteilung: ${{ steps.p.outputs.klappenteilung }}
       nur_register: ${{ steps.p.outputs.nur_register }}
+      register_hebel: ${{ steps.p.outputs.register_hebel }}
       titel: ${{ steps.p.outputs.titel }}
       schon: ${{ steps.s.outputs.schon }}
     steps:
@@ -160,6 +166,7 @@ jobs:
           IN_REGISTERSCHIEBER: ${{ inputs.registerschieber }}
           IN_KLAPPENTEILUNG: ${{ inputs.klappenteilung }}
           IN_NUR_REGISTER: ${{ inputs.nur_register }}
+          IN_REGISTER_HEBEL: ${{ inputs.register_hebel }}
         run: python3 markus-3d/ci/auswahl.py
       - name: Schon gerechnet?
         id: s
@@ -245,6 +252,7 @@ jobs:
           SCHIEBER: ${{ needs.auswahl.outputs.schieber }}
           KLAPPENTEILUNG: ${{ needs.auswahl.outputs.klappenteilung }}
           NUR_REGISTER: ${{ needs.auswahl.outputs.nur_register }}
+          REG_HEBEL: ${{ needs.auswahl.outputs.register_hebel }}
         run: xvfb-run -a python3 markus-3d/ci/erzeuge_ci.py "$TEIL" "$VARIANTE" "$TEILUNG" "$LAENGE" ergebnis "$VORSCHAU"
       - name: Protokoll bei Fehler sichern
         if: failure()
