@@ -11,12 +11,12 @@ LISTEN = {"teil": ["bass", "diskant"], "bass_variante": ["markus", "marie38", "e
           "griffstock": ["standard", "traditionell", "kugellager", "kolben", "kolben12", "winkel", "winkel_ital"],
           "knoepfe": ["50", "44", "46", "48", "52", "54", "33"], "abstand": ["20", "19", "18"]}
 STANDARD = {"teil": "bass", "bass_variante": "markus", "teilung": "standard", "laenge": "", "breite": "", "instrument": "markus",
-            "griffstock": "standard", "knoepfe": "50", "abstand": "", "hebel": "", "platten": "", "belegung": "", "vorschau": "ja", "registerschieber": "", "klappenteilung": "", "nur_register": "", "register_hebel": ""}
+            "griffstock": "standard", "knoepfe": "50", "abstand": "", "hebel": "", "platten": "", "belegung": "", "vorschau": "ja", "registerschieber": "", "klappenteilung": "", "nur_register": "", "register_hebel": "", "endform": ""}
 # Feldtitel im Issue-Formular (.github/ISSUE_TEMPLATE/modell_anfrage.yml) -> Feld
 TITEL = {"Teil": "teil", "Bass: Bassteil": "bass_variante", "Bass: Knopfteilung": "teilung",
          "Bass: Gehäuselänge (nur Markus-Bass, mm)": "laenge", "Gehäuselänge (mm)": "laenge", "Gehäusebreite (mm)": "breite", "Bass: Belegung (nur v340)": "belegung", "Bass: Belegung (nicht beim Markus-Bass)": "belegung", "Bass: Belegung": "belegung",
          "Diskant: Instrument": "instrument", "Diskant: Griffstock": "griffstock", "Diskant: Knopfzahl": "knoepfe",
-         "Diskant: Knopfabstand (mm)": "abstand", "Diskant: Hebelteilung (mm)": "hebel", "Diskant: Stimmplattenlängen": "platten", "Vorschau erzeugen": "vorschau"}
+         "Diskant: Knopfabstand (mm)": "abstand", "Diskant: Hebelteilung (mm)": "hebel", "Diskant: Stimmplattenlängen": "platten", "Diskant: Endform des Griffstocks": "endform", "Vorschau erzeugen": "vorschau"}
 
 def aus_issue(text):
     werte, feld = {}, None
@@ -71,6 +71,11 @@ def pruefe(w):
         if a["griffstock"].startswith("winkel") and a["abstand"] == "18":   # 28.11.2026 (Johann): Lager fest, Kroepfung ca. 58 Grad
             raise ValueError("Winkel-Griffstock mit 18 mm Knopfabstand geht nicht (Lager fest: 50 Schlitze, 4,8 mm Teilung; Kröpfung Lager → Knopf etwa 58°)")
         tb.pruefe(a["instrument"], a["griffstock"], int(a["knoepfe"]), int(a["abstand"]))
+        a["endform"] = a.get("endform", "").lower()
+        if a["endform"] in ("gerade", "standard"): a["endform"] = ""
+        if a["endform"] not in ("", "ital"): raise ValueError(f"Endform '{a['endform']}': gerade oder ital")
+        if a["endform"] and a["instrument"] == "strasser": raise ValueError("Strasser hat seine eigene, feste Endform des Griffstocks")
+        if a["endform"] and a["griffstock"] == "winkel_ital": a["endform"] = ""        # hat sie schon
         if a["platten"]:
             tb.lies_platten(a["platten"])
             import tempfile                                   # 30.11.: Anzahl je Reihe gleich pruefen, nicht erst beim Rechnen
@@ -86,6 +91,7 @@ def pruefe(w):
             a["breite"] = "185"; a["titel"] = "Diskant Strasser dreireihig, 33 Knoepfe" + (", eigene Plattenlaengen" if a["platten"] else "")
         if a["instrument"] == "register":
             a["titel"] = "Diskant Markus 50 mit Registerschiebern" + (", eigene Plattenlaengen" if a["platten"] else "")
+        if a["endform"]: a["titel"] += ", andere Endform"
     else:
         a["variante"] = a["bass_variante"]
         if a["belegung"]:
@@ -119,7 +125,9 @@ def pruefe(w):
         a["klappenteilung"] = ""
     # 28.11.2026: Name im Sammel-Release "modelle", falls genau diese Ausfuehrung dort schon liegt (dann nicht neu rechnen)
     a["sammel"] = ""
-    if a["teil"] == "diskant" and a["instrument"] == "strasser":
+    if a["teil"] == "diskant" and a.get("endform"):
+        pass                                                  # andere Endform: immer neu rechnen
+    elif a["teil"] == "diskant" and a["instrument"] == "strasser":
         a["sammel"] = "" if a["platten"] else "Diskant_Strasser_traditionell_33K_20mm"
     elif a["teil"] == "diskant" and a["instrument"] == "register":
         a["sammel"] = "" if a["platten"] else "Diskant_Markus_standard_50K_20mm_Register"
@@ -143,7 +151,7 @@ def main():
         grund = " ".join(str(e).split())
         print("Auswahl ungueltig:", grund)
         out.write("ok=nein\n"); out.write(f"grund={grund}\n"); return
-    for k in ("teil", "variante", "teilung", "laenge", "breite", "vorschau", "platten", "belegung", "titel", "sammel", "schieber", "klappenteilung", "nur_register", "register_hebel"):
+    for k in ("teil", "variante", "teilung", "laenge", "breite", "vorschau", "platten", "belegung", "titel", "sammel", "schieber", "klappenteilung", "nur_register", "register_hebel", "endform"):
         out.write(f"{k}={a[k]}\n")
     out.write("ok=ja\n")
     print("Auswahl:", json.dumps({k: a[k] for k in ("teil", "variante", "teilung", "laenge", "breite", "vorschau", "platten", "belegung")}, ensure_ascii=False))

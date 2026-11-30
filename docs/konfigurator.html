@@ -99,6 +99,9 @@
     <h3>Instrument</h3>
     <div class="karten" id="instrument"></div>
     <div class="warum" id="fest_warum"></div>
+    <div id="d_endform"><h3>Endform des Griffstocks</h3>
+    <div class="chips" id="endform"></div>
+    <div class="warum" id="endform_warum"></div></div>
     <div id="d_wahl">
     <h3>Griffstock</h3>
     <div class="karten" id="griffstock"></div>
@@ -171,7 +174,7 @@ const GRIFF = [
 ];
 const NEU = { "markus:kolben":1, "markus:kolben12":1 };
 let D = null;
-const W = { teil:"diskant", bass:"markus", teilung:"standard", laenge:"", breite:"", belegung:"", instrument:"markus", griffstock:"standard", knoepfe:"50", abstand:"20", platten:{}, vorschau:true };
+const W = { teil:"diskant", bass:"markus", teilung:"standard", laenge:"", breite:"", belegung:"", instrument:"markus", griffstock:"standard", knoepfe:"50", abstand:"20", endform:"gerade", platten:{}, vorschau:true };
 let _vorher = "";                       // Instrument/Griffstock der letzten Anzeige: bei Wechsel Knopfabstand auf den gezeichneten Wert
 // 30.11.2026: Strasser dreireihig und Registervariante sind fest gebaut - waehlbar sind nur die Stimmplattenlaengen
 const FEST = { strasser: { griffstock:"traditionell", knoepfe:"33", abstand:"20", name:"Strasser dreireihig, 2-chörig", masse:"300 × 185 mm" },
@@ -267,12 +270,13 @@ function pruefung() {
   if (FEST[W.instrument]) {
     if (W.laenge || W.breite) return ["nein", `${FEST[W.instrument].name}: die Gehäusemaße sind fest (${FEST[W.instrument].masse}) – Länge und Breite leer lassen.`];
     for (const nr in W.platten) if (W.platten[nr].some(x => !(x >= R().platte_min && x <= R().platte_max))) return ["nein", `Plattenlängen Reihe ${nr}: Werte zwischen ${R().platte_min} und ${R().platte_max} mm.`];
-    return plattenText() ? ["ok", "Lässt sich rechnen (eigene Plattenlängen; etwa 30–45 Minuten)."] : ["ok", "Liegt schon fertig vor – die Anfrage liefert gleich den Link."];
+    return (plattenText() || (W.endform === "geschwungen" && W.instrument !== "strasser")) ? ["ok", "Lässt sich rechnen (etwa 30–45 Minuten)."] : ["ok", "Liegt schon fertig vor – die Anfrage liefert gleich den Link."];
   }
   { const mf = masseFehler(); if (mf) return ["nein", mf]; }
   for (const nr in W.platten) if (W.platten[nr].some(x => !(x >= R().platte_min && x <= R().platte_max))) return ["nein", `Plattenlängen Reihe ${nr}: Werte zwischen ${R().platte_min} und ${R().platte_max} mm.`];
   if (["winkel", "winkel_ital"].includes(W.griffstock) && W.abstand === "18") return ["nein", "Winkel-Griffstock mit 18 mm Knopfabstand geht nicht: das Lager ist fest (50 Schlitze, 4,8 mm Teilung), die Hebel müssten vom Lager zum Knopf um etwa 58° gekröpft werden. Ginge nur mit schmäleren Laschen bzw. engerer Schlitzteilung oder kürzerem Winkel."];
   if (["winkel", "winkel_ital"].includes(W.griffstock) && W.abstand === "19") return ["neu", "Winkel-Griffstock mit 19 mm: ungeprüft, die Kröpfung vom Lager zum Knopf ist kritisch (etwa 45°, seitlich bis 10 mm auf 10 mm Hebellänge). Rechnet, aber vor dem Bau genau ansehen."];
+  if (W.endform === "geschwungen" && W.griffstock !== "winkel_ital") return ["neu", "Geschwungene Endform mit diesem Griffstock ist neu – rechnet, Bild und Protokoll prüfen."];
   if (NEU[`${W.instrument}:${W.griffstock}`]) return ["neu", "Markus mit Kolben-Griffstock ist neu (bisher nur Marie gerechnet) – Protokoll prüfen."];
   if (!geprueft(W.abstand)) return ["neu", `${W.instrument === "markus" ? "Markus" : "Marie"} ${W.griffstock} mit ${W.abstand} mm Knopfabstand rechnet, ist aber noch nicht angesehen – Protokoll und Bild prüfen.${W.instrument === "marie" ? " Bei Marie ändert sich die Klappenteilung mit." : ""}`];
   if (W.instrument === "markus" && W.knoepfe !== "50" && W.griffstock === "standard") return ["neu", `${W.knoepfe} Knöpfe mit Standard-Griffstock rechnet, ist aber noch nicht angesehen.`];
@@ -290,6 +294,7 @@ function zusammenfassung() {
     z.push(["Teil", "Diskantteil"], ["Instrument", INAME[W.instrument]], ["Griffstock", g.name]);
     if (W.instrument !== "marie") z.push(["Knöpfe", W.knoepfe]);
     z.push(["Knopfabstand", `${W.abstand} mm (Hebel ${String(W.abstand / 2).replace(".", ",")} mm)${geprueft(W.abstand) ? "" : " – neu"}`]);
+    z.push(["Endform", W.instrument === "strasser" ? "Strasser (fest)" : W.griffstock === "winkel_ital" ? "geschwungen (Teil des Griffstocks)" : W.endform === "geschwungen" ? "geschwungen – neu" : "gerade"]);
     z.push(["Plattenlängen", pt ? "eigene (" + Object.keys(W.platten).filter(n => pt.includes("R" + n)).map(n => "R" + n).join(", ") + ")" : "wie gezeichnet"]);
   }
   z.push(["Gehäuse", W.teil === "diskant" && FEST[W.instrument] ? FEST[W.instrument].masse + " (fest)" : `${W.laenge ? W.laenge + " mm lang" : "Länge wie gezeichnet"}, ${W.breite || 205} mm breit`]);
@@ -301,7 +306,8 @@ function zusammenfassung() {
     if (W.belegung) p.set("belegung", W.belegung.trim()); }
   else { p.set("title", FEST[W.instrument] ? `Modell-Anfrage: Diskant ${FEST[W.instrument].name}` : `Modell-Anfrage: Diskant ${W.instrument} ${g.name}${W.instrument === "markus" ? `, ${W.knoepfe} Knöpfe` : ""}, Knopfabstand ${W.abstand} mm`);
     p.set("instrument", W.instrument); p.set("griffstock", W.griffstock); p.set("knoepfe", W.knoepfe); p.set("abstand", W.abstand);
-    const pt = plattenText(); if (pt) p.set("platten", pt); }
+    const pt = plattenText(); if (pt) p.set("platten", pt);
+    if (W.endform === "geschwungen" && W.instrument !== "strasser" && W.griffstock !== "winkel_ital") p.set("endform", "ital"); }
   if (W.laenge) p.set("laenge", W.laenge); if (W.breite && +W.breite !== 205) p.set("breite", W.breite);
   $("senden").href = "https://github.com/jpascher/harmonika-3d/issues/new?" + p.toString();
   $("senden").classList.toggle("aus", st === "nein");
@@ -324,6 +330,10 @@ function neu() {
                           { id:"strasser", name:"Strasser dreireihig", text:"3-reihig G-C-F, 33 Knöpfe, 2-chörig, 300 × 185 mm, Blechverdeck. Nur Plattenlängen wählbar." },
                           { id:"register", name:"Markus mit Register", text:"Markus 50 Knöpfe, 3-chörig, Registerschieber mit Daumenhebel. Nur Plattenlängen wählbar." }], "instrument");
   const fest = FEST[W.instrument];
+  const efFest = W.instrument === "strasser" ? "Strasser hat seine eigene, geschwungene Endform (fest)." : W.griffstock === "winkel_ital" ? "Der Griffstock „Winkel, andere Endform“ hat die geschwungene Endform schon." : "";
+  if (efFest) W.endform = "gerade";
+  chips($("endform"), ["gerade", "geschwungen"], "endform", () => efFest ? "fest" : "", v => v === "gerade" ? "wie gezeichnet" : "andere Endform · neu");
+  $("endform_warum").textContent = efFest || "Links und rechts: gerade wie gezeichnet oder geschwungen (die Endform des Winkel-Griffstocks „andere Endform“) – für jeden Griffstock wählbar; geschwungen wird neu gerechnet.";
   $("d_wahl").classList.toggle("verborgen", !!fest);
   $("fest_warum").innerHTML = fest ? `Griffstock (${GRIFF.find(x => x.id === fest.griffstock).name}), ${fest.knoepfe} Knöpfe, ${fest.abstand} mm Knopfabstand und Gehäuse ${fest.masse} sind bei dieser Ausführung fest. Wählbar sind die Stimmplattenlängen.` : "";
   if (fest) $("platten_box").open = true;

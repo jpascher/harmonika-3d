@@ -43,6 +43,11 @@ on:
         type: choice
         options: ["20", "19", "18"]
         default: "20"
+      endform:
+        description: "Diskant: Endform des Griffstocks links/rechts (gerade = wie gezeichnet, ital = geschwungen wie beim Winkel mit anderer Endform)"
+        type: choice
+        options: [gerade, ital]
+        default: gerade
       platten:
         description: "Diskant: eigene Stimmplattenlaengen in mm, leer = wie gezeichnet. Form: R1: 32 33 34 ...; R2: 29 31 ... (Anzahl je Reihe = Klappen der Reihe)"
         type: string
@@ -116,6 +121,7 @@ jobs:
       klappenteilung: ${{ steps.p.outputs.klappenteilung }}
       nur_register: ${{ steps.p.outputs.nur_register }}
       register_hebel: ${{ steps.p.outputs.register_hebel }}
+      endform: ${{ steps.p.outputs.endform }}
       titel: ${{ steps.p.outputs.titel }}
       schon: ${{ steps.s.outputs.schon }}
     steps:
@@ -167,6 +173,7 @@ jobs:
           IN_KLAPPENTEILUNG: ${{ inputs.klappenteilung }}
           IN_NUR_REGISTER: ${{ inputs.nur_register }}
           IN_REGISTER_HEBEL: ${{ inputs.register_hebel }}
+          IN_ENDFORM: ${{ inputs.endform }}
         run: python3 markus-3d/ci/auswahl.py
       - name: Schon gerechnet?
         id: s
@@ -253,6 +260,7 @@ jobs:
           KLAPPENTEILUNG: ${{ needs.auswahl.outputs.klappenteilung }}
           NUR_REGISTER: ${{ needs.auswahl.outputs.nur_register }}
           REG_HEBEL: ${{ needs.auswahl.outputs.register_hebel }}
+          ENDFORM: ${{ needs.auswahl.outputs.endform }}
         run: xvfb-run -a python3 markus-3d/ci/erzeuge_ci.py "$TEIL" "$VARIANTE" "$TEILUNG" "$LAENGE" ergebnis "$VORSCHAU"
       - name: Protokoll bei Fehler sichern
         if: failure()

@@ -96,7 +96,7 @@ def main():
         if ":" in variante:                                   # Auswahl der Webseite: instrument:griffstock:knoepfe:knopfabstand
             sys.path.insert(0, HIER); import tastenliste_bauen
             liste, lname, hinweise = tastenliste_bauen.baue(*variante.split(":"), os.path.join(aus, "tastenliste.txt"),
-                                                            os.environ.get("PLATTEN", ""), laenge)
+                                                            os.environ.get("PLATTEN", ""), laenge, os.environ.get("ENDFORM", ""))
             with open(log, "a", encoding="utf-8") as f:
                 f.write(f"Tastenliste {lname} zusammengesetzt\n" + "".join(f"Hinweis: {h}\n" for h in hinweise))
         else:

@@ -1132,7 +1132,7 @@ if JP and globals().get("INSTR") is not None:
 # ---- 22.11.: Griffstock-Endform links/rechts nach ital.df.dxf (LAYER8), Ansicht entlang der Knopfachse;
 #      Zeichnung x -390 = X 0 (links), x -10 = X L (rechts), Zeichnung y 10,81 = Stufe b der Reihe 1, y waechst nach innen
 _GS_ENDE = ((INSTR.get("griffstock_ende", "") if globals().get("INSTR") is not None else "") or os.environ.get("GRIFFSTOCK_ENDE", ""))
-if _GS_ENDE == "ital":
+def _endform_ital(teile):   # 30.11.2026: als Funktion, damit sie nach trad.py/kugel.py fuer alle Griffstoecke gilt
     _ed = ezdxf.readfile("griffstock_endform_ital.dxf").modelspace()
     _ek = sorted(([(float(q_[0]), float(q_[1])) for q_ in e_.get_points()] for e_ in _ed if e_.dxf.layer == "LAYER8"),
                  key=lambda c_: c_[0][0])                                     # [links, rechts]
@@ -1148,14 +1148,16 @@ if _GS_ENDE == "ital":
     _keep = cq.Workplane(_pl).polyline(_poly).close().extrude(800.0).val()
     _neu = []
     for n_, s_, f_ in teile:
-        if n_.startswith("Griffstock_"):
-            v0_ = s_.Volume(); s_ = s_.intersect(_keep)
+        if n_.startswith(("Griffstock_", "Daumenleiste", "Achse_durchgehend")):   # 30.11.: durchgehende Achsen (traditionell) buendig mit
+            v0_ = s_.Volume(); s_ = s_.intersect(_keep)                              # den Enden, Daumenleiste mit
             print(f"Endform ital: {n_} Volumen {v0_:.0f} -> {s_.Volume():.0f}")
         _neu.append((n_, s_, f_))
     teile = _neu
     if True:
         import pickle as _pk; _pk.dump({"poly": _poly, "kb": _kb, "L": L}, open("/tmp/endform.pkl", "wb"))
     print("Endform ital: Reihe 4 Zeichnung b %.2f, Modell b %.2f" % (_eb(59.02), _kb[4]))
+    return teile
+if _GS_ENDE == "ital" and not TRAD: teile = _endform_ital(teile)
 # ---- Drehfeder je Hebel: Durchmesser 6 aussen, Draht 0,6, 3 Windungen, auf der Achse neben dem Hebel (+X);
 #      Schenkel 1 liegt auf dem Kunststoffteil, Schenkel 2 mit U-Haken ueber die Kante des 2-mm-Alu-Hebels
 D_FED, D_DRAHT, N_WDG = 6.0, 0.6, 3
@@ -1336,6 +1338,7 @@ def feder_wendel(Cx, pB, pA, d, n_soll=3.0, spanne=1.9):
 
 if _WINKEL: exec(open("winkel_teile.py").read())
 if TRAD: exec(open("kugel.py" if KUGEL else "trad.py").read())
+if _GS_ENDE == "ital" and TRAD: teile = _endform_ital(teile)   # 30.11.2026: Endform auch beim traditionellen/Kugellager-Griffstock
 import json as _js
 open("drehpunkte.json", "w").write(_js.dumps(DREHPUNKTE))
 if not TRAD and not _WINKEL and os.environ.get("KST_STEP"):   # (Winkel: kein Kunststoffteil, 26.11.) 19.11.: Kunststoffteil in Fraeslage (Lagerseite oben, Z = 0): Fraesteil + Fertigteil

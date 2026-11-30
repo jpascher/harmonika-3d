@@ -66,6 +66,12 @@ body:
       label: "Diskant: Knopfabstand (mm)"
       description: Für alle Griffstöcke und beide Instrumente; leer = Markus 20, Marie 19. Gerechnet sind Markus 18/20 (Standard auch 19), Winkel 19/20, Marie 19 – andere Werte sind neu
       options: ["20", "19", "18"]
+  - type: dropdown
+    id: endform
+    attributes:
+      label: "Diskant: Endform des Griffstocks"
+      description: gerade = wie gezeichnet; ital = geschwungene Endform links und rechts (wie beim Winkel-Griffstock mit anderer Endform). Nicht bei Strasser
+      options: [gerade, ital]
   - type: textarea
     id: platten
     attributes:

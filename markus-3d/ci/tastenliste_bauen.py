@@ -8,6 +8,8 @@
 #                Bei Marie (2-choerig) ist die Klappenteilung = Knopfabstand, das Gehaeuse waechst/schrumpft mit.
 #   laenge     : optional Gehaeuselaenge (fertig, mm) - wie der Bassteil; laenger als noetig = Leerraum je zur Haelfte
 #                an den Enden (instrument.py: gehaeuse_min); kuerzer als die Knopfzahl verlangt geht nicht
+#   endform    : optional Endform des Griffstocks links/rechts: "" bzw. "gerade" (wie gezeichnet) | "ital" (geschwungen nach
+#                ital.df.dxf, wie beim Winkel-Griffstock mit anderer Endform) - 30.11.2026 fuer alle Griffstoecke ausser Strasser
 #   platten    : optional eigene Stimmplattenlaengen je Reihe, z. B. "R1: 32 33 34 ...; R3: 27 29 ..."
 #                (genau so viele Werte wie die Reihe Klappen hat; nicht genannte Reihen bleiben wie gezeichnet)
 # Unzulaessige Kombinationen werden sofort mit einer klaren Meldung abgelehnt (pruefe()).
@@ -128,7 +130,7 @@ def gehaeuse_laenge(pfad):
     with contextlib.redirect_stdout(io.StringIO()): g = _ins.erzeuge(inst)
     return round(g["gehaeuse_x"], 1)
 
-def baue(instrument, griffstock, knoepfe, abstand, ziel, platten="", laenge=""):
+def baue(instrument, griffstock, knoepfe, abstand, ziel, platten="", laenge="", endform=""):
     """schreibt die Tastenliste nach ziel und gibt (pfad, name, hinweise) zurueck"""
     hinweise = []
     knoepfe, a = int(knoepfe), abstand_mm(abstand)
@@ -182,6 +184,15 @@ def baue(instrument, griffstock, knoepfe, abstand, ziel, platten="", laenge=""):
                            for z in reihen_[nr]]
             hinweise.append(f"Reihe {nr}: eigene Plattenlaengen {' '.join(f'{v:g}' for v in werte)}")
         zeilen = kopf_ + [z for nr in sorted(reihen_) for z in reihen_[nr]]
+    endform = (endform or "").strip().lower()
+    if endform not in ("", "gerade", "ital"): raise SystemExit(f"Endform '{endform}' unbekannt (gerade oder ital)")
+    if endform == "ital" and instrument == "strasser": raise SystemExit("Strasser hat seine eigene, feste Endform")
+    if endform == "ital" and griffstock != "winkel_ital":   # 30.11.2026: andere (geschwungene) Endform fuer jeden Griffstock
+        kopf_, reihen_ = teile(zeilen)
+        kopf_ = setze(kopf_, "griffstock_ende", "ital   # Endform links/rechts nach ital.df.dxf (Auswahl Webseite)")
+        name = f"{name}_Endform_ital"; kopf_ = setze(kopf_, "name", name)
+        zeilen = kopf_ + [z for nr in sorted(reihen_) for z in reihen_[nr]]
+        hinweise.append("Griffstock mit anderer (geschwungener) Endform - neu, Protokoll und Bild pruefen.")
     os.makedirs(os.path.dirname(os.path.abspath(ziel)), exist_ok=True)
     open(ziel, "w", encoding="utf-8").write("\n".join(zeilen) + "\n")
     if str(laenge or "").strip():                             # gemeinsames Aussenmass mit dem Bassteil
