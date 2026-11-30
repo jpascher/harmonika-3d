@@ -1,0 +1,81 @@
+# Animationen der Bassteile (Standardmasse) aus den STEP-Modellen im Release "modelle": geoeffnete Bassmechanik
+# ohne Deckel, Kamerafahrt rund um das Bassteil, ueber die Mechanik und zur Knopfseite (Johann 30.11.2026).
+# Ergebnis: <Name>_animation.mp4 im Release "modelle"; die Webseite zeigt sie unter "Vorschau".
+name: Bass-Animationen
+
+on:
+  workflow_dispatch:
+    inputs:
+      auswahl:
+        description: "alle | Liste von Namen (Leerzeichen getrennt, z. B. Bass_Strasser)"
+        type: string
+        default: alle
+      sekunden:
+        description: "Laenge der Animation in Sekunden"
+        type: string
+        default: "16"
+
+permissions:
+  contents: write
+
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          AUSWAHL: ${{ inputs.auswahl }}
+        run: |
+          python3 - <<'E'
+          import json, os
+          B = [("Bass_Markus_T20_L380", "Bass flacher Boden, 3 Knopfreihen, 23 Knoepfe"),
+               ("Bass_Marie38", "Etagenbass, 19 Knoepfe"),
+               ("Bass_Andreas", "Etagenbass mit schmalen Helikon, 23 Knoepfe"),
+               ("Bass_Eduard", "Winkelbass, 21 Knoepfe"),
+               ("Bass_Gerhard", "Winkelbass, 3 Knopfreihen, 29 Knoepfe"),
+               ("Bass_V340", "Bass schmal, leicht schraeg, 18 Knoepfe"),
+               ("Bass_V3", "Bass traditionell, flacher Einbau, 17 Knoepfe"),
+               ("Bass_Helikon44", "Standardmechanik Helikon 4/4, 17 Knoepfe"),
+               ("Bass_Helikon45", "Standardmechanik Helikon 4/5, 17 Knoepfe"),
+               ("Bass_Strasser", "Bass traditionell (Strasser), 11 Knoepfe + Luftknopf")]
+          a = os.environ["AUSWAHL"].split()
+          if a and a[0] != "alle": B = [b for b in B if b[0] in a]
+          open(os.environ["GITHUB_OUTPUT"], "a").write("matrix=" + json.dumps({"include": [{"name": n, "titel": t} for n, t in B]}) + "\n")
+          E
+
+  animation:
+    needs: liste
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.liste.outputs.matrix) }}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: markus-3d
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: markus-3d/ci/requirements.txt
+      - name: Systempakete
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1 libglx-mesa0 libxrender1 ffmpeg
+      - name: Python-Pakete
+        run: pip install -q -r markus-3d/ci/requirements.txt
+      - name: Modell holen, Animation rechnen, hochladen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYVISTA_OFF_SCREEN: "true"
+          NAME: ${{ matrix.name }}
+          TITEL: ${{ matrix.titel }}
+          SEK: ${{ inputs.sekunden }}
+        run: |
+          mkdir -p m b && gh release download modelle --repo "$GITHUB_REPOSITORY" -p "${NAME}_step.zip" -D m
+          (cd m && unzip -q "${NAME}_step.zip")
+          step=$(ls m/*.step | head -1)
+          xvfb-run -a python3 markus-3d/ci/animation_bass.py "$step" "b/${NAME}_animation.mp4" "$TITEL" "${SEK:-16}"
+          gh release upload modelle "b/${NAME}_animation.mp4" --repo "$GITHUB_REPOSITORY" --clobber

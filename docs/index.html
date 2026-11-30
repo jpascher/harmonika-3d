@@ -78,7 +78,7 @@
   </div>
 
   <h2>Fertige Modelle</h2>
-  <p class="hinweis">Herunterladen ohne Anmeldung: <b>Modell</b> = gepacktes STEP (für Fusion oder einen STEP-Betrachter), <b>Fräsdaten</b> = DXF für CamBam aller 2D-Teile, beim Diskant dazu Fusion-CAM-Daten für Stimmstöcke und Griffstock, Alu-Hebel auf Frästafeln 300 × 600 mm (nicht beim Winkel-Griffstock, dort werden die Hebel zugekauft) und Holzteile; beim Bass die Schweißschablone der Achsen. <b>geprüft</b> = diese Ausführung wurde von Hand im 3D-Programm kontrolliert. Die kleine Abbildung zeigt die Knopfanordnung von vorne, die Links unter „Vorschau“ zeigen Bilder des Modells direkt hier an (gesamt, Griffstock- bzw. Knopfseite, Deckel, innen; Pfeiltasten blättern, Esc schließt), bei der Registervariante auch eine Animation der Registermechanik. Wie man die Dateien ansieht: <a href="hilfe.html#ansehen">Hilfe</a>.</p>
+  <p class="hinweis">Herunterladen ohne Anmeldung: <b>Modell</b> = gepacktes STEP (für Fusion oder einen STEP-Betrachter), <b>Fräsdaten</b> = DXF für CamBam aller 2D-Teile, beim Diskant dazu Fusion-CAM-Daten für Stimmstöcke und Griffstock, Alu-Hebel auf Frästafeln 300 × 600 mm (nicht beim Winkel-Griffstock, dort werden die Hebel zugekauft) und Holzteile; beim Bass die Schweißschablone der Achsen. <b>geprüft</b> = diese Ausführung wurde von Hand im 3D-Programm kontrolliert. Die kleine Abbildung zeigt die Knopfanordnung von vorne, die Links unter „Vorschau“ zeigen Bilder des Modells direkt hier an (gesamt, Griffstock- bzw. Knopfseite, Deckel, innen; Pfeiltasten blättern, Esc schließt), bei den Bassteilen (Standardmaße) eine Animation der geöffneten Bassmechanik, bei der Registervariante eine Animation der Registermechanik. Wie man die Dateien ansieht: <a href="hilfe.html#ansehen">Hilfe</a>.</p>
   <div class="filter">
     <label>Teil <select id="f_teil"><option value="">alle</option><option>Diskant</option><option>Bass</option></select></label>
     <label>Knöpfe <select id="f_kn"><option value="">alle</option></select></label>
@@ -207,7 +207,7 @@ Promise.all([
   else {
     const gruppen = {};
     for (const a of gp.assets) {
-      const m = a.name.match(/^(.+?)_(step\.zip|Fraesdaten\.zip|vorschau(?:_\w+)?\.png)$/);
+      const m = a.name.match(/^(.+?)_(step\.zip|Fraesdaten\.zip|vorschau(?:_\w+)?\.png|animation\.mp4)$/);
       if (!m) continue;
       if (/_winkel(_ital)?_\d+K_18mm$/.test(m[1])) continue;   // Winkel-Griffstock mit 18 mm nicht baubar
       (gruppen[m[1]] = gruppen[m[1]] || {})[m[2]] = a;
@@ -272,7 +272,7 @@ Promise.all([
           <td class="haupt"><span class="titel">${x.teil}</span>${x.gepr ? '<span class="gepr">geprüft</span>' : ""}<br><span class="unter">${esc(x.me)}</span></td>
           <td class="zahl" data-k="Knöpfe">${x.kn}</td><td class="zahl" data-k="Reihen">${x.reihen}</td><td class="zahl" data-k="Chörig">${x.ch}</td>
           <td class="zahl" data-k="Helikon">${x.hel}</td><td class="zahl" data-k="Maße">${x.mass}${x.mass ? " mm" : ""}</td><td class="zahl" data-k="Knopfabstand">${x.ab}</td>
-          <td class="dateien vbild" data-k="Vorschau" data-titel="${esc(x.teil + " – " + x.me)}">${BILDER.filter(([k]) => g[k]).map(([k, t]) => `<a data-ansicht href="${g[k].browser_download_url}">${t}</a>`).join("")}${ANIM[n] ? `<a data-ansicht href="${ANIM[n]}">Animation</a>` : ""}</td>
+          <td class="dateien vbild" data-k="Vorschau" data-titel="${esc(x.teil + " – " + x.me)}">${BILDER.filter(([k]) => g[k]).map(([k, t]) => `<a data-ansicht href="${g[k].browser_download_url}">${t}</a>`).join("")}${(g["animation.mp4"] || ANIM[n]) ? `<a data-ansicht href="${g["animation.mp4"] ? g["animation.mp4"].browser_download_url : ANIM[n]}">Animation</a>` : ""}</td>
           <td class="dl dateien">${links}</td></tr>`;
       }).join("") || '<tr><td colspan="10" class="hinweis">Keine Modelle mit dieser Auswahl.</td></tr>';
     };
