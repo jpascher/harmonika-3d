@@ -53,6 +53,8 @@ jobs:
           # 30.11.2026: Strasser dreireihig (300 x 185) direkt, ohne Auswahlpruefung (Tastenliste bzw. eigenes Bass-Skript)
           jobs.append({"name": "Diskant_Strasser_traditionell_33K_20mm", "teil": "diskant", "direkt": "strasser33_trad", "breite": "185",
                        "bass_variante": "markus", "teilung": "standard", "laenge": "", "instrument": "markus", "griffstock": "traditionell", "knoepfe": "50", "abstand": "20"})
+          jobs.append({"name": "Diskant_Strasser_traditionell_36K_20mm", "teil": "diskant", "direkt": "strasser36_trad", "breite": "185",
+                       "bass_variante": "markus", "teilung": "standard", "laenge": "", "instrument": "markus", "griffstock": "traditionell", "knoepfe": "50", "abstand": "20"})
           jobs.append({"name": "Bass_Strasser", "teil": "bass", "direkt": "strasser", "breite": "",
                        "bass_variante": "markus", "teilung": "standard", "laenge": "", "instrument": "markus", "griffstock": "standard", "knoepfe": "50", "abstand": "20"})
           a = os.environ["AUSWAHL"].split()

@@ -9,7 +9,7 @@ M3D = os.path.dirname(HIER)
 LISTEN = {"teil": ["bass", "diskant"], "bass_variante": ["markus", "marie38", "eduard", "gerhard", "andreas", "v340", "v3", "helikon44", "helikon45"],
           "teilung": ["standard", "18", "19", "20"], "instrument": ["markus", "marie", "strasser", "register"],
           "griffstock": ["standard", "traditionell", "kugellager", "kolben", "kolben12", "winkel", "winkel_ital"],
-          "knoepfe": ["50", "44", "46", "48", "52", "54", "33"], "abstand": ["20", "19", "18"]}
+          "knoepfe": ["50", "44", "46", "48", "52", "54", "33", "36"], "abstand": ["20", "19", "18"]}
 STANDARD = {"teil": "bass", "bass_variante": "markus", "teilung": "standard", "laenge": "", "breite": "", "instrument": "markus",
             "griffstock": "standard", "knoepfe": "50", "abstand": "", "hebel": "", "platten": "", "belegung": "", "vorschau": "ja", "registerschieber": "", "klappenteilung": "", "nur_register": "", "register_hebel": "", "endform": ""}
 # Feldtitel im Issue-Formular (.github/ISSUE_TEMPLATE/modell_anfrage.yml) -> Feld
@@ -32,8 +32,8 @@ def pruefe(w):
     a = dict(STANDARD); a.update({k: v.strip() for k, v in w.items() if v is not None and v.strip() != ""})
     # 30.11.2026: Strasser dreireihig und Registervariante - nur Stimmplattenlaengen waehlbar, der Rest ist fest
     if a["teil"] == "diskant" and a["instrument"] in ("strasser", "register"):
-        if a["laenge"] or a["breite"]: raise ValueError(f"{a['instrument']}: Gehäusemaße sind fest (Strasser 300 × 185, Register 383 × 205) – Länge und Breite leer lassen")
-        if a["instrument"] == "strasser": a.update(griffstock="traditionell", knoepfe="33", abstand="20")
+        if a["laenge"] or a["breite"]: raise ValueError(f"{a['instrument']}: Gehäusemaße sind fest (Strasser 300 bzw. 320 × 185, Register 383 × 205) – Länge und Breite leer lassen")
+        if a["instrument"] == "strasser": a.update(griffstock="traditionell", knoepfe="36" if a.get("knoepfe") == "36" else "33", abstand="20")
         else: a.update(griffstock="standard", knoepfe="50", abstand="20", registerschieber="1", klappenteilung="24", register_hebel="knick_c")
     if not a["abstand"]:                    # alte Angabe Hebelteilung 9 / 10 -> Knopfabstand 18 / 20; sonst Markus 20, Marie 19
         a["abstand"] = {"9": "18", "10": "20"}.get(a["hebel"], "") if a["hebel"] else ("19" if a["instrument"] == "marie" and a["griffstock"] != "winkel" else "20")
@@ -88,7 +88,7 @@ def pruefe(w):
         a["variante"] = f'{a["instrument"]}:{a["griffstock"]}:{a["knoepfe"]}:{a["abstand"]}'
         a["titel"] = f'Diskant {a["instrument"]}, {a["griffstock"]}, {a["knoepfe"]} Knoepfe, Knopfabstand {a["abstand"]} mm'
         if a["instrument"] == "strasser":
-            a["breite"] = "185"; a["titel"] = "Diskant Strasser dreireihig, 33 Knoepfe" + (", eigene Plattenlaengen" if a["platten"] else "")
+            a["breite"] = "185"; a["titel"] = f"Diskant Strasser dreireihig, {a['knoepfe']} Knoepfe" + (", eigene Plattenlaengen" if a["platten"] else "")
         if a["instrument"] == "register":
             a["titel"] = "Diskant Markus 50 mit Registerschiebern" + (", eigene Plattenlaengen" if a["platten"] else "")
         if a["endform"]: a["titel"] += ", andere Endform"
@@ -128,7 +128,7 @@ def pruefe(w):
     if a["teil"] == "diskant" and a.get("endform"):
         pass                                                  # andere Endform: immer neu rechnen
     elif a["teil"] == "diskant" and a["instrument"] == "strasser":
-        a["sammel"] = "" if a["platten"] else "Diskant_Strasser_traditionell_33K_20mm"
+        a["sammel"] = "" if a["platten"] else f"Diskant_Strasser_traditionell_{a['knoepfe']}K_20mm"
     elif a["teil"] == "diskant" and a["instrument"] == "register":
         a["sammel"] = "" if a["platten"] else "Diskant_Markus_standard_50K_20mm_Register"
     elif a["teil"] == "diskant" and not (a["platten"] or a["laenge"] or a["breite"] or a["schieber"]):

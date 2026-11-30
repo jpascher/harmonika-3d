@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       auswahl:
-        description: "alle | bass | diskant | Liste von Namen (Leerzeichen getrennt, z. B. Bass_Strasser)"
+        description: "alle | bass | diskant | bewegung | Liste von Namen (Leerzeichen getrennt, z. B. Bass_Strasser)"
         type: string
         default: alle
       sekunden:
@@ -46,12 +46,17 @@ jobs:
                "kolben": "verdeckter Griffstock mit Kolben", "kolben12": "Griffstock mit Kolben 1/2", "winkel": "Winkel-Griffstock",
                "winkel_ital": "Winkel-Griffstock, andere Endform"}
           B += [(f"Diskant_Markus_{g}_50K_20mm", f"Diskant 4-reihig 3-choerig, {t}, 50 Knoepfe", "diskant") for g, t in G.items()]
+          # 30.11.2026: Bassmechanik in Bewegung (Knoepfe nacheinander) - vorerst Standardmechanik (gleiche Teilenamen)
+          B += [(n, t + " - Knoepfe nacheinander gedrueckt", "bewegung") for n, t in [
+                ("Bass_Helikon45", "Bass Standardmechanik Helikon 4/5"), ("Bass_Helikon44", "Bass Standardmechanik Helikon 4/4"),
+                ("Bass_V3", "Bass traditionell, flacher Einbau")]]
           B += [("Diskant_Marie_standard_50K_19mm", "Diskant 4-reihig 2-choerig, Kunststoffteil-Griffstock, 50 Knoepfe", "diskant"),
                 ("Diskant_Strasser_traditionell_33K_20mm", "Diskant Strasser dreireihig, 33 Knoepfe", "diskant"),
                 ("Diskant_Markus_standard_50K_20mm_Register", "Diskant 3-choerig mit Registerschiebern", "diskant")]
           a = os.environ["AUSWAHL"].split()
-          if a and a[0] in ("bass", "diskant"): B = [b for b in B if b[2] == a[0]]
-          elif a and a[0] != "alle": B = [b for b in B if b[0] in a]
+          if a and a[0] in ("bass", "diskant", "bewegung"): B = [b for b in B if b[2] == a[0]]
+          elif a and a[0] != "alle": B = [b for b in B if b[0] in a or b[0] + ":" + b[2] in a]
+
           open(os.environ["GITHUB_OUTPUT"], "a").write("matrix=" + json.dumps({"include": [{"name": n, "titel": t, "teil": k} for n, t, k in B]}) + "\n")
           E
 
@@ -88,5 +93,10 @@ jobs:
           mkdir -p m b && gh release download modelle --repo "$GITHUB_REPOSITORY" -p "${NAME}_step.zip" -D m
           (cd m && unzip -q "${NAME}_step.zip")
           step=$(ls m/*.step | head -1)
-          xvfb-run -a python3 markus-3d/ci/animation_bass.py "$step" "b/${NAME}_animation.mp4" "$TITEL" "${SEK:-16}" "$TEIL"
-          gh release upload modelle "b/${NAME}_animation.mp4" --repo "$GITHUB_REPOSITORY" --clobber
+          if [ "$TEIL" = bewegung ]; then
+            xvfb-run -a python3 markus-3d/ci/animation_hebel.py "$step" "b/${NAME}_bewegung.mp4" "$TITEL"
+            gh release upload modelle "b/${NAME}_bewegung.mp4" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            xvfb-run -a python3 markus-3d/ci/animation_bass.py "$step" "b/${NAME}_animation.mp4" "$TITEL" "${SEK:-16}" "$TEIL"
+            gh release upload modelle "b/${NAME}_animation.mp4" --repo "$GITHUB_REPOSITORY" --clobber
+          fi

@@ -30,7 +30,8 @@ with tempfile.TemporaryDirectory() as td:
                     except SystemExit: continue
                     d["laenge_diskant"][f"{ins}:{g}:{k}:{a}"] = tb.gehaeuse_laenge(p_)
 # 30.11.2026: Strasser dreireihig (fest 300 x 185) und Registervariante (Markus 50, Gehaeuse 383): nur Plattenlaengen waehlbar
-d["diskant"]["strasser"] = {"33": reihen("strasser33_trad")}
+d["diskant"]["strasser"] = {"33": reihen("strasser33_trad"), "36": reihen("strasser36_trad")}
+d["laenge_diskant"]["strasser:traditionell:36:20"] = 320.0
 d["diskant"]["register"] = {"50": d["diskant"]["markus"]["50"]}
 d["laenge_diskant"]["strasser:traditionell:33:20"] = 300.0
 d["laenge_diskant"]["register:standard:50:20"] = 383.3

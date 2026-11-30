@@ -83,8 +83,8 @@ def abstand_mm(wert_):
 def pruefe(instrument, griffstock, knoepfe, abstand=20):
     """unzulaessige Auswahl sofort ablehnen"""
     if instrument == "strasser":                             # 30.11.2026: nur Plattenlaengen waehlbar
-        if (griffstock, int(knoepfe), abstand_mm(abstand)) != ("traditionell", 33, 20):
-            raise SystemExit("Strasser dreireihig gibt es nur mit traditionellem Griffstock, 33 Knoepfen und 20 mm Knopfabstand")
+        if griffstock != "traditionell" or int(knoepfe) not in (33, 36) or abstand_mm(abstand) != 20:
+            raise SystemExit("Strasser dreireihig gibt es nur mit traditionellem Griffstock, 33 oder 36 Knoepfen und 20 mm Knopfabstand")
         return
     if instrument == "register":
         if (griffstock, int(knoepfe), abstand_mm(abstand)) != ("standard", 50, 20):
@@ -138,7 +138,8 @@ def baue(instrument, griffstock, knoepfe, abstand, ziel, platten="", laenge="", 
     eigene = lies_platten(platten)
     if instrument == "register": instrument = "markus"       # Registerschieber setzt erzeuge_ci.py (SCHIEBER=1) dazu
     if instrument == "strasser":
-        zeilen = setze(lies("strasser33_trad"), "name", "Strasser33_traditionell"); name = "Strasser33_traditionell"
+        k_ = 36 if int(knoepfe) == 36 else 33                  # 30.11.2026: auch 36 Knoepfe (Gehaeuse 320)
+        name = f"Strasser{k_}_traditionell"; zeilen = setze(lies(f"strasser{k_}_trad"), "name", name)
     elif instrument == "marie":
         if griffstock not in MARIE: raise SystemExit(f"Marie gibt es nicht mit Griffstock {griffstock}")
         if knoepfe != 50: hinweise.append("Knopfzahl gilt nur fuer Markus; Marie mit ihrer gezeichneten Knopfzahl gerechnet.")

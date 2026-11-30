@@ -1104,6 +1104,10 @@ if GS_HOEHE:
         from shapely.geometry import Polygon as _EP
         _ep = [e for e in ezdxf.readfile(GS_ENDE).modelspace().query("LWPOLYLINE") if e.closed][0]
         _epg = _EP([(p_[0], p_[1]) for p_ in _ep.get_points()]).buffer(0)
+        _bx = float((INSTR or {}).get("bezug_x", 0) or 0)     # 30.11.: Zeichnung fuer anderes Gehaeuse (Strasser36: 300 -> 320)
+        if _bx and abs(L - _bx) > 0.01:                       # Enden je (L-bezug)/2 nach aussen, Mitte auf L/2
+            _dd = (L - _bx) / 2; _xc = (_epg.bounds[0] + _epg.bounds[2]) / 2
+            _epg = _EP([(x_ + (_dd if x_ > _xc else -_dd) + (L / 2 - _xc), y_) for x_, y_ in list(_epg.exterior.coords)[:-1]]).buffer(0)
         def _endprisma(pg, du=0.0):                       # nur die Seiten schneiden: unten und oben gerade verlaengert
             b0 = pg.bounds
             xb = [x_ for x_, y_ in pg.exterior.coords if y_ < b0[1] + 0.05]; xt = [x_ for x_, y_ in pg.exterior.coords if y_ > b0[3] - 0.05]
@@ -1136,7 +1140,8 @@ if VD_BLECH:
     _yx = float((INSTR or {}).get("verdeck_blech_hinten", 10.0))       # hinten zum Griffstock verlaengert, dann an der Griffstock-Huelle beschnitten
     _xsh = [x_ for r_, x_, k_, kr_ in zuordnung] if globals().get("zuordnung") else [L / 2]
     _xmv = (min(_xsh) + max(_xsh)) / 2 if str((INSTR or {}).get("verdeck_blech_mitte", "hebel")) == "hebel" else L / 2   # mittig ueber dem Hebelbereich (Ausschnitt)
-    _vb, _vi = _eckv.blechverdeck(VD_BLECH, _Y0, _xmv, y_ext=_yx)
+    _bxv = float((INSTR or {}).get("bezug_x", 0) or 0)   # 30.11.: Verdeck fuer laengeres Gehaeuse an beiden Enden verlaengern
+    _vb, _vi = _eckv.blechverdeck(VD_BLECH, _Y0, _xmv, y_ext=_yx, x_ext=max(0.0, (L - _bxv) / 2) if _bxv else 0.0)
     print(f"Blechverdeck: Mitte X {_xmv:.1f} (Hebel X {min(_xsh):.1f}-{max(_xsh):.1f})")
     _hg = prisma_uy(_pts(_gr(HUELLE_G.buffer(0.3))), L / 2, L + 20.0)
     _vb = [(n_, s_.cut(_hg)) for n_, s_ in _vb]

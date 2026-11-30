@@ -36,7 +36,7 @@ on:
       knoepfe:
         description: "Diskant: Knopfzahl (nur Markus)"
         type: choice
-        options: ["50", "44", "46", "48", "52", "54", "33"]
+        options: ["50", "44", "46", "48", "52", "54", "33", "36"]
         default: "50"
       abstand:
         description: "Diskant: Knopfabstand in mm (Hebelteilung die Haelfte); gerechnet: Markus 18/20 (Standard auch 19), Winkel 19/20, Marie 19 - sonst neu"

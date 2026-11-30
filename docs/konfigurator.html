@@ -99,6 +99,7 @@
     <h3>Instrument</h3>
     <div class="karten" id="instrument"></div>
     <div class="warum" id="fest_warum"></div>
+    <div id="d_fest_kn" class="verborgen"><h3>Knöpfe</h3><div class="chips" id="fest_kn"></div></div>
     <div id="d_endform"><h3>Endform des Griffstocks</h3>
     <div class="chips" id="endform"></div>
     <div class="warum" id="endform_warum"></div></div>
@@ -177,7 +178,7 @@ let D = null;
 const W = { teil:"diskant", bass:"markus", teilung:"standard", laenge:"", breite:"", belegung:"", instrument:"markus", griffstock:"standard", knoepfe:"50", abstand:"20", endform:"gerade", platten:{}, vorschau:true };
 let _vorher = "";                       // Instrument/Griffstock der letzten Anzeige: bei Wechsel Knopfabstand auf den gezeichneten Wert
 // 30.11.2026: Strasser dreireihig und Registervariante sind fest gebaut - waehlbar sind nur die Stimmplattenlaengen
-const FEST = { strasser: { griffstock:"traditionell", knoepfe:"33", abstand:"20", name:"Strasser dreireihig, 2-chörig", masse:"300 × 185 mm" },
+const FEST = { strasser: { griffstock:"traditionell", knoepfe:"33", abstand:"20", name:"Strasser dreireihig, 2-chörig", masse:"300 × 185 mm", kn:["33","36"] },
                register: { griffstock:"standard", knoepfe:"50", abstand:"20", name:"Markus 50 mit Registerschiebern, 3-chörig", masse:"383 × 205 mm" } };
 const gezeichnet = () => W.instrument === "marie" && W.griffstock !== "winkel" ? "19" : "20";
 const geprueft = a => !!FEST[W.instrument] || D.regeln.geprueft.includes(`${W.instrument}:${W.griffstock}:${a}`);
@@ -211,8 +212,9 @@ function knopfGrund(k) {
 }
 function korrigiere() {   // Auswahl in den erlaubten Bereich ziehen
   const f = FEST[W.instrument];
-  if (W.teil === "diskant" && f) { W.griffstock = f.griffstock; W.knoepfe = f.knoepfe; W.abstand = f.abstand; _vorher = W.instrument + ":" + W.griffstock; return; }
-  if (W.knoepfe === "33") W.knoepfe = "50";
+  if (W.teil === "diskant" && f) { W.griffstock = f.griffstock; if (!(f.kn || []).includes(W.knoepfe)) W.knoepfe = f.knoepfe; W.abstand = f.abstand; _vorher = W.instrument + ":" + W.griffstock;
+    if (W.instrument === "strasser") f.masse = W.knoepfe === "36" ? "320 × 185 mm" : "300 × 185 mm"; return; }
+  if (W.knoepfe === "33" || W.knoepfe === "36") W.knoepfe = "50";
   if (W.instrument === "marie" && !R().marie_griffstock.includes(W.griffstock)) W.griffstock = "standard";
   if (W.instrument === "marie") W.knoepfe = "50";
   if (knopfGrund(W.knoepfe)) W.knoepfe = "50";
@@ -304,7 +306,7 @@ function zusammenfassung() {
   const p = new URLSearchParams({ template: "modell_anfrage.yml", teil: W.teil, vorschau: W.vorschau ? "ja" : "nein" });
   if (W.teil === "bass") { p.set("title", `Modell-Anfrage: Bass ${b.name}`); p.set("bass_variante", W.bass); p.set("teilung", W.teilung);
     if (W.belegung) p.set("belegung", W.belegung.trim()); }
-  else { p.set("title", FEST[W.instrument] ? `Modell-Anfrage: Diskant ${FEST[W.instrument].name}` : `Modell-Anfrage: Diskant ${W.instrument} ${g.name}${W.instrument === "markus" ? `, ${W.knoepfe} Knöpfe` : ""}, Knopfabstand ${W.abstand} mm`);
+  else { p.set("title", FEST[W.instrument] ? `Modell-Anfrage: Diskant ${FEST[W.instrument].name}${W.instrument === "strasser" ? `, ${W.knoepfe} Knöpfe` : ""}` : `Modell-Anfrage: Diskant ${W.instrument} ${g.name}${W.instrument === "markus" ? `, ${W.knoepfe} Knöpfe` : ""}, Knopfabstand ${W.abstand} mm`);
     p.set("instrument", W.instrument); p.set("griffstock", W.griffstock); p.set("knoepfe", W.knoepfe); p.set("abstand", W.abstand);
     const pt = plattenText(); if (pt) p.set("platten", pt);
     if (W.endform === "geschwungen" && W.instrument !== "strasser" && W.griffstock !== "winkel_ital") p.set("endform", "ital"); }
@@ -327,7 +329,7 @@ function neu() {
   // Diskant
   karte($("instrument"), [{ id:"markus", name:"Markus", text:"4-reihig, 3-chörig, Hebel auf Tripel. Knopfzahl und Teilung wählbar." },
                           { id:"marie", name:"Marie", text:"4-reihig, 2-chörig, gezeichnet mit 19 mm Knopfabstand; Knopfabstand wählbar." },
-                          { id:"strasser", name:"Strasser dreireihig", text:"3-reihig G-C-F, 33 Knöpfe, 2-chörig, 300 × 185 mm, Blechverdeck. Nur Plattenlängen wählbar." },
+                          { id:"strasser", name:"Strasser dreireihig", text:"3-reihig G-C-F, 33 oder 36 Knöpfe, 2-chörig, 300 bzw. 320 × 185 mm, Blechverdeck. Plattenlängen wählbar." },
                           { id:"register", name:"Markus mit Register", text:"Markus 50 Knöpfe, 3-chörig, Registerschieber mit Daumenhebel. Nur Plattenlängen wählbar." }], "instrument");
   const fest = FEST[W.instrument];
   const efFest = W.instrument === "strasser" ? "Strasser hat seine eigene, geschwungene Endform (fest)." : W.griffstock === "winkel_ital" ? "Der Griffstock „Winkel, andere Endform“ hat die geschwungene Endform schon." : "";
@@ -337,6 +339,8 @@ function neu() {
   $("d_wahl").classList.toggle("verborgen", !!fest);
   $("fest_warum").innerHTML = fest ? `Griffstock (${GRIFF.find(x => x.id === fest.griffstock).name}), ${fest.knoepfe} Knöpfe, ${fest.abstand} mm Knopfabstand und Gehäuse ${fest.masse} sind bei dieser Ausführung fest. Wählbar sind die Stimmplattenlängen.` : "";
   if (fest) $("platten_box").open = true;
+  $("d_fest_kn").classList.toggle("verborgen", !(fest && fest.kn));
+  if (fest && fest.kn) chips($("fest_kn"), fest.kn, "knoepfe", () => "", v => v === "36" ? "je Reihe +1 Knopf, Gehäuse 320 · neu" : "Original 1955, 300 mm");
   karte($("griffstock"), GRIFF.map(g => ({ ...g, marke: NEU[`${W.instrument}:${g.id}`] ? "neu" : "" })), "griffstock",
         id => W.instrument === "marie" && !R().marie_griffstock.includes(id) ? "gibt es für Marie nicht" : "");
   $("griff_warum").textContent = W.instrument === "marie" ? "Die Winkel-Bauweise mit anderer Endform gibt es nur für Markus." : "";

@@ -1,0 +1,52 @@
+# Tastenliste Strasser dreireihig 36 (30.11.2026: wie Strasser33, je Reihe ein Knopf mehr auf der Seite der tiefen Toene/
+# langen Kanzellen, Platzhalter-Platte 50; Gehaeuse 20 mm laenger, Blechverdeck und Griffstock-Enden je 10 mm nach aussen)
+# Vorlage Strasser dreireihig 33 (1955; Klappenlage aus 0-strasser-55/Diskant/diskantboden/Boden.dxf, Johann 29.11.2026)
+# G-C-F, 2-choerig, 12/11/10 Klappen (Teilung 20, Bohrungspaare 12 mm); Platten vorn/hinten gleich, uebliche Laengen
+# aus der Marie-Tabelle (vorerst); Griffstock Marie traditionell (2 Achsen, Hebel, Knoepfe) ohne Reihe 1 -> Reihen 2/3/4,
+# Daumenleiste eine Stufe naeher (Johann 29.11.); Strasser-Schnitt-Variante: griffstock_schnitt = muster/strasser_griffstock.dxf;
+# Knoepfe G und F in der Draufsicht uebereinander, C mittig dazwischen: alle Knoepfe 4,5 neben der Hebelebene; die
+# Drahthebel der G-Reihe gehen in ihrer Ebene zwischen den C- und F-Hebeln durch (wie beim traditionellen 4-Reiher)
+name           = Strasser36
+choerig        = 2
+knopfabstand   = 20
+griffstock     = traditionell
+gehaeuse_x     = 320
+bezug_x        = 300                          # Verdeck-, Griffstockende- und Engel-Zeichnungen sind fuer 300 mm Gehaeuse gezeichnet
+verdeck_muster = keines
+front_engel    = muster/strasser_engel.dxf   # Engel (Messing) vorne in der Mitte statt der Venus-Blume
+verdeck_blech  = muster/strasser_verdeck.dxf   # Blechverdeck (Edelstahl 0,5) mit Muster statt Holzverdeck
+eckverzierung  = schmal                       # schmale Eckbleche an den vier Kastenecken (breite am Bass)
+griffstock_hoehe    = 84                                  # Griffstock wie die Strasser-Zeichnung 84 hoch (Marie: 105), Knopfreihen tiefer
+griffstock_ende_dxf = muster/strasser_griffstock_ende.dxf  # geschwungene Enden nach Abmessungen.dxf (unten 280, oben 259)
+griffstock_ausschnitt_rand = 5                           # Rechteckausschnitt Teil 2 nur 5 mm ueber die aeusseren Hebel (sonst 8): liegt unter dem Blechverdeck (hinten 233 breit)
+boden_dxf      = muster/marie_boden.dxf   # nur fuer den 2-choerigen Klappenumriss (Griffstockfuesse setzt hebel.py)
+
+[reihe 2]
+knopf_versatz = -4.5
+ton       = G
+neigung   = 0.0000
+knoepfe   = 13
+knopf_x0  = 40
+klappe_x0 = 40
+klappe_y  = 128.5      # 30.11.: 11,5 nach hinten, alle Klappen unter dem Blechverdeck (114 tief)
+platten   = 32.9 35 36.3 38 41.4 43.3 44.9 46.3 48 49.6 49.6 45 50
+
+[reihe 3]
+knopf_versatz = -4.5
+ton       = C
+neigung   = -6.2258
+knoepfe   = 12
+knopf_x0  = 50
+klappe_x0 = 50
+klappe_y  = 93.5      # 30.11.: 11,5 nach hinten, alle Klappen unter dem Blechverdeck (114 tief)
+platten   = 31 32.7 36.4 37.9 39.4 41.2 43 45.2 46.4 48 49.5 50
+
+[reihe 4]
+knopf_versatz = -4.5
+ton       = F
+neigung   = -12.3080
+knoepfe   = 11
+knopf_x0  = 60
+klappe_x0 = 60
+klappe_y  = 57.5      # 30.11.: 11,5 nach hinten, alle Klappen unter dem Blechverdeck (114 tief)
+platten   = 29.5 33 35 36.5 39.6 41.5 43 45 48 48 50
