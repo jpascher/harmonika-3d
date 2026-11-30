@@ -18,12 +18,12 @@ glb = os.path.join(tmp, "m.glb")
 cq.Assembly.importStep(step).export(glb, tolerance=0.6, angularTolerance=0.5)
 szene = trimesh.load(glb, force="scene")
 WEG = re.compile(r"^(Bassdeckel|Deckel$|Deckel_|Deckelschieber|Abdeckplatte|Abdeckung|Rosette|Gaze_Rosette|Fuss|Eckverzierung)") if teil == "bass" \
-      else re.compile(r"^(Verdeck|Deckplatte|Blume|Schraube_Stuetze)")
+      else re.compile(r"^(Verdeck|Deckplatte|Blume|Schraube_Stuetze|Blech_|Verdeckstuetze)")
 gruppen = {}
 for knoten in szene.graph.nodes_geometry:
     T_, g_ = szene.graph[knoten]
     name = re.sub(r"_[0-9a-f]{6}$", "", str(knoten))
-    if WEG.search(name): continue
+    if WEG.search(name.split("/")[-1]): continue
     m0 = szene.geometry[g_]
     if len(m0.faces) == 0: continue
     m = m0.copy(); m.apply_transform(T_)

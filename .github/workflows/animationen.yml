@@ -1,13 +1,13 @@
 # Animationen der Bassteile (Standardmasse) aus den STEP-Modellen im Release "modelle": geoeffnete Bassmechanik
 # ohne Deckel, Kamerafahrt rund um das Bassteil, ueber die Mechanik und zur Knopfseite (Johann 30.11.2026).
 # Ergebnis: <Name>_animation.mp4 im Release "modelle"; die Webseite zeigt sie unter "Vorschau".
-name: Bass-Animationen
+name: Animationen (Bass und Diskant)
 
 on:
   workflow_dispatch:
     inputs:
       auswahl:
-        description: "alle | Liste von Namen (Leerzeichen getrennt, z. B. Bass_Strasser)"
+        description: "alle | bass | diskant | Liste von Namen (Leerzeichen getrennt, z. B. Bass_Strasser)"
         type: string
         default: alle
       sekunden:
@@ -40,9 +40,19 @@ jobs:
                ("Bass_Helikon44", "Standardmechanik Helikon 4/4, 17 Knoepfe"),
                ("Bass_Helikon45", "Standardmechanik Helikon 4/5, 17 Knoepfe"),
                ("Bass_Strasser", "Bass traditionell (Strasser), 11 Knoepfe + Luftknopf")]
+          B = [(n, t, "bass") for n, t in B]
+          # 30.11.2026: Diskant ohne Verdeck, je Griffstock-Bauweise ein Modell
+          G = {"standard": "Kunststoffteil-Griffstock", "traditionell": "traditioneller Griffstock", "kugellager": "Kugellager-Griffstock",
+               "kolben": "verdeckter Griffstock mit Kolben", "kolben12": "Griffstock mit Kolben 1/2", "winkel": "Winkel-Griffstock",
+               "winkel_ital": "Winkel-Griffstock, andere Endform"}
+          B += [(f"Diskant_Markus_{g}_50K_20mm", f"Diskant 4-reihig 3-choerig, {t}, 50 Knoepfe", "diskant") for g, t in G.items()]
+          B += [("Diskant_Marie_standard_50K_19mm", "Diskant 4-reihig 2-choerig, Kunststoffteil-Griffstock, 50 Knoepfe", "diskant"),
+                ("Diskant_Strasser_traditionell_33K_20mm", "Diskant Strasser dreireihig, 33 Knoepfe", "diskant"),
+                ("Diskant_Markus_standard_50K_20mm_Register", "Diskant 3-choerig mit Registerschiebern", "diskant")]
           a = os.environ["AUSWAHL"].split()
-          if a and a[0] != "alle": B = [b for b in B if b[0] in a]
-          open(os.environ["GITHUB_OUTPUT"], "a").write("matrix=" + json.dumps({"include": [{"name": n, "titel": t} for n, t in B]}) + "\n")
+          if a and a[0] in ("bass", "diskant"): B = [b for b in B if b[2] == a[0]]
+          elif a and a[0] != "alle": B = [b for b in B if b[0] in a]
+          open(os.environ["GITHUB_OUTPUT"], "a").write("matrix=" + json.dumps({"include": [{"name": n, "titel": t, "teil": k} for n, t, k in B]}) + "\n")
           E
 
   animation:
@@ -72,10 +82,11 @@ jobs:
           PYVISTA_OFF_SCREEN: "true"
           NAME: ${{ matrix.name }}
           TITEL: ${{ matrix.titel }}
+          TEIL: ${{ matrix.teil }}
           SEK: ${{ inputs.sekunden }}
         run: |
           mkdir -p m b && gh release download modelle --repo "$GITHUB_REPOSITORY" -p "${NAME}_step.zip" -D m
           (cd m && unzip -q "${NAME}_step.zip")
           step=$(ls m/*.step | head -1)
-          xvfb-run -a python3 markus-3d/ci/animation_bass.py "$step" "b/${NAME}_animation.mp4" "$TITEL" "${SEK:-16}"
+          xvfb-run -a python3 markus-3d/ci/animation_bass.py "$step" "b/${NAME}_animation.mp4" "$TITEL" "${SEK:-16}" "$TEIL"
           gh release upload modelle "b/${NAME}_animation.mp4" --repo "$GITHUB_REPOSITORY" --clobber
