@@ -24,11 +24,11 @@
   .filter { display:flex; gap:.6rem; flex-wrap:wrap; margin:.4rem 0 1rem; font-family:system-ui,sans-serif; font-size:.9rem; }
   .tabwrap { overflow-x:auto; background:#fff; border:1px solid var(--linie); border-radius:10px; }
   table.liste { width:100%; border-collapse:collapse; font-family:system-ui,sans-serif; font-size:.88rem; }
-  table.liste th { text-align:left; font-weight:600; background:#f3ece1; padding:.5rem .6rem; border-bottom:1px solid var(--linie); white-space:nowrap; }
-  table.liste td { padding:.45rem .6rem; border-bottom:1px solid #efe7da; vertical-align:middle; }
+  table.liste th { text-align:left; font-weight:600; background:#f3ece1; padding:.5rem .45rem; border-bottom:1px solid var(--linie); white-space:nowrap; }
+  table.liste td { padding:.45rem .45rem; border-bottom:1px solid #efe7da; vertical-align:middle; }
   table.liste tr.gruppe td { background:#faf6ef; font-family:Georgia,serif; font-size:1.05rem; padding-top:.8rem; }
   table.liste td.zahl { text-align:center; white-space:nowrap; }
-  table.liste td.bild svg { display:block; width:130px; height:auto; }
+  table.liste td.bild svg { display:block; width:105px; height:auto; }
   .titel { font-weight:600; }
   .unter { color:#7a6a58; font-size:.8rem; }
   .gepr { font-size:.7rem; background:var(--gruen); color:#fff; border-radius:4px; padding:1px 5px; margin-left:.3rem; font-weight:normal; }
@@ -67,7 +67,7 @@
   </div>
 
   <h2>Fertige Modelle</h2>
-  <p class="hinweis">Herunterladen ohne Anmeldung: <b>Modell</b> = gepacktes STEP (für Fusion oder einen STEP-Betrachter), <b>Fräsdaten</b> = DXF für CamBam aller 2D-Teile, beim Diskant dazu Fusion-CAM-Daten für Stimmstöcke und Griffstock, Alu-Hebel auf Frästafeln 300 × 600 mm (nicht beim Winkel-Griffstock, dort werden die Hebel zugekauft) und Holzteile; beim Bass die Schweißschablone der Achsen. <b>geprüft</b> = diese Ausführung wurde von Hand im 3D-Programm kontrolliert. Die Abbildung zeigt die Knopfanordnung von vorne. Wie man die Dateien ansieht: <a href="hilfe.html#ansehen">Hilfe</a>.</p>
+  <p class="hinweis">Herunterladen ohne Anmeldung: <b>Modell</b> = gepacktes STEP (für Fusion oder einen STEP-Betrachter), <b>Fräsdaten</b> = DXF für CamBam aller 2D-Teile, beim Diskant dazu Fusion-CAM-Daten für Stimmstöcke und Griffstock, Alu-Hebel auf Frästafeln 300 × 600 mm (nicht beim Winkel-Griffstock, dort werden die Hebel zugekauft) und Holzteile; beim Bass die Schweißschablone der Achsen. <b>geprüft</b> = diese Ausführung wurde von Hand im 3D-Programm kontrolliert. Die kleine Abbildung zeigt die Knopfanordnung von vorne, „Bild“ öffnet eine Vorschau des ganzen Modells. Wie man die Dateien ansieht: <a href="hilfe.html#ansehen">Hilfe</a>.</p>
   <div class="filter">
     <label>Teil <select id="f_teil"><option value="">alle</option><option>Diskant</option><option>Bass</option></select></label>
     <label>Knöpfe <select id="f_kn"><option value="">alle</option></select></label>
@@ -78,8 +78,8 @@
     <span id="f_zahl" class="hinweis"></span>
   </div>
   <div class="tabwrap"><table class="liste" id="gepr">
-    <thead><tr><th>Knopfanordnung</th><th>Teil · Mechanik / Einbau</th><th>Knöpfe</th><th>Reihen</th><th>Chörig</th><th>Helikon&shy;bässe</th><th>Maße L × B</th><th>Knopf&shy;abstand</th><th>Herunterladen</th></tr></thead>
-    <tbody><tr><td colspan="9" class="hinweis">Lade Liste …</td></tr></tbody>
+    <thead><tr><th>Knopfanordnung</th><th>Teil · Mechanik / Einbau</th><th>Knöpfe</th><th>Reihen</th><th>Chörig</th><th>Helikon</th><th>Maße L × B</th><th>Abstand</th><th>Vorschau</th><th>Herunterladen</th></tr></thead>
+    <tbody><tr><td colspan="10" class="hinweis">Lade Liste …</td></tr></tbody>
   </table></div>
 
   <h2>Auf Anfrage gerechnete Modelle</h2>
@@ -157,11 +157,11 @@ Promise.all([
   fetch("konfig_daten.json").then(r => r.json()).catch(() => ({})),
 ]).then(async ([alle, kd]) => {
   const gp = alle.find(r => r.tag_name === "modelle");
-  if (!gp) gepr_tb.innerHTML = '<tr><td colspan="9" class="hinweis">Noch keine Modelle hochgeladen.</td></tr>';
+  if (!gp) gepr_tb.innerHTML = '<tr><td colspan="10" class="hinweis">Noch keine Modelle hochgeladen.</td></tr>';
   else {
     const gruppen = {};
     for (const a of gp.assets) {
-      const m = a.name.match(/^(.+?)_(step\.zip|Fraesdaten\.zip)$/);
+      const m = a.name.match(/^(.+?)_(step\.zip|Fraesdaten\.zip|vorschau\.png)$/);
       if (!m) continue;
       if (/_winkel(_ital)?_\d+K_18mm$/.test(m[1])) continue;   // Winkel-Griffstock mit 18 mm nicht baubar
       (gruppen[m[1]] = gruppen[m[1]] || {})[m[2]] = a;
@@ -219,15 +219,16 @@ Promise.all([
         const g = gruppen[n], x = I[n];
         const links = [["step.zip", "Modell"], ["Fraesdaten.zip", "Fräsdaten"]].filter(([k]) => g[k])
           .map(([k, t]) => `<a href="${g[k].browser_download_url}" title="${esc(g[k].name)}">${t} · ${mb(g[k].size)}</a>`).join("");
-        const kopf = x.teil !== teil ? `<tr class="gruppe"><td colspan="9">${x.teil === "Diskant" ? "Diskantteile" : "Bassteile"}</td></tr>` : "";
+        const kopf = x.teil !== teil ? `<tr class="gruppe"><td colspan="10">${x.teil === "Diskant" ? "Diskantteile" : "Bassteile"}</td></tr>` : "";
         teil = x.teil;
         return kopf + `<tr>
           <td class="bild">${x.bild}</td>
           <td class="haupt"><span class="titel">${x.teil}</span>${x.gepr ? '<span class="gepr">geprüft</span>' : ""}<br><span class="unter">${esc(x.me)}</span></td>
           <td class="zahl" data-k="Knöpfe">${x.kn}</td><td class="zahl" data-k="Reihen">${x.reihen}</td><td class="zahl" data-k="Chörig">${x.ch}</td>
           <td class="zahl" data-k="Helikon">${x.hel}</td><td class="zahl" data-k="Maße">${x.mass}${x.mass ? " mm" : ""}</td><td class="zahl" data-k="Knopfabstand">${x.ab}</td>
+          <td class="zahl dateien">${g["vorschau.png"] ? `<a href="${g["vorschau.png"].browser_download_url}" target="_blank" rel="noopener">Bild</a>` : ""}</td>
           <td class="dl dateien">${links}</td></tr>`;
-      }).join("") || '<tr><td colspan="9" class="hinweis">Keine Modelle mit dieser Auswahl.</td></tr>';
+      }).join("") || '<tr><td colspan="10" class="hinweis">Keine Modelle mit dieser Auswahl.</td></tr>';
     };
     ["f_teil", "f_kn", "f_ch", "f_me", "f_ab", "f_gepr"].forEach(id => document.getElementById(id).onchange = zeig);
     zeig();
@@ -241,7 +242,7 @@ Promise.all([
     return `<tr><td class="haupt">${esc(r.name)}</td><td class="datum" data-k="gerechnet">${new Date(r.published_at).toLocaleDateString("de-AT")}</td><td class="dl dateien">${dateien}</td></tr>`;
   }).join("");
 }).catch(e => {
-  const t = `<tr><td colspan="9" class="hinweis">Liste konnte nicht geladen werden (${e}). Direkt ansehen: <a href="https://github.com/${REPO}/releases">Releases</a></td></tr>`;
+  const t = `<tr><td colspan="10" class="hinweis">Liste konnte nicht geladen werden (${e}). Direkt ansehen: <a href="https://github.com/${REPO}/releases">Releases</a></td></tr>`;
   gepr_tb.innerHTML = t; liste_tb.innerHTML = t;
 });
 document.getElementById("glb").addEventListener("change", ev => {
