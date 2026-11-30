@@ -34,6 +34,8 @@
   .gepr { font-size:.7rem; background:var(--gruen); color:#fff; border-radius:4px; padding:1px 5px; margin-left:.3rem; font-weight:normal; }
   .dateien a { display:inline-block; font-size:.8rem; text-decoration:none; color:var(--holz); border:1px solid var(--linie); border-radius:6px; padding:.2rem .5rem; margin:.1rem .2rem .1rem 0; white-space:nowrap; }
   .dateien a:hover { background:var(--papier); }
+  td.vbild { min-width:9.5rem; }
+  td.vbild a { padding:.15rem .35rem; }
   .datum { color:#8a7a66; font-size:.8rem; white-space:nowrap; }
   @media (max-width:760px) {
     table.liste thead { display:none; }
@@ -67,7 +69,7 @@
   </div>
 
   <h2>Fertige Modelle</h2>
-  <p class="hinweis">Herunterladen ohne Anmeldung: <b>Modell</b> = gepacktes STEP (für Fusion oder einen STEP-Betrachter), <b>Fräsdaten</b> = DXF für CamBam aller 2D-Teile, beim Diskant dazu Fusion-CAM-Daten für Stimmstöcke und Griffstock, Alu-Hebel auf Frästafeln 300 × 600 mm (nicht beim Winkel-Griffstock, dort werden die Hebel zugekauft) und Holzteile; beim Bass die Schweißschablone der Achsen. <b>geprüft</b> = diese Ausführung wurde von Hand im 3D-Programm kontrolliert. Die kleine Abbildung zeigt die Knopfanordnung von vorne, „Bild“ öffnet eine Vorschau des ganzen Modells. Wie man die Dateien ansieht: <a href="hilfe.html#ansehen">Hilfe</a>.</p>
+  <p class="hinweis">Herunterladen ohne Anmeldung: <b>Modell</b> = gepacktes STEP (für Fusion oder einen STEP-Betrachter), <b>Fräsdaten</b> = DXF für CamBam aller 2D-Teile, beim Diskant dazu Fusion-CAM-Daten für Stimmstöcke und Griffstock, Alu-Hebel auf Frästafeln 300 × 600 mm (nicht beim Winkel-Griffstock, dort werden die Hebel zugekauft) und Holzteile; beim Bass die Schweißschablone der Achsen. <b>geprüft</b> = diese Ausführung wurde von Hand im 3D-Programm kontrolliert. Die kleine Abbildung zeigt die Knopfanordnung von vorne, die Links unter „Vorschau“ öffnen Bilder des Modells (gesamt, Griffstock- bzw. Knopfseite, Deckel, innen). Wie man die Dateien ansieht: <a href="hilfe.html#ansehen">Hilfe</a>.</p>
   <div class="filter">
     <label>Teil <select id="f_teil"><option value="">alle</option><option>Diskant</option><option>Bass</option></select></label>
     <label>Knöpfe <select id="f_kn"><option value="">alle</option></select></label>
@@ -150,6 +152,7 @@ function svgReihen(reihen, mitX) {
   return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Knopfanordnung">${kreise}</svg>`;
 }
 
+const BILDER = [["vorschau.png", "Gesamt"], ["vorschau_griffstock.png", "Griffstock"], ["vorschau_deckel.png", "Deckel"], ["vorschau_innen.png", "Innen"]];
 const liste_tb = document.querySelector("#liste tbody");
 const gepr_tb = document.querySelector("#gepr tbody");
 Promise.all([
@@ -161,7 +164,7 @@ Promise.all([
   else {
     const gruppen = {};
     for (const a of gp.assets) {
-      const m = a.name.match(/^(.+?)_(step\.zip|Fraesdaten\.zip|vorschau\.png)$/);
+      const m = a.name.match(/^(.+?)_(step\.zip|Fraesdaten\.zip|vorschau(?:_\w+)?\.png)$/);
       if (!m) continue;
       if (/_winkel(_ital)?_\d+K_18mm$/.test(m[1])) continue;   // Winkel-Griffstock mit 18 mm nicht baubar
       (gruppen[m[1]] = gruppen[m[1]] || {})[m[2]] = a;
@@ -226,7 +229,7 @@ Promise.all([
           <td class="haupt"><span class="titel">${x.teil}</span>${x.gepr ? '<span class="gepr">geprüft</span>' : ""}<br><span class="unter">${esc(x.me)}</span></td>
           <td class="zahl" data-k="Knöpfe">${x.kn}</td><td class="zahl" data-k="Reihen">${x.reihen}</td><td class="zahl" data-k="Chörig">${x.ch}</td>
           <td class="zahl" data-k="Helikon">${x.hel}</td><td class="zahl" data-k="Maße">${x.mass}${x.mass ? " mm" : ""}</td><td class="zahl" data-k="Knopfabstand">${x.ab}</td>
-          <td class="zahl dateien">${g["vorschau.png"] ? `<a href="${g["vorschau.png"].browser_download_url}" target="_blank" rel="noopener">Bild</a>` : ""}</td>
+          <td class="dateien vbild" data-k="Vorschau">${BILDER.filter(([k]) => g[k]).map(([k, t]) => `<a href="${g[k].browser_download_url}" target="_blank" rel="noopener">${t}</a>`).join("")}</td>
           <td class="dl dateien">${links}</td></tr>`;
       }).join("") || '<tr><td colspan="10" class="hinweis">Keine Modelle mit dieser Auswahl.</td></tr>';
     };
@@ -238,7 +241,8 @@ Promise.all([
   if (!rel.length) { liste_tb.innerHTML = '<tr><td colspan="3" class="hinweis">Noch keine Modelle gerechnet.</td></tr>'; return; }
   liste_tb.innerHTML = rel.map(r => {
     const dateien = r.assets.filter(a => !/\.png$|^notizen\.md$/.test(a.name))
-      .map(a => `<a href="${a.browser_download_url}">${esc(/\.zip$/.test(a.name) ? "Modell (ZIP)" : a.name)} · ${mb(a.size)}</a>`).join("");
+      .map(a => `<a href="${a.browser_download_url}">${esc(/\.zip$/.test(a.name) ? "Modell (ZIP)" : a.name)} · ${mb(a.size)}</a>`).join("")
+      + BILDER.map(([k, t]) => r.assets.find(a => a.name === k)).map((a, i) => a ? `<a href="${a.browser_download_url}" target="_blank" rel="noopener">Bild ${BILDER[i][1]}</a>` : "").join("");
     return `<tr><td class="haupt">${esc(r.name)}</td><td class="datum" data-k="gerechnet">${new Date(r.published_at).toLocaleDateString("de-AT")}</td><td class="dl dateien">${dateien}</td></tr>`;
   }).join("");
 }).catch(e => {

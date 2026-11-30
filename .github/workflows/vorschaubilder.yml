@@ -1,0 +1,73 @@
+# Vorschaubilder (gesamt, griffstock, deckel, innen) fuer die Modelle im Release "modelle" aus den vorhandenen
+# STEP-Dateien nachrechnen, ohne die Modelle neu zu erzeugen (30.11.2026). Nur Modelle, denen Bilder fehlen.
+name: Vorschaubilder nachrechnen
+
+on:
+  workflow_dispatch:
+    inputs:
+      auswahl:
+        description: "fehlende | alle | Liste von Namen (Leerzeichen getrennt)"
+        type: string
+        default: fehlende
+
+permissions:
+  contents: write
+
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUSWAHL: ${{ inputs.auswahl }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$(gh api repos/$GITHUB_REPOSITORY/releases/tags/modelle --jq .id)/assets?per_page=100" --jq '.[].name' > namen.txt
+          python3 - <<'E'
+          import json, os
+          n = set(open("namen.txt").read().split())
+          modelle = sorted(x[:-len("_step.zip")] for x in n if x.endswith("_step.zip"))
+          a = os.environ["AUSWAHL"].split()
+          if not a or a[0] == "fehlende": modelle = [m for m in modelle if m + "_vorschau_innen.png" not in n]
+          elif a[0] != "alle": modelle = [m for m in modelle if m in a]
+          print(len(modelle), "Modelle")
+          open(os.environ["GITHUB_OUTPUT"], "a").write("matrix=" + json.dumps({"name": modelle or ["-"]}) + "\n")
+          E
+
+  bilder:
+    needs: liste
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.liste.outputs.matrix) }}
+    name: ${{ matrix.name }}
+    if: needs.liste.outputs.matrix != '{"name":["-"]}'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: markus-3d
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: markus-3d/ci/requirements.txt
+      - name: Systempakete
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1 libglx-mesa0 libxrender1
+      - name: Python-Pakete
+        run: pip install -q -r markus-3d/ci/requirements.txt
+      - name: Modell holen, Bilder rechnen, hochladen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYVISTA_OFF_SCREEN: "true"
+          NAME: ${{ matrix.name }}
+        run: |
+          mkdir -p m b && gh release download modelle --repo "$GITHUB_REPOSITORY" -p "${NAME}_step.zip" -D m
+          (cd m && unzip -q "${NAME}_step.zip")
+          step=$(ls m/*.step | head -1)
+          xvfb-run -a python3 markus-3d/ci/vorschau.py "$step" b/vorschau.glb b/vorschau.png
+          for f in b/vorschau*.png; do cp "$f" "b/${NAME}_$(basename "$f")"; done
+          gh release upload modelle b/${NAME}_vorschau*.png --repo "$GITHUB_REPOSITORY" --clobber
