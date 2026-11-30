@@ -35,9 +35,10 @@ for knoten in szene.graph.nodes_geometry:
     except Exception:
         try: farbe = tuple(int(x) for x in m.visual.main_color[:3])
         except Exception: pass
-    while name in teile: name += "+"
-    teile[name] = (v, np.asarray(m.faces), farbe)
-bb = {n: (v.min(axis=0), v.max(axis=0)) for n, (v, f, c) in teile.items()}
+    teile.setdefault(name, []).append((v, np.asarray(m.faces), farbe))   # ein Teil kann aus mehreren Netzen bestehen
+bb = {}
+for n, netze in teile.items():
+    vv = np.vstack([v for v, f, c in netze]); bb[n] = (vv.min(axis=0), vv.max(axis=0))
 mitte = lambda n: (bb[n][0] + bb[n][1]) / 2
 
 # ---- Gruppen je Achse ----
@@ -70,6 +71,7 @@ for i in achsen:
         gruppen.append({"knopf": kn, "achse": i, "x": mitte(f"Knopf_{kn}")[0] if f"Knopf_{kn}" in teile else 0,
                         "drehen": drehen, "schieben": schieben, "ay": achse_y, "az": achse_z, "phi": phi})
 gruppen.sort(key=lambda g: (g["knopf"].split("_")[0], g["x"]))
+[print("  ", g["knopf"], g["achse"], round(math.degrees(g["phi"]),1), [n for n in g["drehen"] if "lappe" in n]) for g in gruppen] if os.environ.get("DEBUG") else None
 print("Knoepfe mit Mechanik:", len(gruppen), [g["knopf"] + "->" + g["achse"] for g in gruppen])
 
 # Lufttaste: Taste und Schubstange schieben in +Z, Lufthebel mit Luftklappe dreht um den Bolzen (Achse in Y)
@@ -101,22 +103,26 @@ if luft: bewegt |= set(luft["drehen"]) | set(luft["schieben"])
 pl = pv.Plotter(off_screen=True, window_size=(1280, 720))
 pl.set_background("#f4efe7", top="#ffffff")
 statisch = {}
-for n, (v, f, c) in teile.items():
-    if n not in bewegt: statisch.setdefault(c, []).append(trimesh.Trimesh(v, f, process=False))
+for n, netze in teile.items():
+    if n not in bewegt:
+        for v, f, c in netze: statisch.setdefault(c, []).append(trimesh.Trimesh(v, f, process=False))
 for c, ms in statisch.items():
     pl.add_mesh(pv.wrap(trimesh.util.concatenate(ms)), color=tuple(x / 255 for x in c))
 aktoren = {}
 for n in bewegt:
-    v, f, c = teile[n]
-    aktoren[n] = pl.add_mesh(pv.wrap(trimesh.Trimesh(v, f, process=False)), color=tuple(x / 255 for x in c))
+    aktoren[n] = [pl.add_mesh(pv.wrap(trimesh.Trimesh(v, f, process=False)), color=tuple(x / 255 for x in c)) for v, f, c in teile[n]]
+def setze(n, M):
+    for a in aktoren[n]: a.user_matrix = M
 pl.add_text(titel, position="upper_left", font_size=12, color="#3e2a17")
 info = pl.add_text("", position="lower_left", font_size=10, color="#7a6a58")
-alle_v = np.vstack([v for v, f, c in teile.values()])
+alle_v = np.vstack([v for netze in teile.values() for v, f, c in netze])
 lo, hi = alle_v.min(axis=0), alle_v.max(axis=0); c0 = (lo + hi) / 2; R = np.linalg.norm(hi - lo) / 2
-def kamera(az, el, ab):
+def kamera(az, el, ab, fx=None):
     a, e = math.radians(az), math.radians(el)
-    pl.camera.focal_point = tuple(c0)
-    pl.camera.position = tuple(c0 + np.array((math.cos(e) * math.sin(a), math.cos(e) * math.cos(a), -math.sin(e))) * ab * R)
+    fp = c0.copy()
+    if fx is not None: fp[0] = fx; fp[1] = c0[1] + 0.12 * (hi[1] - lo[1])   # etwas zur Knopfseite
+    pl.camera.focal_point = tuple(fp)
+    pl.camera.position = tuple(fp + np.array((math.cos(e) * math.sin(a), math.cos(e) * math.cos(a), -math.sin(e))) * ab * R)
     pl.camera.up = (0, 0, -1); pl.camera.view_angle = 30
 
 def huckel(t):                            # 0..1 -> Hub 0..1..0 (druecken 35 %, halten 30 %, loslassen 35 %)
@@ -127,26 +133,45 @@ def huckel(t):                            # 0..1 -> Hub 0..1..0 (druecken 35 %, 
 ablauf = [("knopf", g) for g in gruppen] + ([("luft", luft)] if luft else [])
 dauer = [T_KNOPF if a == "knopf" else T_LUFT for a, _ in ablauf]
 n_ges = int(sum(dauer) * FPS) + FPS     # eine Sekunde Ruhe am Ende
+# Kamera-Mitte in X: gleitet zum jeweils gedrueckten Knopf (bzw. zur Lufttaste), begrenzt auf den Mittelbereich
+_ziele, _t = [], 0.0
+for (art, g), d in zip(ablauf, dauer):
+    x_ = g["x"] if art == "knopf" else mitte("Lufttaste")[0]
+    _ziele.append((_t + d / 2, min(max(x_, lo[0] + 0.3 * (hi[0] - lo[0])), hi[0] - 0.3 * (hi[0] - lo[0])))); _t += d
+def kamera_x(t):
+    if t <= _ziele[0][0]: return _ziele[0][1]
+    for (t0, x0), (t1, x1) in zip(_ziele, _ziele[1:]):
+        if t <= t1: u = (t - t0) / (t1 - t0); u = u * u * (3 - 2 * u); return x0 + (x1 - x0) * u
+    return _ziele[-1][1]
+if os.environ.get("PRUEF"):                     # Pruefbild: ein Knopf in Ruhe und gedrueckt, feste Kamera
+    g = [g for g in gruppen if g["knopf"] == os.environ["PRUEF"]][0]
+    kamera(-20, 62, 1.7)
+    for s_, f_ in ((0, "ruhe"), (1, "gedrueckt")):
+        for n in g["drehen"]: setze(n, rot_x(g["phi"] * s_, g["ay"], g["az"]))
+        for n in g["schieben"]: setze(n, schub(dy=-HUB * s_))
+        pl.render(); pl.screenshot(f"/tmp/pruef_{f_}.png")
+    sys.exit(0)
 rahmen = os.path.join(tmp, "f"); os.makedirs(rahmen)
+if os.environ.get("NUR_GRUPPEN"): print(sorted(n for n in teile if "lappe" in n and not n.startswith("Schenkel"))); sys.exit(0)
 for i in range(n_ges):
     t = i / FPS
-    for a in aktoren.values(): a.user_matrix = np.eye(4)
+    for n in aktoren: setze(n, np.eye(4))
     t0, text = 0.0, ""
     for (art, g), d in zip(ablauf, dauer):
         if t0 <= t < t0 + d:
             s = huckel((t - t0) / d)
             if art == "knopf":
-                for n in g["drehen"]: aktoren[n].user_matrix = rot_x(g["phi"] * s, g["ay"], g["az"])
-                for n in g["schieben"]: aktoren[n].user_matrix = schub(dy=-HUB * s)
+                for n in g["drehen"]: setze(n, rot_x(g["phi"] * s, g["ay"], g["az"]))
+                for n in g["schieben"]: setze(n, schub(dy=-HUB * s))
                 r_, x_ = g["knopf"].split("_"); text = f"Reihe {r_[1:]}, Knopf bei {x_} mm  ->  Achse {g['achse']}"
             else:
-                for n in g["drehen"]: aktoren[n].user_matrix = rot_y(g["psi"] * s, g["bx"], g["bz"])
-                for n in g["schieben"]: aktoren[n].user_matrix = schub(dz=HUB * s)
+                for n in g["drehen"]: setze(n, rot_y(g["psi"] * s, g["bx"], g["bz"]))
+                for n in g["schieben"]: setze(n, schub(dz=HUB * s))
                 text = "Lufttaste"
         t0 += d
     info.SetText(0, text)
     fort = t / (n_ges / FPS)
-    kamera(-30 + 30 * fort, 58, 2.05)     # langsam mitwandernde Kamera ueber der Mechanik
+    kamera(-20 + 20 * fort, 58, 1.45, fx=kamera_x(t))   # Kamera folgt dem gedrueckten Knopf
     pl.render()
     pl.screenshot(os.path.join(rahmen, f"{i:04d}.png"))
 pl.close()
