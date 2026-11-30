@@ -93,6 +93,12 @@
     <tbody><tr><td colspan="10" class="hinweis">Lade Liste …</td></tr></tbody>
   </table></div>
 
+  <h2>Animationen</h2>
+  <p class="hinweis">Bewegte Ansichten der Mechanik – ein Klick öffnet die Videos hier auf der Seite, oben wechselt man zwischen den Ansichten.</p>
+  <div class="tabwrap"><table class="liste" id="animationen">
+    <thead><tr><th>Inhalt</th><th>Ansehen</th></tr></thead><tbody></tbody>
+  </table></div>
+
   <h2>Auf Anfrage gerechnete Modelle</h2>
   <div class="tabwrap"><table class="liste" id="liste">
     <thead><tr><th>Modell</th><th>gerechnet</th><th>Herunterladen</th></tr></thead>
@@ -195,6 +201,23 @@ document.addEventListener("click", e => {
   const td = a.closest("td"), links = [...td.querySelectorAll("a[data-ansicht]")];
   oeffne(td.dataset.titel || "", links.map(l => [l.textContent.replace(/^Bild /, ""), l.href]), links.indexOf(a));
 });
+// Animationen (docs/medien bzw. Release): Gruppen mit mehreren Ansichten
+const VIDEOS = [
+  ["Diskant Markus: Tasten werden gedrückt – Hebel und Klappen bewegen sich", [
+    ["mit Griffstock", "medien/Diskant_Mechanik_mit_Griffstock.mp4"], ["mit Griffstock, ohne Verdeck", "medien/Diskant_Mechanik_mit_Griffstock_ohne_Verdeck.mp4"],
+    ["ohne Griffstock", "medien/Diskant_Mechanik_ohne_Griffstock.mp4"], ["ohne Griffstock und Verdeck", "medien/Diskant_Mechanik_ohne_Griffstock_ohne_Verdeck.mp4"]]],
+  ["Diskant Markus: Explosionsdarstellung", [["mit Verdeck", "medien/Diskant_Mechanik_Explosion.mp4"], ["ohne Verdeck", "medien/Diskant_Mechanik_Explosion_ohne_Verdeck.mp4"]]],
+  ["Bass Markus: Bassmechanik in Bewegung und Explosionsdarstellung", [["Bassmechanik", "medien/Bassmechanik_Markus.mp4"], ["Explosion", "medien/Explosion_Bassteil_Markus_klein.mp4"]]],
+  ["Registermechanik (Markus mit Registerschiebern): Daumenhebel schaltet die Register", [["Registermechanik", "medien/Registermechanik_knick_c.mp4"]]],
+];
+function zeigeVideos(rel) {
+  const zeilen = VIDEOS.slice();
+  const bass = (rel ? rel.assets : []).filter(a => /^Bass_.+_animation\.mp4$/.test(a.name)).sort((x, y) => x.name.localeCompare(y.name, "de"));
+  if (bass.length) zeilen.push(["Alle Bassteile: geöffnete Bassmechanik, Kamerafahrt (Standardmaße)",
+    bass.map(a => { const k = a.name.replace(/^Bass_|_animation\.mp4$/g, "").replace(/_T\d+_L\d+$/, ""); return [(BASS[k] || {einbau: k}).einbau, a.browser_download_url]; })]);
+  document.querySelector("#animationen tbody").innerHTML = zeilen.map(([t, l]) =>
+    `<tr><td class="haupt">${esc(t)}</td><td class="dl dateien" data-titel="${esc(t)}">${l.map(([n, u]) => `<a data-ansicht href="${u}">${esc(n)}</a>`).join("")}</td></tr>`).join("");
+}
 const BILDER = [["vorschau.png", "Gesamt"], ["vorschau_griffstock.png", "Griffstock"], ["vorschau_deckel.png", "Deckel"], ["vorschau_innen.png", "Innen"]];
 const liste_tb = document.querySelector("#liste tbody");
 const gepr_tb = document.querySelector("#gepr tbody");
@@ -203,6 +226,7 @@ Promise.all([
   fetch("konfig_daten.json").then(r => r.json()).catch(() => ({})),
 ]).then(async ([alle, kd]) => {
   const gp = alle.find(r => r.tag_name === "modelle");
+  zeigeVideos(gp);
   if (!gp) gepr_tb.innerHTML = '<tr><td colspan="10" class="hinweis">Noch keine Modelle hochgeladen.</td></tr>';
   else {
     const gruppen = {};
