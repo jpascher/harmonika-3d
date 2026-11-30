@@ -10,6 +10,7 @@ knopfabstand   = 20
 griffstock     = traditionell
 gehaeuse_x     = 300
 verdeck_muster = keines
+front_engel    = muster/strasser_engel.dxf   # Engel (Messing) vorne in der Mitte statt der Venus-Blume
 boden_dxf      = muster/marie_boden.dxf   # nur fuer den 2-choerigen Klappenumriss (Griffstockfuesse setzt hebel.py)
 
 [reihe 2]

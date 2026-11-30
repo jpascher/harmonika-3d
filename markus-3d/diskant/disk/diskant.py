@@ -991,25 +991,50 @@ if ornamente:
     print(f"Verdeck-Front: Rosette in der Mitte X {_xc:.1f} Z {_zc:.1f} ({len(_rw)} Teile)")
 
 # ---- Rahmen vorne: Einlage mittig = Venus-Blume (Front-einlage, Fron-venus2.dxf): Ring (R16,5-17,5) und Blumenmuster
-# schwarz eingelegt, 1,5 mm tief, buendig, auf der Front zentriert
+# schwarz eingelegt, 1,5 mm tief, buendig, auf der Front zentriert. 30.11. (Strasser): mit front_engel in der Tastenliste
+# statt dessen der Engel (Engel-mit-Gravur.dxf) als 1-mm-Messingblech vorne in der Mitte aufgesetzt
+FRONT_ENGEL = str((INSTR or {}).get("front_engel", "")) if globals().get("INSTR") is not None else ""
 T_EINL, R_RING_I = 1.5, 16.5
-_vm = ezdxf.readfile("venus.dxf").modelspace()
-_kr = list(_vm.query('CIRCLE[layer=="Layer9"]'))[0]
-_cx, _cy, _r_out = _kr.dxf.center.x, _kr.dxf.center.y, _kr.dxf.radius
-_rv = [s_ for n_, s_, f_ in teile if n_ == "Rahmen_vorne"][0]; _br = _rv.BoundingBox()
-_yv, _xm, _zm = _br.ymax, (_br.xmin + _br.xmax) / 2, H_RAHMEN / 2
-_ring = cq.Solid.makeCylinder(_r_out, T_EINL, cq.Vector(_xm, _yv - T_EINL, _zm), cq.Vector(0, 1, 0)).cut(
-        cq.Solid.makeCylinder(R_RING_I, T_EINL + 1, cq.Vector(_xm, _yv - T_EINL - 0.5, _zm), cq.Vector(0, 1, 0)))
-_muster = []
-for e in _vm.query('LWPOLYLINE[layer=="Layer10"]'):
-    if not e.closed: continue
-    p_ = [(v.x, v.y) for v in ezdxf.path.make_path(e).flattening(0.03)][:-1]
-    _muster.append(cq.Workplane("XZ").polyline([(_xm - (x_ - _cx), _zm + (y_ - _cy)) for x_, y_ in p_]).close().extrude(-T_EINL).translate((0, _yv - T_EINL, 0)).val())
-_rv = schneide(_rv, [_ring] + _muster)
-teile = [(n_, _rv if n_ == "Rahmen_vorne" else s_, f_) for n_, s_, f_ in teile]
-teile.append(("Rahmeneinlage/Ring", _ring, "Einlage"))
-for i_, s_ in enumerate(_muster): teile.append((f"Rahmeneinlage/Blume_{i_ + 1:02d}", s_, "Einlage"))
-print(f"Rahmen vorne: Venus-Blume Ring R{R_RING_I}-{_r_out} + {len(_muster)} Musterteile schwarz, Mitte X {_xm:.1f} Z {_zm:.1f}")
+if FRONT_ENGEL:
+    # Lage: von aussen gesehen, Koepfe zum Verdeck (Instrument steht auf dem Bass, Diskant oben) -> X = x, Z = -y
+    _em = ezdxf.readfile(FRONT_ENGEL).modelspace()
+    def _epts(e):                                         # Kontur (mit Bogen) - in der Zeichnung leicht selbstueberschneidend -> bereinigen
+        from shapely.geometry import Polygon as _SPg
+        p_ = [(v.x, v.y) for v in ezdxf.path.make_path(e).flattening(0.03)]
+        pg_ = _SPg(p_).buffer(0)
+        if pg_.geom_type != "Polygon": pg_ = max(pg_.geoms, key=lambda g_: g_.area)
+        return list(pg_.exterior.coords)[:-1]
+    _ep = sorted([e for e in _em.query("POLYLINE LWPOLYLINE") if e.dxf.layer.lower().startswith("ausschneiden")], key=lambda e: -bbox.extents([e]).size.x)
+    _eb = bbox.extents([_ep[0]]); _ecx, _ecy = (_eb.extmin.x + _eb.extmax.x) / 2, (_eb.extmin.y + _eb.extmax.y) / 2
+    _rv = [s_ for n_, s_, f_ in teile if n_ == "Rahmen_vorne"][0]; _br = _rv.BoundingBox()
+    _yv, _xm, _zm = _br.ymax, (_br.xmin + _br.xmax) / 2, H_RAHMEN / 2
+    _eplatte = lambda p_, y0, t: cq.Workplane("XZ").polyline([(_xm + (x_ - _ecx), _zm - (y_ - _ecy)) for x_, y_ in p_]).close().extrude(-t).translate((0, y0, 0)).val()
+    _engel = _eplatte(_epts(_ep[0]), _yv, 1.0)
+    for e in _ep[1:]: _engel = _engel.cut(_eplatte(_epts(e), _yv - 1, 3.0))
+    for c in _em.query("CIRCLE"):
+        if c.dxf.layer.lower().startswith("ausschneiden"):
+            _engel = _engel.cut(cq.Solid.makeCylinder(c.dxf.radius, 3, cq.Vector(_xm + (c.dxf.center.x - _ecx), _yv - 1, _zm - (c.dxf.center.y - _ecy)), cq.Vector(0, 1, 0)))
+    print(f"   Engel-Blech {_engel.Volume():.0f} mm3")
+    teile.append(("Front_Engel", _engel, "Messing"))
+    print(f"Rahmen vorne: Engel {_eb.size.x:.1f} x {_eb.size.y:.1f} mm aufgesetzt, Mitte X {_xm:.1f} Z {_zm:.1f}")
+if not FRONT_ENGEL:
+    _vm = ezdxf.readfile("venus.dxf").modelspace()
+    _kr = list(_vm.query('CIRCLE[layer=="Layer9"]'))[0]
+    _cx, _cy, _r_out = _kr.dxf.center.x, _kr.dxf.center.y, _kr.dxf.radius
+    _rv = [s_ for n_, s_, f_ in teile if n_ == "Rahmen_vorne"][0]; _br = _rv.BoundingBox()
+    _yv, _xm, _zm = _br.ymax, (_br.xmin + _br.xmax) / 2, H_RAHMEN / 2
+    _ring = cq.Solid.makeCylinder(_r_out, T_EINL, cq.Vector(_xm, _yv - T_EINL, _zm), cq.Vector(0, 1, 0)).cut(
+            cq.Solid.makeCylinder(R_RING_I, T_EINL + 1, cq.Vector(_xm, _yv - T_EINL - 0.5, _zm), cq.Vector(0, 1, 0)))
+    _muster = []
+    for e in _vm.query('LWPOLYLINE[layer=="Layer10"]'):
+        if not e.closed: continue
+        p_ = [(v.x, v.y) for v in ezdxf.path.make_path(e).flattening(0.03)][:-1]
+        _muster.append(cq.Workplane("XZ").polyline([(_xm - (x_ - _cx), _zm + (y_ - _cy)) for x_, y_ in p_]).close().extrude(-T_EINL).translate((0, _yv - T_EINL, 0)).val())
+    _rv = schneide(_rv, [_ring] + _muster)
+    teile = [(n_, _rv if n_ == "Rahmen_vorne" else s_, f_) for n_, s_, f_ in teile]
+    teile.append(("Rahmeneinlage/Ring", _ring, "Einlage"))
+    for i_, s_ in enumerate(_muster): teile.append((f"Rahmeneinlage/Blume_{i_ + 1:02d}", s_, "Einlage"))
+    print(f"Rahmen vorne: Venus-Blume Ring R{R_RING_I}-{_r_out} + {len(_muster)} Musterteile schwarz, Mitte X {_xm:.1f} Z {_zm:.1f}")
 
 # 23.11.: Kugellager - die Verdeckleiste reicht nach dem Hoehersetzen noch bis 1,6 mm in die Holzhebel (im Griffstockbereich):
 # nur die Leiste an den Schwenkbereichen der Hebel (Ruhe bis gedrueckt, 0,3 Luft) ausnehmen
