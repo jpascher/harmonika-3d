@@ -24,6 +24,7 @@ for knoten in szene.graph.nodes_geometry:
     m0 = szene.geometry[g_]
     if len(m0.faces) == 0: continue
     m = m0.copy(); m.apply_transform(T_)
+    if m.bounds[1][1] <= 4.6 and not name.startswith("Luft"): continue   # alles in der Deckelebene (Z 0-4, z. B. Leder unter dem Deckel)
     farbe = (179, 179, 179)
     try:
         f_ = np.asarray(m.visual.material.baseColorFactor[:3], float)
