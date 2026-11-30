@@ -6,7 +6,7 @@
 # auf das Etikett "freigegeben" vom Besitzer. Liegt genau diese Ausfuehrung schon vor, kommt sofort der Link statt eines Laufs.
 # Alle Eingaben werden zuerst von markus-3d/ci/auswahl.py gegen feste Listen geprueft.
 name: Harmonika erzeugen
-run-name: "${{ github.event_name == 'issues' && format('Anfrage #{0}: {1}', github.event.issue.number, github.event.issue.title) || (inputs.teil == 'bass' && format('Bass {0}, Teilung {1}{2}', inputs.bass_variante, inputs.teilung, inputs.belegung != '' && ', eigene Belegung' || '') || format('Diskant {0}, {1}, {2} Knoepfe, Knopfabstand {3} mm', inputs.instrument, inputs.griffstock, inputs.knoepfe, inputs.abstand)) }}"
+run-name: "${{ github.event_name == 'issues' && format('Anfrage #{0}: {1}', github.event.issue.number, github.event.issue.title) || (inputs.teil == 'bass' && format('Bass {0}, Teilung {1}{2}', inputs.bass_variante, inputs.teilung, inputs.belegung != '' && ', eigene Belegung' || '') || (inputs.instrument == 'strasser' && 'Diskant Strasser dreireihig' || inputs.instrument == 'register' && 'Diskant Markus mit Register' || format('Diskant {0}, {1}, {2} Knoepfe, Knopfabstand {3} mm', inputs.instrument, inputs.griffstock, inputs.knoepfe, inputs.abstand))) }}"
 
 on:
   issues:
