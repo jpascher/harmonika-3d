@@ -752,6 +752,10 @@ if KST_DX:
             schl_k.append(prisma_uy(kst_rechteck(sm_ - 0.75, sm_ + 0.75, -1.0, 1.5), (KST_X0 + KST_X1) / 2, KST_X1 - KST_X0 + 30.0))
     print(f"Feder: Kunststoffteil/Dreieckleiste/Schrauben um {KST_DX:+.1f} mm in X verschoben")
 _hx = sorted(x_ for r_ in HEBEL_X for x_ in HEBEL_X[r_]) + [x_ + 335.0 for (op, y), xs in _cb.items() if op == "Ausnehmung-H" for x_ in xs]
+if globals().get("INSTR") is not None and INSTR.get("griffstock_ausnehmung"):   # 30.11. Strasser: Ausnehmung kuerzer, unter dem Blechverdeck
+    _ga = [float(v_) for v_ in str(INSTR["griffstock_ausnehmung"]).split()]
+    print(f"Griffstock-Ausnehmung aus der Tastenliste: X {KST_X0:.1f}-{KST_X1:.1f} -> {_ga[0]:.1f}-{_ga[1]:.1f}")
+    KST_X0, KST_X1 = _ga[0], _ga[1]
 XM0, XM1 = KST_X0, KST_X1              # Griffstock-Enden massiv bis an Kunststoffteil/Keil (keine Vertiefungen mehr)
 if any(KV.values()):                    # versetzte Knoepfe (Reihe 1/2) brauchen ihre Kammern auch ausserhalb des Kunststoffteils
     _kxv = [x_ + KV[r_] for r_, x_, k_, kr_ in zuordnung]

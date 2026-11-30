@@ -15,6 +15,7 @@ verdeck_blech  = muster/strasser_verdeck.dxf   # Blechverdeck (Edelstahl 0,5) mi
 eckverzierung  = schmal                       # schmale Eckbleche an den vier Kastenecken (breite am Bass)
 griffstock_hoehe    = 84                                  # Griffstock wie die Strasser-Zeichnung 84 hoch (Marie: 105), Knopfreihen tiefer
 griffstock_ende_dxf = muster/strasser_griffstock_ende.dxf  # geschwungene Enden nach Abmessungen.dxf (unten 280, oben 259)
+griffstock_ausnehmung = 36 264                           # Rechteckausnehmung im Griffstock kuerzer, liegt unter dem Blechverdeck (hinten 233 breit)
 boden_dxf      = muster/marie_boden.dxf   # nur fuer den 2-choerigen Klappenumriss (Griffstockfuesse setzt hebel.py)
 
 [reihe 2]

@@ -1133,7 +1133,10 @@ if VD_BLECH:
     _gsb = [s_ for n_, s_, f_ in teile if n_ in ("Griffstock_Koerper", "Griffstock_Teil2", "Griffstock_Abdeckung", "Kunststoffteil_Lagerblock", "Dreieckleiste")]
     _sl = box(30.0, L - 30.0, -50.0, 120.0, -30.0, -0.05)
     _Y0 = max(s_.intersect(_sl).BoundingBox().ymax for s_ in _gsb if s_.intersect(_sl).Volume() > 1e-3) + 0.3
-    _vb, _vi = _eckv.blechverdeck(VD_BLECH, _Y0, L / 2)
+    _yx = float((INSTR or {}).get("verdeck_blech_hinten", 10.0))       # hinten zum Griffstock verlaengert, dann an der Griffstock-Huelle beschnitten
+    _vb, _vi = _eckv.blechverdeck(VD_BLECH, _Y0, L / 2, y_ext=_yx)
+    _hg = prisma_uy(_pts(_gr(HUELLE_G.buffer(0.3))), L / 2, L + 20.0)
+    _vb = [(n_, s_.cut(_hg)) for n_, s_ in _vb]
     teile += [(n_, s_, "Edelstahl") for n_, s_ in _vb]
     print(f"Blechverdeck {VD_BLECH}: ersetzt {len(_alt)} Teile (Holzverdeck, Stuetzen), hinten am Griffstock Y {_Y0:.1f}, vorne Y {_vi['Y_vorne']:.1f}, "
           f"Hoehe hinten {_vi['h_hinten']:.1f} vorne {_vi['h_vorne']:.1f}, Radius {_vi['radius']}, Breite vorne {_vi['breite_vorne']:.1f}, Durchbrueche {_vi['loecher']}")

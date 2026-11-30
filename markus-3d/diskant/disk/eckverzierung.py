@@ -115,7 +115,9 @@ def _wp_flaeche(plane, pg, t):
     return out
 
 
-def blechverdeck(datei, Y0, xm, t=0.5, n_bogen=14):
+def blechverdeck(datei, Y0, xm, t=0.5, n_bogen=14, x_ext=0.0, y_ext=0.0):
+    """x_ext: Verdeck an beiden Enden um x_ext laenger (Umriss aussen, Muster bleibt); y_ext: Deckflaeche und Seitenteile
+    hinten um y_ext zum Griffstock verlaengert (danach in diskant.py am Griffstock beschnitten). Lage vorne bleibt."""
     m = ezdxf.readfile(datei).modelspace()
     sp, dl = _profil(m)
     # Profilpunkte aus dem Umriss: hinten oben, vorne oben (Bogenanfang), Bogenende, vorne unten
@@ -126,6 +128,14 @@ def blechverdeck(datei, Y0, xm, t=0.5, n_bogen=14):
     wand = [(a, h) for a, h in obere if a > a_v - 1.0]; h_w = min(h for a, h in wand) if wand else 6.19
     bogen = sorted([(a, h) for a, h in obere if ecke[0] <= a <= a_v - 0.01 and h <= ecke[1] + 1e-6], key=lambda q: -q[1])
     # Profil als Linienzug von vorne unten nach hinten oben (Innenkontur des Hauptstuecks)
+    a_h0, h_h0 = a_h, h_h
+    if y_ext:                                                                    # hinten verlaengert: Oberkante gerade weiter
+        lt_ = math.dist(ecke, (a_h, h_h)); k_ = (lt_ + y_ext) / lt_
+        a_h, h_h = ecke[0] + (a_h - ecke[0]) * k_, ecke[1] + (h_h - ecke[1]) * k_
+        da_, dh_ = a_h - a_h0, h_h - h_h0
+        # Seitenteil: hintere Kante (Grundpunkt a=0 und hinterer oberer Punkt) mit nach hinten verschieben
+        sp = Polygon([((a + da_, h + (dh_ * h / h_h0 if h > 0 else 0.0)) if a < 1.0 and h > -0.5 else (a, h))
+                      for a, h in list(sp.exterior.coords)[:-1]], [list(r_.coords)[:-1] for r_ in sp.interiors]).buffer(0)
     prof = [(a_v, 0.0), (a_v, h_w)] + [q for q in bogen[::-1] if h_w < q[1] < ecke[1]] + [ecke, (a_h, h_h)]
     seg = [math.dist(p, q) for p, q in zip(prof[:-1], prof[1:])]
     i_top = len(prof) - 2                                                        # letztes Segment = Deckflaeche
@@ -137,10 +147,17 @@ def blechverdeck(datei, Y0, xm, t=0.5, n_bogen=14):
     pl = (um.difference(lo) if lo is not None else um).buffer(0)
     pl = affinity.translate(pl, xm - PLATTE["x_mitte"], -PLATTE["y_unten"])     # x -> X, y -> s
     s_end = pl.bounds[3]
+    if y_ext:                                                                    # Abwicklung hinten verlaengern (Kante + Lappen)
+        f_o0 = (s_end - s_ger) / math.dist(ecke, (a_h0, h_h0)); ds_ = y_ext * f_o0
+        def _ve(g_):
+            ex_ = [(x_, y_ + ds_ if y_ > s_end - 5.6 else y_) for x_, y_ in list(g_.exterior.coords)[:-1]]
+            return Polygon(ex_, [list(r_.coords)[:-1] for r_ in g_.interiors]).buffer(0)
+        pl = _ve(pl) if not hasattr(pl, "geoms") else unary_union([_ve(g_) for g_ in pl.geoms])
+        s_end = pl.bounds[3]
     L_unten = sum(seg[:i_top]); f_u = s_ger / L_unten; f_o = (s_end - s_ger) / seg[i_top]
     s_k = [0.0]
     for k, l_ in enumerate(seg): s_k.append(s_k[-1] + l_ * (f_u if k < i_top else f_o))
-    Yb = Y0 - a_h                                                                # Y = Yb + a  (hinterster Punkt = Y0)
+    Yb = Y0 - a_h0                                                               # Y = Yb + a  (hinterster Punkt der Zeichnung = Y0)
     P3 = lambda q: (Yb + q[0], -q[1])
     teile = []
     innen = (Yb + 50.0, -10.0)
