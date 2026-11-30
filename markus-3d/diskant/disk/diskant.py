@@ -1060,6 +1060,67 @@ if globals().get("KUGEL_FREI") and os.environ.get("VERDECK_FREISCHNEIDEN"):
 if globals().get("REGMECH"):     # 29.11.: Registerhebel aussen an der Griffstock-Abdeckung, Schraubloecher Verstaerkungsleiste
     teile = REGMECH.aussen(teile, box)
 import re
+# ---- 30.11. (Strasser, Johann): Griffstock auf die Hoehe der Strasser-Zeichnung (84) absenken. Der Marie-Griffstock ist fuer
+# vier Reihen gebaut (105 hoch); oberhalb der Verdeck-Oberkante wird ein Band herausgenommen und alles darueber entlang der
+# Griffstockwand (Neigung der Waende) nach unten geschoben: Holzhebel zwischen Achse und Knopf werden kuerzer, Achsen,
+# Alu-Arme, Klappen und Federn unten bleiben. Danach die geschwungenen Enden nach der Strasser-Zeichnung neu schneiden.
+GS_HOEHE = float((INSTR or {}).get("griffstock_hoehe", 0) or 0)
+if GS_HOEHE:
+    _gsn = {n_: i_ for i_, (n_, s_, f_) in enumerate(teile)}
+    _bbk = teile[_gsn["Griffstock_Koerper"]][1].BoundingBox()
+    _u_top = -_bbk.zmin; _D = round(_u_top - GS_HOEHE, 2)
+    _wy, _wz, _wa = 0.0, 0.0, 0.0                         # Wandrichtung (Y, Z) aus den grossen ebenen Waenden
+    for _n in ("Griffstock_Koerper", "Griffstock_Teil2"):
+        for f_ in teile[_gsn[_n]][1].Faces():
+            if f_.geomType() != "PLANE" or f_.Area() < 1500: continue
+            n_ = f_.normalAt()
+            if abs(n_.x) > 0.02 or abs(n_.y) < 0.85: continue
+            dy_, dz_ = -n_.z, n_.y
+            if dz_ > 0: dy_, dz_ = -dy_, -dz_
+            _wy += dy_ * f_.Area(); _wz += dz_ * f_.Area(); _wa += f_.Area()
+    _t = _wy / -_wz                                       # Y-Aenderung je mm u entlang der Wand
+    _uc = float((INSTR or {}).get("griffstock_schnitt_u", 29.0))
+    _sh = cq.Vector(0, -_D * _t, _D)
+    _lo = box(-1e3, 1e3, -1e3, 1e3, -_uc, 1e3); _hi = box(-1e3, 1e3, -1e3, 1e3, -1e3, -(_uc + _D))
+    _neu, _gek, _versch, _rest = [], [], 0, []
+    for n_, s_, f_ in teile:
+        if f_ == "Edelstahl" or n_.startswith(("Verdeck", "Front_Engel", "Eckverzierung")): _neu.append((n_, s_, f_)); continue
+        b_ = s_.BoundingBox(); umin, umax = -b_.zmax, -b_.zmin
+        if umax <= _uc + 0.01: pass
+        elif umin >= _uc + _D - 0.01: s_ = s_.translate(_sh); _versch += 1
+        elif umax < _uc + _D: _rest.append(n_)
+        else:
+            _up = s_.intersect(_hi).translate(_sh)
+            s_ = s_.intersect(_lo).fuse(_up).clean() if umin < _uc else _up
+            _gek.append(n_)
+        _neu.append((n_, s_, f_))
+    teile = _neu
+    _kg = [s_ for n_, s_, f_ in teile if n_ in ("Griffstock_Koerper", "Griffstock_Teil2")]
+    teile = [(n_, (s_.cut(_kg[0]).cut(_kg[1]) if n_ in _rest and n_.endswith("/Feder") else s_), f_) for n_, s_, f_ in teile]   # Federschenkel an der kuerzeren Kammer kappen
+    print(f"Griffstock abgesenkt: {_u_top:.1f} -> {GS_HOEHE:.1f} (Band u {_uc:.1f}-{_uc + _D:.1f}, entlang der Wand dY {-_D * _t:+.2f}), "
+          f"{len(_gek)} Teile gekuerzt, {_versch} verschoben, unveraendert mit Oberkante im Band: {sorted(set(re.sub(r'^[0-9]+/', '', r_) for r_ in _rest))}")
+    GS_ENDE = str((INSTR or {}).get("griffstock_ende_dxf", ""))
+    if GS_ENDE:                                           # geschwungene Enden (Ansicht von der Knopfseite: x = X, y = u)
+        from shapely.geometry import Polygon as _EP
+        _ep = [e for e in ezdxf.readfile(GS_ENDE).modelspace().query("LWPOLYLINE") if e.closed][0]
+        _epg = _EP([(p_[0], p_[1]) for p_ in _ep.get_points()]).buffer(0)
+        def _endprisma(pg, du=0.0):                       # nur die Seiten schneiden: unten und oben gerade verlaengert
+            b0 = pg.bounds
+            xb = [x_ for x_, y_ in pg.exterior.coords if y_ < b0[1] + 0.05]; xt = [x_ for x_, y_ in pg.exterior.coords if y_ > b0[3] - 0.05]
+            ext = pg.union(_EP([(min(xb), b0[1] - 40), (max(xb), b0[1] - 40), (max(xb), b0[1] + 0.02), (min(xb), b0[1] + 0.02)]))
+            ext = ext.union(_EP([(min(xt), b0[3] - 0.02), (max(xt), b0[3] - 0.02), (max(xt), b0[3] + 120), (min(xt), b0[3] + 120)])).buffer(0)
+            if du: ext = ext.buffer(-du, join_style=2)
+            return cq.Workplane("XZ").polyline([(x_, -y_) for x_, y_ in list(ext.exterior.coords)[:-1]]).close().extrude(-300.0).translate((0, -100.0, 0)).val()
+        _pr0, _pr1 = _endprisma(_epg), _endprisma(_epg, 1.0)
+        _neu = []
+        for n_, s_, f_ in teile:
+            if n_ in ("Griffstock_Koerper", "Griffstock_Teil2", "Griffstock_Abdeckung", "Kunststoffteil_Lagerblock", "Dreieckleiste") or n_.startswith("Daumenleiste"):
+                v0_ = s_.Volume(); s_ = s_.intersect(_pr0); print(f"   Griffstock-Ende {n_}: {v0_ - s_.Volume():.0f} mm3 weg")
+            elif n_.startswith(("Achse_durchgehend", "Schraube_Griffstock")):
+                s_ = s_.intersect(_pr1)
+            _neu.append((n_, s_, f_))
+        teile = _neu
+        print(f"Griffstock-Enden nach {GS_ENDE}: unten X {_epg.bounds[0]:.1f}-{_epg.bounds[2]:.1f}, Hoehe {_epg.bounds[3]:.1f}")
 # ---- 30.11. (Strasser): Blechverdeck nach Johanns Zeichnung statt des Holzverdecks, Eckverzierungen an den Kastenecken
 # verdeck_blech = muster/strasser_verdeck.dxf: grosse Flaeche + zwei angeloetete Seitenteile (Edelstahl 0,5), vorne mit Radius,
 # die drei Unterkanten auf dem Deckel, hinten am Griffstock offen; Laschen der Seitenteile flach auf den Deckel geschraubt.

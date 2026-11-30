@@ -111,7 +111,7 @@ for i, (X_, Z_) in enumerate(hoerner_xz):
 HORNLOCH = [stab((X_, B - D - 30, Z_), (X_, B + 1, Z_), 18.0) for X_, Z_ in hoerner_xz]
 print("Rahmen 300 x 185 x", H_RAHMEN, "auf dem Deckel, Knoepfe", [(k[3], k[0], k[1]) for k in kn], "Hoerner", hoerner_xz)
 
-# ---------------- Bassboden mit sechseckigen Oeffnungen, Bassklappen (strasser_boden.dxf) ----------------
+# ---------------- Bassboden mit Langloch-Oeffnungen 37 x 25 (Halbkreise R 12,5), Bassklappen (strasser_boden.dxf) ----------------
 from shapely.geometry import Polygon as SPoly, Point as SPt
 B_SL = 2.25                                                    # seitliche Leisten bis an die aeusseren Trennwaende
 Y_FL = 112.0                                                   # Stirnflaeche der Basskammern (Vorderleiste 6 = Stirnwand 4 + Brett 2)
@@ -122,7 +122,7 @@ boden = box(D + B_SL, L - D - B_SL, D, Y_FL, Z_UB, Z_OB)
 bass_hex, bass_kl = [], []
 for e in sorted(B1D.query('LWPOLYLINE'), key=lambda e: bbox.extents([e]).extmin.x):
     if not e.closed or len(e) < 6: continue
-    hx = SPoly([(p[0] + 300.0, 110.57 - p[1]) for p in e.get_points()]).buffer(0)
+    hx = SPoly([(p[0] + 300.0, 110.57 - p[1]) for p in pts_of(e, 0.05)]).buffer(0)      # Langloch: Bogen mitnehmen (bulge)
     oe = hx.buffer(-RAND_O, join_style=2)
     boden = boden.cut(prisma_xy(list(oe.exterior.coords)[:-1], Z_UB - 1, Z_OB + 1))
     bass_hex.append(hx); x0_, y0_, x1_, y1_ = hx.bounds; bass_kl.append((x0_, x1_, y0_, y1_))
@@ -376,6 +376,10 @@ hx_list = []
 _r1x = sorted(k[0] for k in kn if k[3] == 1); _r2x = sorted(k[0] for k in kn if k[3] == 2)
 XH_FIX = {"Bassklappe_3": _r1x[1] + 5.0, "Begleiterklappe_2": _r2x[0] + 5.0, "Begleiterklappe_3": _r2x[2] + 5.0}   # Hebel zwischen die Knoepfe
 L_AX_MIN = 16.0
+XH_MITTE = os.environ.get("XH_MITTE", "1") == "1"
+# Begleiter 4 hoch, Begleiter 5 tief: der mittige Schenkel von Begleiter 4 (X 188,5) liegt dicht am Knopf 5 (X 190,2) -
+# so geht der Schenkel nach oben weg und der Knopfarm von 5 nach unten, ohne sich zu kreuzen
+Z_FIX = {"Begleiterklappe_4": Z_BEGL[1], "Begleiterklappe_5": Z_BEGL[0]}
 def frei(x, abst, kx_=None): return all(abs(x - k) >= abst for k in (KX if kx_ is None else kx_)) and all(abs(x - h) >= 5.0 for h in hx_list)
 for a in ach:
     k = a["kl"]; xm = (k[0] + k[1]) / 2
@@ -388,6 +392,7 @@ for a in ach:
         kand = [x_ for x_ in [k[0] + 4 + 0.1 * j_ for j_ in range(int((k[1] - k[0] - 8) / 0.1) + 1)] if frei(x_, 3.5)]
         if kand: a["xh"] = max(kand, key=lambda x_: min(abs(x_ - q_) for q_ in kx_))
     if a["nm"] in XH_FIX: a["xh"] = XH_FIX[a["nm"]]
+    if XH_MITTE: a["xh"] = xm                                  # Johann 30.11.: Klappenschenkel greift die Klappe mittig an
     hx_list.append(a["xh"])
     xs_ = kx_ + [a["xh"]]; a["x0"], a["x1"] = min(xs_), max(xs_)
     if a["x1"] - a["x0"] < L_AX_MIN:                          # kurze Achse ueber den Knopfschenkel hinaus verlaengert (Platz fuer die Schelle)
@@ -395,6 +400,7 @@ for a in ach:
         else: a["x1"] = a["x0"] + L_AX_MIN
 for art, lv_ in (("Bass", Z_BASS), ("Begleiter", Z_BEGL)):
     for a in sorted([a for a in ach if a["art"] == art], key=lambda a: a["x0"]):
+        if a["nm"] in Z_FIX: a["z"] = Z_FIX[a["nm"]]; continue
         for z_ in lv_:
             if all(b_.get("z") != z_ or a["x1"] < b_["x0"] - 3 or b_["x1"] < a["x0"] - 3 for b_ in ach if b_ is not a):
                 a["z"] = z_; break
@@ -411,6 +417,7 @@ federn = []
 for a in ach:
     for kk_ in a["kn"]:
         x_e = kk_[0]; seite = 1 if abs(x_e - a["x0"]) < 0.01 else -1 if abs(x_e - a["x1"]) < 0.01 else (1 if a["xh"] > x_e else -1)
+        if abs(a["xh"] - x_e) < 6.0 and a["x0"] + 0.01 < x_e < a["x1"] - 0.01: seite = -1 if a["xh"] > x_e else 1   # Klappenschenkel dicht daneben: Feder auf die andere Seite
         federn.append((x_e + seite * 1.3, x_e + seite * (1.3 + L_FED), a["z"], 1 if a["art"] == "Bass" else -1)); a.setdefault("fed", []).append((federn[-1], x_e, seite))
 sch = []
 def sch_ok(xs_, z0_, z1_, a):
