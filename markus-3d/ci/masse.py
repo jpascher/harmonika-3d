@@ -18,7 +18,7 @@ from OCP.gp import gp_GTrsf, gp_Mat, gp_XYZ
 from OCP.BRepBuilderAPI import BRepBuilderAPI_GTransform
 
 VERBOTEN = re.compile(r"Stimmplatte|Stimmstock|Kammer|Klappe|Trennfeder|Sole|Hebel_R|Achse|Lagerbock|Begleiterstimmstock|Gelenk|Schenkel|Feder")
-GANZ = re.compile(r"(^|/)(Horn|Knopf_|Gaze_|Rahmeneinlage|Filzeinlage|Fuss|Haken|Schraube|Raendel)")
+GANZ = re.compile(r"(^|/)(Horn|Knopf_|Gaze_|Rahmeneinlage|Filzeinlage|Fuss|Haken|Schraube|Raendel|Eckverzierung)")
 # Deckel/Boden mit Rosetten oder Durchbruechen an den Enden: wie Randbretter an ihrer eigenen glatten Stelle (nach innen)
 # schneiden; was am Deckel haengt (Gaze, Eckbloecke, Fuesse) wandert dann mit dem Rand - Schachtel an den Aussenmassen
 STANGE = re.compile(r"(^|/)(Schubstange|Luftklappe_Schubstange|Lufttaste_Stange)")   # Draehte duerfen auch schraeg gestreckt werden

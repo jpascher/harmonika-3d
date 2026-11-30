@@ -612,52 +612,15 @@ print(f"Luftknopf X {LT_X} Y {LT_Y} Hub {HUB_LT}, Lufthebel gestaucht {S_LH:.2f}
 
 teile += [("Bassdeckel_fest", deckel_f), ("Bassdeckel_schmal", deckel_s)]
 
-# ---------------- Eckverzierungen (strasser_verdeck_ecken.dxf, Edelstahl 0.5): flach gezeichnet (Fraeskontur), im Modell in der
-# Mitte (Marken A/V) um 90 Grad ueber die senkrechte Gehaeuseecke geknickt. Am Bass die schmalen (48 breit, Schenkel 24 -
-# laesst das Bassschild frei), an allen vier Ecken, mittig auf der Rahmenhoehe.
-ECK_ART = os.environ.get("ECK_ART", "schmal")
-T_ECK = 0.5
-def eckblech_2d(art):
-    from shapely.ops import unary_union
-    ED = ezdxf.readfile(mod("strasser_verdeck_ecken.dxf")).modelspace()
-    x0, x1, y0, y1 = {"breit": (33.4, 101.4, -145.18, -98.7), "schmal": (118.21, 166.21, -145.18, -98.7)}[art]
-    def drin(e):
-        bb_ = bbox.extents([e]); return bb_.has_data and bb_.extmin.x >= x0 - 0.1 and bb_.extmax.x <= x1 + 0.1 and bb_.extmin.y >= y0 - 0.1 and bb_.extmax.y <= y1 + 0.1
-    um = [SPoly(pts_of(e, 0.05)).buffer(0) for e in ED.query('LWPOLYLINE[layer=="AUSSCHNEIDEN1"]') if e.closed and drin(e)][0]
-    loe = [SPoly(pts_of(e, 0.05)).buffer(0) for e in ED.query('LWPOLYLINE[layer=="DURCHBRUCHE"]') if e.closed and drin(e)]
-    loe += [SPt(c.dxf.center.x, c.dxf.center.y).buffer(c.dxf.radius, 16) for c in ED.query('CIRCLE[layer=="DURCHBRUCHE"]') if drin(c)]
-    pg = um.difference(unary_union(loe)).buffer(0)
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    from shapely import affinity
-    return affinity.translate(pg, -cx, -cy)                    # u = 0 Knicklinie, v = 0 Mitte
-def _flach(pg, plane, sgn_v, t_):
-    out = None
-    for g_ in (getattr(pg, "geoms", None) or [pg]):
-        if g_.area < 0.05: continue
-        so_ = cq.Workplane(plane).polyline([(u_, sgn_v * v_) for u_, v_ in list(g_.exterior.coords)[:-1]]).close().extrude(t_).val()
-        for h_ in g_.interiors:
-            hp_ = [(u_, sgn_v * v_) for u_, v_ in list(h_.coords)[:-1]]
-            if SPoly(hp_).area > 0.02: so_ = so_.cut(cq.Workplane(plane).polyline(hp_).close().extrude(t_ + 2).translate(cq.Vector(*plane.zDir.toTuple()) * -1).val())
-        out = so_ if out is None else out.fuse(so_)
-    return out
-def eckblech(pg, xc_, yc_, sx_, sy_, zc_):
-    from shapely.geometry import box as sbox
-    from shapely import affinity
-    w_ = pg.bounds[2] - pg.bounds[0]
-    vorne = pg.intersection(sbox(0, -100, 100, 100)).buffer(0)
-    seite = affinity.scale(pg.intersection(sbox(-100, -100, 0, 100)).buffer(0), -1, 1, origin=(0, 0))
-    pv_ = cq.Plane(origin=(xc_, yc_, zc_), xDir=(-sx_, 0, 0), normal=(0, sy_, 0))
-    ps_ = cq.Plane(origin=(xc_, yc_, zc_), xDir=(0, -sy_, 0), normal=(sx_, 0, 0))
-    s1 = _flach(vorne, pv_, sx_ * sy_, T_ECK); s2 = _flach(seite, ps_, -sx_ * sy_, T_ECK)
-    kn_ = pg.intersection(sbox(-0.3, -100, 0.3, 100))
-    vv_ = [b_ for g_ in (getattr(kn_, "geoms", None) or [kn_]) for b_ in (g_.bounds[1], g_.bounds[3])]
-    ecke = box(*sorted((xc_, xc_ + sx_ * T_ECK)), *sorted((yc_, yc_ + sy_ * T_ECK)), zc_ + min(vv_), zc_ + max(vv_))
-    return s1.fuse(s2).fuse(ecke).clean()
-_epg = eckblech_2d(ECK_ART)
-_zc = (T_DECKEL + H_RAHMEN) / 2
-for j_, (xc_, yc_, sx_, sy_) in enumerate(((0, B, -1, 1), (L, B, 1, 1), (0, 0, -1, -1), (L, 0, 1, -1))):
-    teile.append((f"Eckverzierung_{j_+1}", eckblech(_epg, xc_, yc_, sx_, sy_, _zc)))
-print("Eckverzierungen", ECK_ART, "Breite", round(_epg.bounds[2] - _epg.bounds[0], 1), "Hoehe", round(_epg.bounds[3] - _epg.bounds[1], 1), "Mitte Z", _zc)
+# ---------------- Eckverzierungen (Edelstahl 0.5, ../../diskant/disk/muster/strasser_verdeck.dxf): flach gezeichnet,
+# quer durch die Mitte geknickt und um die vier senkrechten Kastenecken gelegt (Johann 30.11.). Am Bass die breiten:
+# 68 entlang der Ecke = Deckel + Rahmen (Z 0..68), je 23,25 auf Front/Rueckteil und Seite.
+DISK = os.path.join(os.path.dirname(os.path.dirname(H)), "diskant", "disk")
+sys.path.insert(0, DISK); import eckverzierung as _eckv
+ECK_ART = os.environ.get("ECK_ART", "breit")
+_eck, _epg = _eckv.eckverzierungen(os.path.join(DISK, "muster", "strasser_verdeck.dxf"), ECK_ART, 0, L, 0, B, H_RAHMEN / 2)
+teile += _eck
+print("Eckverzierungen", ECK_ART, "Laenge entlang der Ecke", round(_epg.bounds[3] - _epg.bounds[1], 1), "Schenkel", round(_epg.bounds[2], 2), "Z", 0, "-", H_RAHMEN)
 
 # ---------------- Fliegengitter innen ueber den Rosetten und Hornbohrungen ----------------
 T_GZ, R_GZ = 0.3, 3.0

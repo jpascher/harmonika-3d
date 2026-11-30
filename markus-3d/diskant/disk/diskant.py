@@ -1059,6 +1059,39 @@ if globals().get("KUGEL_FREI") and os.environ.get("VERDECK_FREISCHNEIDEN"):
     teile = _neu_v
 if globals().get("REGMECH"):     # 29.11.: Registerhebel aussen an der Griffstock-Abdeckung, Schraubloecher Verstaerkungsleiste
     teile = REGMECH.aussen(teile, box)
+import re
+# ---- 30.11. (Strasser): Blechverdeck nach Johanns Zeichnung statt des Holzverdecks, Eckverzierungen an den Kastenecken
+# verdeck_blech = muster/strasser_verdeck.dxf: grosse Flaeche + zwei angeloetete Seitenteile (Edelstahl 0,5), vorne mit Radius,
+# die drei Unterkanten auf dem Deckel, hinten am Griffstock offen; Laschen der Seitenteile flach auf den Deckel geschraubt.
+# eckverzierung = schmal|breit: Eckbleche aus derselben Zeichnung, quer durch die Mitte geknickt, um die vier senkrechten Ecken.
+VD_BLECH = str((INSTR or {}).get("verdeck_blech", ""))
+if VD_BLECH:
+    import eckverzierung as _eckv
+    _alt = [n_ for n_, s_, f_ in teile if f_ == "Verdeck" or n_.startswith(("Verdeckstuetze", "Schraube_Stuetze", "Verdeck_Raendelschraube"))]
+    teile = [t_ for t_ in teile if t_[0] not in _alt]
+    _gsb = [s_ for n_, s_, f_ in teile if n_ in ("Griffstock_Koerper", "Griffstock_Teil2", "Griffstock_Abdeckung", "Kunststoffteil_Lagerblock", "Dreieckleiste")]
+    _sl = box(30.0, L - 30.0, -50.0, 120.0, -30.0, -0.05)
+    _Y0 = max(s_.intersect(_sl).BoundingBox().ymax for s_ in _gsb if s_.intersect(_sl).Volume() > 1e-3) + 0.3
+    _vb, _vi = _eckv.blechverdeck(VD_BLECH, _Y0, L / 2)
+    teile += [(n_, s_, "Edelstahl") for n_, s_ in _vb]
+    print(f"Blechverdeck {VD_BLECH}: ersetzt {len(_alt)} Teile (Holzverdeck, Stuetzen), hinten am Griffstock Y {_Y0:.1f}, vorne Y {_vi['Y_vorne']:.1f}, "
+          f"Hoehe hinten {_vi['h_hinten']:.1f} vorne {_vi['h_vorne']:.1f}, Radius {_vi['radius']}, Breite vorne {_vi['breite_vorne']:.1f}, Durchbrueche {_vi['loecher']}")
+    for n_, s_, f_ in teile:
+        if re.search(r"Klappe|Hebel_Alu|Gummi|Holzhebel|Knopf|Griffstock", n_):
+            for nv_, sv_ in _vb:
+                try: v_ = s_.intersect(sv_).Volume()
+                except Exception: v_ = -1
+                if abs(v_) > 0.01: print(f"   Blechverdeck BERUEHRT {nv_} - {n_}: {v_:.2f} mm3")
+ECK_ART_D = str((INSTR or {}).get("eckverzierung", ""))
+if ECK_ART_D:
+    import eckverzierung as _eckv
+    _rb = {n_: s_.BoundingBox() for n_, s_, f_ in teile if n_ in ("Rahmen_vorne", "Rahmen_hinten", "Rahmen_links", "Rahmen_rechts")}
+    _x0, _x1 = _rb["Rahmen_links"].xmin, _rb["Rahmen_rechts"].xmax
+    _y0, _y1 = _rb["Rahmen_hinten"].ymin, _rb["Rahmen_vorne"].ymax
+    _zc = (_rb["Rahmen_vorne"].zmin + _rb["Rahmen_vorne"].zmax) / 2
+    _ek, _epg = _eckv.eckverzierungen(os.path.join("muster", "strasser_verdeck.dxf"), ECK_ART_D, _x0, _x1, _y0, _y1, _zc)
+    teile += [(n_, s_, "Edelstahl") for n_, s_ in _ek]
+    print(f"Eckverzierungen {ECK_ART_D}: 4 Stueck, {(_epg.bounds[3] - _epg.bounds[1]):.0f} entlang der Ecke, Mitte Z {_zc:.1f}, Kasten X {_x0:.1f}-{_x1:.1f} Y {_y0:.1f}-{_y1:.1f}")
 # ---- Kollisionspruefung (KOLLISION=1): Teile, die von der Tastenliste abhaengen, gegen alle anderen ----
 if os.environ.get("KOLLISION") == "1":
     import re as _rek, json as _jk
@@ -1081,7 +1114,7 @@ if os.environ.get("KOLLISION") == "1":
 
 # ---------------- Ausgabe ----------------
 farben = {"Einlage": cq.Color(0.12, 0.07, 0.04), "Holz": cq.Color(0.80, 0.62, 0.40), "Alu": cq.Color(0.78, 0.80, 0.83), "Verdeck": cq.Color(0.15, 0.15, 0.15),
-          "Leder": cq.Color(0.55, 0.30, 0.15), "Epoxy": cq.Color(0.20, 0.45, 0.70), "Stahl": cq.Color(0.55, 0.57, 0.60), "Messing": cq.Color(0.85, 0.68, 0.25), "Schraube": cq.Color(0.80, 0.65, 0.20), "Klappe": cq.Color(0.30, 0.20, 0.12), "Hebelholz": cq.Color(0.70, 0.45, 0.25), "Kunststoff": cq.Color(0.92, 0.92, 0.88), "POM": cq.Color(0.96, 0.96, 0.94), "FR2": cq.Color(0.55, 0.62, 0.35), "Knopf": cq.Color(0.95, 0.93, 0.85), "Griffstock": cq.Color(0.45, 0.28, 0.15),
+          "Leder": cq.Color(0.55, 0.30, 0.15), "Epoxy": cq.Color(0.20, 0.45, 0.70), "Stahl": cq.Color(0.55, 0.57, 0.60), "Messing": cq.Color(0.85, 0.68, 0.25), "Edelstahl": cq.Color(0.82, 0.83, 0.85), "Schraube": cq.Color(0.80, 0.65, 0.20), "Klappe": cq.Color(0.30, 0.20, 0.12), "Hebelholz": cq.Color(0.70, 0.45, 0.25), "Kunststoff": cq.Color(0.92, 0.92, 0.88), "POM": cq.Color(0.96, 0.96, 0.94), "FR2": cq.Color(0.55, 0.62, 0.35), "Knopf": cq.Color(0.95, 0.93, 0.85), "Griffstock": cq.Color(0.45, 0.28, 0.15),
           # Hebel je Knopfreihe eigene Farbe (Alu kraeftig, Holzteil heller)
           "Alu_R1": cq.Color(0.85, 0.15, 0.15), "Holz_R1": cq.Color(0.95, 0.55, 0.55),
           "Alu_R2": cq.Color(0.15, 0.35, 0.90), "Holz_R2": cq.Color(0.55, 0.70, 0.98),
