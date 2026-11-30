@@ -50,6 +50,11 @@ jobs:
           for v in ("marie38", "eduard", "gerhard", "andreas", "v340", "v3", "helikon44", "helikon45"):
               jobs.append({"name": f"Bass_{v.capitalize()}", "teil": "bass", "bass_variante": v, "teilung": "standard", "laenge": "",
                            "instrument": "markus", "griffstock": "standard", "knoepfe": "50", "abstand": "20"})
+          # 30.11.2026: Strasser dreireihig (300 x 185) direkt, ohne Auswahlpruefung (Tastenliste bzw. eigenes Bass-Skript)
+          jobs.append({"name": "Diskant_Strasser_traditionell_33K_20mm", "teil": "diskant", "direkt": "strasser33_trad", "breite": "185",
+                       "bass_variante": "markus", "teilung": "standard", "laenge": "", "instrument": "markus", "griffstock": "traditionell", "knoepfe": "50", "abstand": "20"})
+          jobs.append({"name": "Bass_Strasser", "teil": "bass", "direkt": "strasser", "breite": "",
+                       "bass_variante": "markus", "teilung": "standard", "laenge": "", "instrument": "markus", "griffstock": "standard", "knoepfe": "50", "abstand": "20"})
           a = os.environ["AUSWAHL"].split()
           if a and a[0] in ("diskant", "bass"): jobs = [j for j in jobs if j["teil"] == a[0]]
           elif a and a[0] != "alle": jobs = [j for j in jobs if j["name"] in a]
@@ -81,6 +86,7 @@ jobs:
         run: pip install -q -r markus-3d/ci/requirements.txt
       - name: Auswahl
         id: p
+        if: matrix.direkt == '' || matrix.direkt == null
         env:
           QUELLE: formular
           IN_TEIL: ${{ matrix.teil }}
@@ -101,11 +107,11 @@ jobs:
       - name: Modell rechnen
         env:
           PYVISTA_OFF_SCREEN: "true"
-          TEIL: ${{ steps.p.outputs.teil }}
-          VARIANTE: ${{ steps.p.outputs.variante }}
-          TEILUNG: ${{ steps.p.outputs.teilung }}
-          LAENGE: ${{ steps.p.outputs.laenge }}
-          BREITE: ""
+          TEIL: ${{ matrix.direkt && matrix.teil || steps.p.outputs.teil }}
+          VARIANTE: ${{ matrix.direkt || steps.p.outputs.variante }}
+          TEILUNG: ${{ matrix.direkt && 'standard' || steps.p.outputs.teilung }}
+          LAENGE: ${{ matrix.direkt && '' || steps.p.outputs.laenge }}
+          BREITE: ${{ matrix.breite || '' }}
           VORSCHAU: "true"
           PLATTEN: ""
           BELEGUNG: ""
