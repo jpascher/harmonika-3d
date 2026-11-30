@@ -48,8 +48,7 @@ jobs:
           B += [(f"Diskant_Markus_{g}_50K_20mm", f"Diskant 4-reihig 3-choerig, {t}, 50 Knoepfe", "diskant") for g, t in G.items()]
           # 30.11.2026: Bassmechanik in Bewegung (Knoepfe nacheinander) - vorerst Standardmechanik (gleiche Teilenamen)
           B += [(n, t + " - Knoepfe nacheinander gedrueckt", "bewegung") for n, t in [
-                ("Bass_Helikon45", "Bass Standardmechanik Helikon 4/5"), ("Bass_Helikon44", "Bass Standardmechanik Helikon 4/4"),
-                ("Bass_V3", "Bass traditionell, flacher Einbau")]]
+                ("Bass_Helikon45", "Bass Standardmechanik Helikon 4/5"), ("Bass_Helikon44", "Bass Standardmechanik Helikon 4/4")]]
           B += [("Diskant_Marie_standard_50K_19mm", "Diskant 4-reihig 2-choerig, Kunststoffteil-Griffstock, 50 Knoepfe", "diskant"),
                 ("Diskant_Strasser_traditionell_33K_20mm", "Diskant Strasser dreireihig, 33 Knoepfe", "diskant"),
                 ("Diskant_Markus_standard_50K_20mm_Register", "Diskant 3-choerig mit Registerschiebern", "diskant")]
