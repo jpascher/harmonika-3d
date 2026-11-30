@@ -100,7 +100,7 @@ def erzeuge(inst):
     for k_ in ("boden_dxf",):
         if k_ in inst: out[k_] = str(inst[k_])
     out["griffstock"] = str(inst.get("griffstock", ""))   # 20.11.: "traditionell" = Holzhebel auf zwei durchgehenden Achsen
-    for k_ in ("verdeck_hoehe", "verdeck_leiste", "griffstock_achsen", "front_engel", "verdeck_blech", "eckverzierung", "griffstock_hoehe", "griffstock_ende_dxf", "griffstock_schnitt_u", "griffstock_ausnehmung", "verdeck_blech_hinten"):
+    for k_ in ("verdeck_hoehe", "verdeck_leiste", "griffstock_achsen", "front_engel", "verdeck_blech", "eckverzierung", "griffstock_hoehe", "griffstock_ende_dxf", "griffstock_schnitt_u", "griffstock_ausnehmung", "verdeck_blech_hinten", "griffstock_ausschnitt_rand"):
         if k_ in inst: out[k_] = str(inst[k_])
     out["griffstock_schnitt"] = str(inst.get("griffstock_schnitt", ""))   # 29.11.: eigener Griffstock-Schnitt (Strasser: muster/strasser_griffstock.dxf)
     out["griffstock_ende"] = str(inst.get("griffstock_ende", ""))   # 22.11.: "ital" = Endform links/rechts nach ital.df.dxf (LAYER8)

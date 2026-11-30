@@ -1134,7 +1134,10 @@ if VD_BLECH:
     _sl = box(30.0, L - 30.0, -50.0, 120.0, -30.0, -0.05)
     _Y0 = max(s_.intersect(_sl).BoundingBox().ymax for s_ in _gsb if s_.intersect(_sl).Volume() > 1e-3) + 0.3
     _yx = float((INSTR or {}).get("verdeck_blech_hinten", 10.0))       # hinten zum Griffstock verlaengert, dann an der Griffstock-Huelle beschnitten
-    _vb, _vi = _eckv.blechverdeck(VD_BLECH, _Y0, L / 2, y_ext=_yx)
+    _xsh = [x_ for r_, x_, k_, kr_ in zuordnung] if globals().get("zuordnung") else [L / 2]
+    _xmv = (min(_xsh) + max(_xsh)) / 2 if str((INSTR or {}).get("verdeck_blech_mitte", "hebel")) == "hebel" else L / 2   # mittig ueber dem Hebelbereich (Ausschnitt)
+    _vb, _vi = _eckv.blechverdeck(VD_BLECH, _Y0, _xmv, y_ext=_yx)
+    print(f"Blechverdeck: Mitte X {_xmv:.1f} (Hebel X {min(_xsh):.1f}-{max(_xsh):.1f})")
     _hg = prisma_uy(_pts(_gr(HUELLE_G.buffer(0.3))), L / 2, L + 20.0)
     _vb = [(n_, s_.cut(_hg)) for n_, s_ in _vb]
     teile += [(n_, s_, "Edelstahl") for n_, s_ in _vb]

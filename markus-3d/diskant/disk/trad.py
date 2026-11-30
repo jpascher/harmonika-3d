@@ -419,12 +419,13 @@ print(f"Traditionell: Kammern nehmen Teil 1 {_v1 - _v1k:.0f}, Teil 2 {_v2 - _v2k
 # Ausschnitt (Rechteck) in Teil 2 von unten (Bodenseite) bis kurz vor die Achse 3/4, ueber den Hebelbereich; Enden massiv.
 # Darunter laufen die Alu-Arme der Reihen 1/2 durch.
 AUS_ABST = 3.5
+AUS_RAND = float((INSTR or {}).get("griffstock_ausschnitt_rand", 8.0)) if globals().get("INSTR") is not None else 8.0   # 30.11. Strasser: 5 (unter dem Blechverdeck)
 _xs_h = [x_ for r_, x_, k_, kr_ in zuordnung]
 _aus = P34.intersection(_tbox(-500, -500, 500, A34[1] - AUS_ABST))
 if not _aus.is_empty:
     t2 = t2.cut(prisma_uy(_pp(_Mpg(_aus.buffer(0.5).intersection(_tbox(-500, -500, 500, A34[1] - AUS_ABST)))),
-                          (min(_xs_h) + max(_xs_h)) / 2, max(_xs_h) - min(_xs_h) + 16.0))
-    print(f"Traditionell: Rechteckausschnitt Teil 2 von unten bis {AUS_ABST} mm unter die Achse 3/4, X {min(_xs_h) - 8:.0f}-{max(_xs_h) + 8:.0f}")
+                          (min(_xs_h) + max(_xs_h)) / 2, max(_xs_h) - min(_xs_h) + 2 * AUS_RAND))
+    print(f"Traditionell: Rechteckausschnitt Teil 2 von unten bis {AUS_ABST} mm unter die Achse 3/4, X {min(_xs_h) - AUS_RAND:.1f}-{max(_xs_h) + AUS_RAND:.1f}")
 # durchgehende Achsen Ø2 und ihre Bohrungen
 for nm_, a_ in (("Reihen12", A12), ("Reihen34", A34)):
     u_, Y_ = _M(a_)
