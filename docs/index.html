@@ -21,16 +21,27 @@
            border-radius:8px; font-weight:600; white-space:nowrap; }
   .knopf.zweit { background:#fff; color:var(--holz); border:1px solid var(--holz-hell); }
   h2 { font-weight:normal; border-bottom:1px solid var(--linie); padding-bottom:.4rem; }
-  .raster { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:1.2rem; }
-  .karte { background:#fff; border:1px solid var(--linie); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
-  .karte img { width:100%; aspect-ratio:16/10; object-fit:cover; background:#eee; display:block; }
-  .karte .kein-bild { aspect-ratio:16/10; display:flex; align-items:center; justify-content:center; color:#998; background:#f0ebe3; font-family:system-ui; }
-  .karte .text { padding:.9rem 1rem 1rem; font-family:system-ui,sans-serif; font-size:.9rem; flex:1; display:flex; flex-direction:column; gap:.5rem; }
-  .karte h3 { margin:0; font-family:Georgia,serif; font-weight:normal; font-size:1.15rem; }
-  .datum { color:#8a7a66; font-size:.8rem; }
-  .dateien { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:auto; }
-  .dateien a { font-size:.8rem; text-decoration:none; color:var(--holz); border:1px solid var(--linie); border-radius:6px; padding:.3rem .55rem; }
+  .filter { display:flex; gap:.6rem; flex-wrap:wrap; margin:.4rem 0 1rem; font-family:system-ui,sans-serif; font-size:.9rem; }
+  .tabwrap { overflow-x:auto; background:#fff; border:1px solid var(--linie); border-radius:10px; }
+  table.liste { width:100%; border-collapse:collapse; font-family:system-ui,sans-serif; font-size:.88rem; }
+  table.liste th { text-align:left; font-weight:600; background:#f3ece1; padding:.5rem .6rem; border-bottom:1px solid var(--linie); white-space:nowrap; }
+  table.liste td { padding:.45rem .6rem; border-bottom:1px solid #efe7da; vertical-align:middle; }
+  table.liste tr.gruppe td { background:#faf6ef; font-family:Georgia,serif; font-size:1.05rem; padding-top:.8rem; }
+  table.liste td.zahl { text-align:center; white-space:nowrap; }
+  table.liste td.bild svg { display:block; width:130px; height:auto; }
+  .titel { font-weight:600; }
+  .unter { color:#7a6a58; font-size:.8rem; }
+  .gepr { font-size:.7rem; background:var(--gruen); color:#fff; border-radius:4px; padding:1px 5px; margin-left:.3rem; font-weight:normal; }
+  .dateien a { display:inline-block; font-size:.8rem; text-decoration:none; color:var(--holz); border:1px solid var(--linie); border-radius:6px; padding:.2rem .5rem; margin:.1rem .2rem .1rem 0; white-space:nowrap; }
   .dateien a:hover { background:var(--papier); }
+  .datum { color:#8a7a66; font-size:.8rem; white-space:nowrap; }
+  @media (max-width:760px) {
+    table.liste thead { display:none; }
+    table.liste tr { display:block; border-bottom:1px solid var(--linie); padding:.4rem 0; }
+    table.liste td { display:inline-block; border:0; padding:.2rem .5rem; }
+    table.liste td[data-k]::before { content:attr(data-k) ": "; color:#8a7a66; }
+    table.liste td.bild, table.liste td.haupt, table.liste td.dl { display:block; }
+  }
   .betrachter { background:#fff; border:1px solid var(--linie); border-radius:10px; padding:1rem 1.2rem; margin-top:2rem; font-family:system-ui,sans-serif; }
   model-viewer[hidden] { display:none; }
   model-viewer { width:100%; height:480px; background:#f3efe8; border-radius:8px; margin-top:.8rem; }
@@ -46,7 +57,7 @@
 <main>
   <div class="start">
     <p><strong>Neues Modell rechnen:</strong> „Modell zusammenstellen“ öffnet eine Auswahlseite, die nur die passenden Möglichkeiten anbietet und gleich zeigt, ob die Auswahl baubar ist. Mit „Anfrage senden“ geht sie (kostenloses GitHub-Konto) als fertig ausgefülltes Formular ab; gerechnet wird gleich nach der Prüfung, das Ergebnis kommt als Antwort mit Download-Link (Stand jeder Anfrage: <a href="anfragen.html">Anfragen</a>).
-       Nach etwa 15–30 Minuten erscheint das Ergebnis unten in der Liste – mit STEP-Modell (für Fusion), Vorschau und Protokoll.</p>
+       Nach etwa 15–30 Minuten erscheint das Ergebnis unten in der Liste – mit STEP-Modell (für Fusion) und Protokoll.</p>
     <a class="knopf" href="konfigurator.html">Modell zusammenstellen</a>
     <a class="knopf zweit" href="https://github.com/jpascher/harmonika-3d/actions/workflows/harmonika_erzeugen.yml">Direkt rechnen (Besitzer)</a>
     <a class="knopf zweit" href="anfragen.html">Anfragen</a>
@@ -56,20 +67,26 @@
   </div>
 
   <h2>Fertige Modelle</h2>
-  <p class="hinweis">Alle Varianten, mit dem aktuellen Generator gerechnet. Herunterladen geht ohne Anmeldung: Modell als gepacktes STEP und Fräsdaten als ZIP – DXF für CamBam für alle 2D-Teile; beim Diskant dazu die Fusion-CAM-Daten für Stimmstöcke und Griffstock, die Alu-Hebel auf Frästafeln 300 × 600 mm mit Nummern-Gravur und Biegemarken (nicht beim Winkel-/Ital-Griffstock, dort werden die Hebel zugekauft) und die Holzteile; beim Bass dazu die Schweißschablone der Achsen. <b>geprüft</b> heißt: diese Ausführung wurde von Hand im 3D-Programm kontrolliert. Wie man die Dateien ansieht: <a href="hilfe.html#ansehen">Hilfe</a>.</p>
-  <div class="filter" style="display:flex;gap:.6rem;flex-wrap:wrap;margin:.4rem 0 1rem;font-family:system-ui;font-size:.9rem">
+  <p class="hinweis">Herunterladen ohne Anmeldung: <b>Modell</b> = gepacktes STEP (für Fusion oder einen STEP-Betrachter), <b>Fräsdaten</b> = DXF für CamBam aller 2D-Teile, beim Diskant dazu Fusion-CAM-Daten für Stimmstöcke und Griffstock, Alu-Hebel auf Frästafeln 300 × 600 mm (nicht beim Winkel-Griffstock, dort werden die Hebel zugekauft) und Holzteile; beim Bass die Schweißschablone der Achsen. <b>geprüft</b> = diese Ausführung wurde von Hand im 3D-Programm kontrolliert. Die Abbildung zeigt die Knopfanordnung von vorne. Wie man die Dateien ansieht: <a href="hilfe.html#ansehen">Hilfe</a>.</p>
+  <div class="filter">
     <label>Teil <select id="f_teil"><option value="">alle</option><option>Diskant</option><option>Bass</option></select></label>
-    <label>Instrument <select id="f_inst"><option value="">alle</option></select></label>
-    <label>Griffstock <select id="f_gs"><option value="">alle</option></select></label>
     <label>Knöpfe <select id="f_kn"><option value="">alle</option></select></label>
-    <label>Abstand/Teilung <select id="f_ab"><option value="">alle</option></select></label>
+    <label>Chörig <select id="f_ch"><option value="">alle</option></select></label>
+    <label>Mechanik / Einbau <select id="f_me"><option value="">alle</option></select></label>
+    <label>Knopfabstand <select id="f_ab"><option value="">alle</option></select></label>
     <label><input type="checkbox" id="f_gepr"> nur geprüfte</label>
     <span id="f_zahl" class="hinweis"></span>
   </div>
-  <div id="gepr" class="raster"></div>
+  <div class="tabwrap"><table class="liste" id="gepr">
+    <thead><tr><th>Knopfanordnung</th><th>Teil · Mechanik / Einbau</th><th>Knöpfe</th><th>Reihen</th><th>Chörig</th><th>Helikon&shy;bässe</th><th>Maße L × B</th><th>Knopf&shy;abstand</th><th>Herunterladen</th></tr></thead>
+    <tbody><tr><td colspan="9" class="hinweis">Lade Liste …</td></tr></tbody>
+  </table></div>
 
   <h2>Auf Anfrage gerechnete Modelle</h2>
-  <div id="liste" class="raster"><p class="hinweis">Lade Liste …</p></div>
+  <div class="tabwrap"><table class="liste" id="liste">
+    <thead><tr><th>Modell</th><th>gerechnet</th><th>Herunterladen</th></tr></thead>
+    <tbody><tr><td colspan="3" class="hinweis">Lade Liste …</td></tr></tbody>
+  </table></div>
 
   <div class="betrachter">
     <strong>3D-Vorschau ansehen</strong>
@@ -81,79 +98,152 @@
 <footer>Johann Pascher · Harmonika 3D · Modelle unter den Bedingungen des Repositorys</footer>
 <script>
 const REPO = "jpascher/harmonika-3d";
-const liste = document.getElementById("liste");
-function esc(s){ return (s||"").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function mb(n){ return (n/1e6).toFixed(n > 1e7 ? 0 : 1) + " MB"; }
-fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`)
-  .then(r => r.ok ? r.json() : Promise.reject(r.status))
-  .then(alle => {
-    // Fertige Modelle: Release "modelle" (alle Varianten); je Modell <Name>_step.zip,
-    // <Name>_Fraesdaten.zip, optional <Name>_vorschau.png. Namen: Diskant_<Inst>_<griffstock>_<n>K_<a>mm, Bass_<Modell>[_T<t>_L<l>]
-    const gp = alle.find(r => r.tag_name === "modelle");
-    const gepr = document.getElementById("gepr");
-    if (!gp) gepr.innerHTML = '<p class="hinweis">Noch keine Modelle hochgeladen.</p>';
-    else {
-      const gruppen = {};
-      for (const a of gp.assets) {
-        const m = a.name.match(/^(.+?)_(step\.zip|Fraesdaten\.zip|vorschau\.png)$/);
-        if (!m) continue;
-        if (/_winkel(_ital)?_\d+K_18mm$/.test(m[1])) continue;   // 28.11.2026: Winkel-Griffstock mit 18 mm nicht baubar
-        (gruppen[m[1]] = gruppen[m[1]] || {})[m[2]] = a;
-      }
-      fetch("konfig_daten.json").then(r => r.json()).catch(() => ({})).then(kd => {
-        const gepSet = new Set(((kd.regeln || {}).geprueft) || []);
-        const GS = {standard: "Standard (Kunststoff)", traditionell: "Traditionell", kugellager: "Kugellager", kolben: "Kolben", kolben12: "Kolben 12", winkel: "Winkel", winkel_ital: "Winkel ital. Endform"};
-        const info = n => {
-          let m = n.match(/^Diskant_(\w+?)_(\w+?)_(\d+)K_(\d+)mm$/);
-          if (m) return {teil: "Diskant", inst: m[1], gs: m[2], kn: m[3], ab: m[4] + " mm",
-                          titel: `Diskant ${m[1]} · ${GS[m[2]] || m[2]} · ${m[3]} Knöpfe · Knopfabstand ${m[4]} mm`,
-                          gepr: gepSet.has(`${m[1].toLowerCase()}:${m[2]}:${m[4]}`)};
-          m = n.match(/^Bass_(\w+?)(?:_T(\d+)_L(\d+))?$/);
-          if (m) return {teil: "Bass", inst: m[1], gs: "", kn: "", ab: m[2] ? "Teilung " + m[2] : "",
-                         titel: `Bass ${m[1]}` + (m[2] ? ` · Teilung ${m[2]} mm · Länge ${m[3]} mm` : ""), gepr: !m[2] || (m[2] === "20" && m[3] === "380")};
-          return {teil: n.startsWith("Bass") ? "Bass" : "Diskant", inst: "", gs: "", kn: "", ab: "", titel: n.replace(/_/g, " "), gepr: true};
-        };
-        const namen = Object.keys(gruppen).sort((x, y) => (x.startsWith("Diskant") ? 0 : 1) - (y.startsWith("Diskant") ? 0 : 1) || x.localeCompare(y, "de", {numeric: true}));
-        const I = Object.fromEntries(namen.map(n => [n, info(n)]));
-        const fuell = (id, k) => { const sel = document.getElementById(id);
-          [...new Set(namen.map(n => I[n][k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de", {numeric: true}))
-            .forEach(v => sel.insertAdjacentHTML("beforeend", `<option value="${esc(v)}">${esc(k === "gs" ? (GS[v] || v) : v)}</option>`)); };
-        fuell("f_inst", "inst"); fuell("f_gs", "gs"); fuell("f_kn", "kn"); fuell("f_ab", "ab");
-        const zeig = () => {
-          const f = id => document.getElementById(id).value;
-          const sicht = namen.filter(n => (!f("f_teil") || I[n].teil === f("f_teil")) && (!f("f_inst") || I[n].inst === f("f_inst"))
-            && (!f("f_gs") || I[n].gs === f("f_gs")) && (!f("f_kn") || I[n].kn === f("f_kn")) && (!f("f_ab") || I[n].ab === f("f_ab"))
-            && (!document.getElementById("f_gepr").checked || I[n].gepr));
-          document.getElementById("f_zahl").textContent = `${sicht.length} von ${namen.length} Modellen`;
-          gepr.innerHTML = sicht.map(n => {
-            const g = gruppen[n], bild = g["vorschau.png"];
-            const links = [["step.zip", "Modell (STEP-ZIP)"], ["Fraesdaten.zip", "Fräsdaten (ZIP)"]]
-              .filter(([k]) => g[k]).map(([k, t]) => `<a href="${g[k].browser_download_url}">${t} · ${mb(g[k].size)}</a>`).join("");
-            return `<div class="karte">
-              ${bild ? `<img src="${bild.browser_download_url}" alt="Vorschau ${esc(I[n].titel)}" loading="lazy">` : ''}
-              <div class="text"><h3>${esc(I[n].titel)}${I[n].gepr ? ' <span style="font-size:.75rem;background:#3F6B3A;color:#fff;border-radius:4px;padding:1px 5px">geprüft</span>' : ''}</h3><div class="dateien">${links}</div></div></div>`;
-          }).join("");
-        };
-        ["f_teil", "f_inst", "f_gs", "f_kn", "f_ab", "f_gepr"].forEach(id => document.getElementById(id).onchange = zeig);
-        zeig();
-      });
+
+// ---- Beschreibung der fertigen Modelle (Release "modelle", Dateien <Name>_step.zip / <Name>_Fraesdaten.zip) ----
+const GS = {standard: "Kunststoffteil-Griffstock", traditionell: "traditioneller Griffstock (Holzhebel, 2 Achsen)",
+            kugellager: "Kugellager-Griffstock", kolben: "verdeckter Griffstock mit Kolben", kolben12: "verdeckter Griffstock mit Kolben (12 mm)",
+            winkel: "Winkel-Griffstock (Alu-Winkel, eine Achse)", winkel_ital: "Winkel-Griffstock, italienische Endform"};
+// Diskant: Bauform je Vorlage
+const DISKANT = {
+  Markus:   {reihen: 4, choerig: 3, breite: 205},
+  Marie:    {reihen: 4, choerig: 2, breite: 205},
+  Strasser: {reihen: 3, choerig: 2, breite: 185, laenge: 300, knr: [12, 11, 10], extra: "Blechverdeck mit Muster"},
+};
+// Bass: Einbauart, Helikon-/Begleiterzahl, Belegungsdatei (Knopflage), Maße
+const BASS = {
+  Helikon44: {einbau: "Standardmechanik, Helikon 4/4", hel: 8, begl: 8, L: 380, beleg: "helikon44"},
+  Helikon45: {einbau: "Standardmechanik, Helikon 4/5", hel: 9, begl: 8, L: 380, beleg: "helikon45"},
+  V3:        {einbau: "traditionell, flacher Einbau (Helikon 4/5)", hel: 9, begl: 8, L: 380, beleg: "v3"},
+  Markus:    {einbau: "flacher Boden, 3 Knopfreihen", hel: 10, begl: 8, L: 380, beleg: "markus"},
+  Marie38:   {einbau: "Etagenbass (Kammern in zwei Ebenen)", hel: 10, begl: 8, L: 380, beleg: "marie38"},
+  Andreas:   {einbau: "Etagenbass, schmale Helikon (einer liegend)", hel: 13, begl: 8, L: 400, beleg: "andreas"},
+  Eduard:    {einbau: "Winkelbass", hel: 10, begl: 8, L: 380, beleg: "eduard"},
+  Gerhard:   {einbau: "Winkelbass, 3 Knopfreihen, liegende Kammer", hel: 12, begl: 12, L: 380, beleg: "gerhard"},
+  V340:      {einbau: "schmal, leicht schräg", hel: 9, begl: 8, L: 340, beleg: "340"},
+  Strasser:  {einbau: "traditionell, Basskammern quer, Luftknopf", hel: 6, begl: 5, L: 300, B: 185,
+              reihen: [[0, 47, 94, 141, 188, 235].map(x => x + 32), [0, 47, 94, 141, 188].map(x => x + 55.5)]},
+};
+// Diskant-Knöpfe je Reihe (Pyramide, Reihe 1 außen): aus konfig_daten (Klappen) minus Kopplungen der Reihe 4
+function diskantReihen(kd, inst, kn) {
+  if (DISKANT[inst] && DISKANT[inst].knr) return DISKANT[inst].knr;
+  const tab = ((kd.diskant || {})[inst.toLowerCase()] || {});
+  const r = tab[kn] || tab["50"] || Object.values(tab)[0];
+  if (!r) return [];
+  const z = ["1", "2", "3", "4"].map(k => (r[k] || {}).knoepfe || 0);
+  const ueber = z.reduce((a, b) => a + b, 0) - Number(kn);
+  if (ueber > 0) z[3] -= ueber;
+  return z;
+}
+// Knopfanordnung als kleines SVG (von vorne; jede Reihe mittig, Nachbarreihen um eine halbe Teilung versetzt)
+function svgReihen(reihen, mitX) {
+  const p = 9, dy = 10, r = 3.6;
+  let pos = reihen.map((n, i) => (Array.isArray(n) ? n : Array.from({length: n}, (_, k) => (k - (n - 1) / 2) * p)));
+  if (mitX) {   // echte X-Lagen (mm) -> auf die Breite skalieren
+    const alle = pos.flat(), lo = Math.min(...alle), hi = Math.max(...alle), m = (lo + hi) / 2, s = Math.min(1, 120 / Math.max(1, hi - lo));
+    pos = pos.map(row => row.map(x => (x - m) * s));
+  }
+  const W = 130, H = reihen.length * dy + 8;
+  const kreise = pos.map((row, i) => row.map(x =>
+    `<circle cx="${(W / 2 + x).toFixed(1)}" cy="${(H - 6 - i * dy).toFixed(1)}" r="${r}" fill="#fffaf2" stroke="#6b4a2b" stroke-width="1"/>`).join("")).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Knopfanordnung">${kreise}</svg>`;
+}
+
+const liste_tb = document.querySelector("#liste tbody");
+const gepr_tb = document.querySelector("#gepr tbody");
+Promise.all([
+  fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`).then(r => r.ok ? r.json() : Promise.reject(r.status)),
+  fetch("konfig_daten.json").then(r => r.json()).catch(() => ({})),
+]).then(async ([alle, kd]) => {
+  const gp = alle.find(r => r.tag_name === "modelle");
+  if (!gp) gepr_tb.innerHTML = '<tr><td colspan="9" class="hinweis">Noch keine Modelle hochgeladen.</td></tr>';
+  else {
+    const gruppen = {};
+    for (const a of gp.assets) {
+      const m = a.name.match(/^(.+?)_(step\.zip|Fraesdaten\.zip)$/);
+      if (!m) continue;
+      if (/_winkel(_ital)?_\d+K_18mm$/.test(m[1])) continue;   // Winkel-Griffstock mit 18 mm nicht baubar
+      (gruppen[m[1]] = gruppen[m[1]] || {})[m[2]] = a;
     }
-    let rel = alle.filter(r => r.tag_name.startsWith("modell-"));
-    if (!rel.length) { liste.innerHTML = '<p class="hinweis">Noch keine Modelle gerechnet.</p>'; return; }
-    liste.innerHTML = rel.map(r => {
-      const bild = r.assets.find(a => a.name === "vorschau.png");
-      const notiz = esc((r.body||"").split("\n")[0]).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-      const dateien = r.assets.filter(a => a.name !== "notizen.md")
-        .map(a => `<a href="${a.browser_download_url}">${esc(a.name)} · ${mb(a.size)}</a>`).join("");
-      return `<div class="karte">
-        ${bild ? `<img src="${bild.browser_download_url}" alt="Vorschau ${esc(r.name)}" loading="lazy">` : '<div class="kein-bild">ohne Vorschau</div>'}
-        <div class="text"><h3>${esc(r.name)}</h3>
-          <span class="datum">${new Date(r.published_at).toLocaleString("de-AT")}</span>
-          <span>${notiz}</span>
-          <div class="dateien">${dateien}</div></div></div>`;
-    }).join("");
-  })
-  .catch(e => { liste.innerHTML = `<p class="hinweis">Liste konnte nicht geladen werden (${e}). Direkt ansehen: <a href="https://github.com/${REPO}/releases">Releases</a></p>`; });
+    // Knopflagen der Bassteile aus den Belegungsdateien
+    const beleg = {};
+    await Promise.all([...new Set(Object.values(BASS).map(b => b.beleg).filter(Boolean))].map(k =>
+      fetch(`daten/belegung_modell_${k}.json`).then(r => r.json()).then(d => { beleg[k] = d; }).catch(() => {})));
+    const gepSet = new Set(((kd.regeln || {}).geprueft) || []);
+    const info = n => {
+      let m = n.match(/^Diskant_(\w+?)_(\w+?)_(\d+)K_(\d+)mm(_Register)?$/);
+      if (m) {
+        const [, inst, gs, kn, ab, reg] = m, D = DISKANT[inst] || {reihen: 4, choerig: 3, breite: 205};
+        const L = D.laenge || (kd.laenge_diskant || {})[`${inst.toLowerCase()}:${gs}:${kn}:${ab}`] || (reg ? 383 : null);
+        const me = (GS[gs] || gs) + (reg ? ", mit Registerschieber" : "") + (D.extra ? `, ${D.extra}` : "");
+        return {teil: "Diskant", kn, reihen: D.reihen, ch: D.choerig + "-chörig", me, mef: GS[gs] || gs,
+                hel: "–", mass: L ? `${Math.round(L)} × ${D.breite}` : `– × ${D.breite}`, ab: ab + " mm",
+                bild: svgReihen(diskantReihen(kd, inst, kn)),
+                gepr: inst === "Strasser" || reg ? false : gepSet.has(`${inst.toLowerCase()}:${gs}:${ab}`), ord: [0, D.choerig, Number(kn), gs, Number(ab)]};
+      }
+      m = n.match(/^Bass_(\w+?)(?:_T(\d+)_L(\d+))?$/);
+      if (m) {
+        const [, key, t, l] = m, B = BASS[key] || {einbau: key, hel: "?", begl: "?", L: 380};
+        const d = beleg[B.beleg];
+        let reihen = B.reihen, ab = t ? Number(t) : (d ? d.teilung : 20);
+        if (!reihen && d) reihen = Object.keys(d.reihen).sort().map(r => (d.knopf_x || {})[r] ||
+          Array.from({length: d.reihen[r]}, (_, k) => d.reihen_mitte[r] + (k - (d.reihen[r] - 1) / 2) * d.teilung));
+        if (reihen && t && d) reihen = reihen.map(row => row.map(x => 191 + (x - 191) * ab / d.teilung));
+        const kn = reihen ? reihen.reduce((a, r) => a + r.length, 0) : "";
+        return {teil: "Bass", kn: String(kn), reihen: reihen ? reihen.length : "", ch: "–", me: B.einbau, mef: B.einbau,
+                hel: `${B.hel} <span class="unter">+ ${B.begl} Begleiter</span>`, mass: `${l || B.L} × ${B.B || 205}`, ab: ab + " mm",
+                bild: reihen ? svgReihen(reihen, true) : "", gepr: key === "Strasser" || !t || (t === "20" && l === "380"),
+                ord: [1, B.einbau, Number(l || B.L), ab]};
+      }
+      return {teil: n.startsWith("Bass") ? "Bass" : "Diskant", kn: "", reihen: "", ch: "", me: n.replace(/_/g, " "), mef: "", hel: "", mass: "", ab: "", bild: "", gepr: false, ord: [2, n]};
+    };
+    const namen = Object.keys(gruppen);
+    const I = Object.fromEntries(namen.map(n => [n, info(n)]));
+    const cmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const x = a[i], y = b[i]; if (x === y) continue;
+      return typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "de", {numeric: true}); } return 0; };
+    namen.sort((x, y) => cmp(I[x].ord, I[y].ord));
+    const fuell = (id, k) => { const sel = document.getElementById(id);
+      [...new Set(namen.map(n => I[n][k]).filter(v => v && v !== "–"))].sort((a, b) => a.localeCompare(b, "de", {numeric: true}))
+        .forEach(v => sel.insertAdjacentHTML("beforeend", `<option value="${esc(v)}">${esc(v)}</option>`)); };
+    fuell("f_kn", "kn"); fuell("f_ch", "ch"); fuell("f_me", "mef"); fuell("f_ab", "ab");
+    const zeig = () => {
+      const f = id => document.getElementById(id).value;
+      const sicht = namen.filter(n => (!f("f_teil") || I[n].teil === f("f_teil")) && (!f("f_kn") || I[n].kn === f("f_kn"))
+        && (!f("f_ch") || I[n].ch === f("f_ch")) && (!f("f_me") || I[n].mef === f("f_me")) && (!f("f_ab") || I[n].ab === f("f_ab"))
+        && (!document.getElementById("f_gepr").checked || I[n].gepr));
+      document.getElementById("f_zahl").textContent = `${sicht.length} von ${namen.length} Modellen`;
+      let teil = "";
+      gepr_tb.innerHTML = sicht.map(n => {
+        const g = gruppen[n], x = I[n];
+        const links = [["step.zip", "Modell"], ["Fraesdaten.zip", "Fräsdaten"]].filter(([k]) => g[k])
+          .map(([k, t]) => `<a href="${g[k].browser_download_url}" title="${esc(g[k].name)}">${t} · ${mb(g[k].size)}</a>`).join("");
+        const kopf = x.teil !== teil ? `<tr class="gruppe"><td colspan="9">${x.teil === "Diskant" ? "Diskantteile" : "Bassteile"}</td></tr>` : "";
+        teil = x.teil;
+        return kopf + `<tr>
+          <td class="bild">${x.bild}</td>
+          <td class="haupt"><span class="titel">${x.teil}</span>${x.gepr ? '<span class="gepr">geprüft</span>' : ""}<br><span class="unter">${esc(x.me)}</span></td>
+          <td class="zahl" data-k="Knöpfe">${x.kn}</td><td class="zahl" data-k="Reihen">${x.reihen}</td><td class="zahl" data-k="Chörig">${x.ch}</td>
+          <td class="zahl" data-k="Helikon">${x.hel}</td><td class="zahl" data-k="Maße">${x.mass}${x.mass ? " mm" : ""}</td><td class="zahl" data-k="Knopfabstand">${x.ab}</td>
+          <td class="dl dateien">${links}</td></tr>`;
+      }).join("") || '<tr><td colspan="9" class="hinweis">Keine Modelle mit dieser Auswahl.</td></tr>';
+    };
+    ["f_teil", "f_kn", "f_ch", "f_me", "f_ab", "f_gepr"].forEach(id => document.getElementById(id).onchange = zeig);
+    zeig();
+  }
+  // Auf Anfrage gerechnete Modelle (Releases modell-*): nur Liste, keine Vorschaubilder
+  const rel = alle.filter(r => r.tag_name.startsWith("modell-"));
+  if (!rel.length) { liste_tb.innerHTML = '<tr><td colspan="3" class="hinweis">Noch keine Modelle gerechnet.</td></tr>'; return; }
+  liste_tb.innerHTML = rel.map(r => {
+    const dateien = r.assets.filter(a => !/\.png$|^notizen\.md$/.test(a.name))
+      .map(a => `<a href="${a.browser_download_url}">${esc(/\.zip$/.test(a.name) ? "Modell (ZIP)" : a.name)} · ${mb(a.size)}</a>`).join("");
+    return `<tr><td class="haupt">${esc(r.name)}</td><td class="datum" data-k="gerechnet">${new Date(r.published_at).toLocaleDateString("de-AT")}</td><td class="dl dateien">${dateien}</td></tr>`;
+  }).join("");
+}).catch(e => {
+  const t = `<tr><td colspan="9" class="hinweis">Liste konnte nicht geladen werden (${e}). Direkt ansehen: <a href="https://github.com/${REPO}/releases">Releases</a></td></tr>`;
+  gepr_tb.innerHTML = t; liste_tb.innerHTML = t;
+});
 document.getElementById("glb").addEventListener("change", ev => {
   const f = ev.target.files[0]; if (!f) return;
   const mv = document.getElementById("mv"); mv.src = URL.createObjectURL(f); mv.hidden = false;
