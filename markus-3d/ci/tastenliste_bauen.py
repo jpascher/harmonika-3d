@@ -1,5 +1,6 @@
 # Tastenliste aus der Auswahl auf der Webseite zusammensetzen (Johann 26.11.2026)
-#   instrument : markus (3-choerig) | marie (2-choerig)
+#   instrument : markus (3-choerig) | marie (2-choerig) | strasser (3-reihig 33, 2-choerig, fest: traditionell, 20 mm)
+#                | register (Markus 50 mit Registerschiebern, fest: Standard-Griffstock, 20 mm) - 30.11.2026
 #   griffstock : standard | traditionell | kugellager | kolben | kolben12 | winkel | winkel_ital
 #   knoepfe    : 44 46 48 50 52 54 (nur Markus; die Reihen kommen aus tastenliste_markus<N>_winkel.txt)
 #   abstand    : Knopfabstand 18 | 19 | 20 mm (Hebelteilung 9 / 9,5 / 10) fuer alle Griffstoecke und beide Instrumente
@@ -79,7 +80,15 @@ def abstand_mm(wert_):
 
 def pruefe(instrument, griffstock, knoepfe, abstand=20):
     """unzulaessige Auswahl sofort ablehnen"""
-    if instrument not in ("markus", "marie"): raise SystemExit("Instrument muss markus oder marie sein")
+    if instrument == "strasser":                             # 30.11.2026: nur Plattenlaengen waehlbar
+        if (griffstock, int(knoepfe), abstand_mm(abstand)) != ("traditionell", 33, 20):
+            raise SystemExit("Strasser dreireihig gibt es nur mit traditionellem Griffstock, 33 Knoepfen und 20 mm Knopfabstand")
+        return
+    if instrument == "register":
+        if (griffstock, int(knoepfe), abstand_mm(abstand)) != ("standard", 50, 20):
+            raise SystemExit("Die Registervariante gibt es nur mit Standard-Griffstock, 50 Knoepfen und 20 mm Knopfabstand")
+        return
+    if instrument not in ("markus", "marie"): raise SystemExit("Instrument muss markus, marie, strasser oder register sein")
     if griffstock not in GRIFFSTOECKE: raise SystemExit(f"unbekannter Griffstock {griffstock}")
     abstand_mm(abstand)
     if instrument == "marie":
@@ -125,7 +134,10 @@ def baue(instrument, griffstock, knoepfe, abstand, ziel, platten="", laenge=""):
     knoepfe, a = int(knoepfe), abstand_mm(abstand)
     pruefe(instrument, griffstock, knoepfe, a)
     eigene = lies_platten(platten)
-    if instrument == "marie":
+    if instrument == "register": instrument = "markus"       # Registerschieber setzt erzeuge_ci.py (SCHIEBER=1) dazu
+    if instrument == "strasser":
+        zeilen = setze(lies("strasser33_trad"), "name", "Strasser33_traditionell"); name = "Strasser33_traditionell"
+    elif instrument == "marie":
         if griffstock not in MARIE: raise SystemExit(f"Marie gibt es nicht mit Griffstock {griffstock}")
         if knoepfe != 50: hinweise.append("Knopfzahl gilt nur fuer Markus; Marie mit ihrer gezeichneten Knopfzahl gerechnet.")
         zeilen = lies(MARIE[griffstock]); name = f"Marie_{griffstock}_{a}mm"
@@ -154,7 +166,7 @@ def baue(instrument, griffstock, knoepfe, abstand, ziel, platten="", laenge=""):
         zeilen = skaliere(kopf + [z for nr in sorted(reihen) for z in reihen[nr]], a)
     else:
         raise SystemExit("instrument muss markus oder marie sein")
-    if (instrument, griffstock, a) not in GEPRUEFT:
+    if instrument != "strasser" and (instrument, griffstock, a) not in GEPRUEFT:
         hinweise.append(f"{instrument.capitalize()} {griffstock} mit {a} mm Knopfabstand ist neu (noch nicht angesehen) - Protokoll und Bild pruefen.")
     if eigene:                                                # eigene Plattenlaengen einsetzen
         kopf_, reihen_ = teile(zeilen)

@@ -24,9 +24,9 @@ on:
         options: [markus, marie38, eduard, gerhard, andreas, v340, v3, helikon44, helikon45]
         default: markus
       instrument:
-        description: "Diskant: Instrument (Markus 3-choerig, Marie 2-choerig)"
+        description: "Diskant: Instrument (Markus 3-choerig, Marie 2-choerig, Strasser dreireihig 33, Register = Markus 50 mit Registerschiebern; bei Strasser/Register nur Plattenlaengen waehlbar)"
         type: choice
-        options: [markus, marie]
+        options: [markus, marie, strasser, register]
         default: markus
       griffstock:
         description: "Diskant: Griffstock"
@@ -36,7 +36,7 @@ on:
       knoepfe:
         description: "Diskant: Knopfzahl (nur Markus)"
         type: choice
-        options: ["50", "44", "46", "48", "52", "54"]
+        options: ["50", "44", "46", "48", "52", "54", "33"]
         default: "50"
       abstand:
         description: "Diskant: Knopfabstand in mm (Hebelteilung die Haelfte); gerechnet: Markus 18/20 (Standard auch 19), Winkel 19/20, Marie 19 - sonst neu"
@@ -180,7 +180,7 @@ jobs:
           SCHIEBER: ${{ steps.p.outputs.schieber }}
         run: |
           schon=""
-          if [ -n "$SCHIEBER" ]; then
+          if [ -n "$SCHIEBER" ] && [ -z "$SAMMEL" ]; then
             echo "Registerschieber (in Entwicklung): immer neu rechnen"
           elif [ -n "$SAMMEL" ] && gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$(gh api repos/$GITHUB_REPOSITORY/releases/tags/modelle --jq .id)/assets?per_page=100" --jq '.[].name' | grep -qx "${SAMMEL}_step.zip"; then
             schon="${{ github.server_url }}/${{ github.repository }}/releases/download/modelle/${SAMMEL}_step.zip"

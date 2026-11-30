@@ -1,6 +1,7 @@
 # Animation eines Bassteils: geoeffnete Bassmechanik (ohne Bassdeckel, Abdeckplatten, Fuesse, Rosetten),
 # Kamera faehrt um das Bassteil, ueber die Mechanik und zur Knopfseite (Johann 30.11.2026).
-#   python3 animation_bass.py modell.step animation.mp4 [Titel] [Sekunden]
+# Mit Teil "diskant": Diskantteil ohne Verdeck, Blick auf Knoepfe, Hebel und Klappen (Verdeckseite = -Z wie beim Bassdeckel).
+#   python3 animation_bass.py modell.step animation.mp4 [Titel] [Sekunden] [bass|diskant]
 # Modellkoordinaten: X Laenge, Y Tiefe (0 hinten, B vorne = Knopfseite), Z ab Deckel aussen (Deckelseite = -Z).
 import sys, os, re, subprocess, tempfile, shutil
 os.environ.setdefault("PYVISTA_OFF_SCREEN", "true")
@@ -9,13 +10,15 @@ import cadquery as cq, trimesh, numpy as np, pyvista as pv
 step, mp4 = sys.argv[1:3]
 titel = sys.argv[3] if len(sys.argv) > 3 else os.path.basename(step)[:-5].replace("_", " ")
 sek = float(sys.argv[4]) if len(sys.argv) > 4 else 16.0
+teil = sys.argv[5] if len(sys.argv) > 5 else "bass"
 FPS = 25
 
 tmp = tempfile.mkdtemp()
 glb = os.path.join(tmp, "m.glb")
 cq.Assembly.importStep(step).export(glb, tolerance=0.6, angularTolerance=0.5)
 szene = trimesh.load(glb, force="scene")
-WEG = re.compile(r"^(Bassdeckel|Deckel$|Deckel_|Deckelschieber|Abdeckplatte|Abdeckung|Rosette|Gaze_Rosette|Fuss|Eckverzierung)")
+WEG = re.compile(r"^(Bassdeckel|Deckel$|Deckel_|Deckelschieber|Abdeckplatte|Abdeckung|Rosette|Gaze_Rosette|Fuss|Eckverzierung)") if teil == "bass" \
+      else re.compile(r"^(Verdeck|Deckplatte|Blume|Schraube_Stuetze)")
 gruppen = {}
 for knoten in szene.graph.nodes_geometry:
     T_, g_ = szene.graph[knoten]
@@ -24,7 +27,7 @@ for knoten in szene.graph.nodes_geometry:
     m0 = szene.geometry[g_]
     if len(m0.faces) == 0: continue
     m = m0.copy(); m.apply_transform(T_)
-    if m.bounds[1][1] <= 4.6 and not name.startswith("Luft"): continue   # alles in der Deckelebene (Z 0-4, z. B. Leder unter dem Deckel)
+    if teil == "bass" and m.bounds[1][1] <= 4.6 and not name.startswith("Luft"): continue   # alles in der Deckelebene (Z 0-4, z. B. Leder unter dem Deckel)
     farbe = (179, 179, 179)
     try:
         f_ = np.asarray(m.visual.material.baseColorFactor[:3], float)
@@ -43,7 +46,7 @@ for farbe, teile in gruppen.items():
     netz = trimesh.util.concatenate(teile); alle.append(netz)
     pl.add_mesh(pv.wrap(netz), color=tuple(v / 255 for v in farbe), smooth_shading=False)
 pl.add_text(titel, position="upper_left", font_size=12, color="#3e2a17")
-pl.add_text("Bassmechanik geoeffnet (ohne Deckel)", position="lower_left", font_size=9, color="#7a6a58")
+pl.add_text("Bassmechanik geoeffnet (ohne Deckel)" if teil == "bass" else "Diskant ohne Verdeck", position="lower_left", font_size=9, color="#7a6a58")
 lo, hi = np.min([n.bounds[0] for n in alle], axis=0), np.max([n.bounds[1] for n in alle], axis=0)
 c0 = (lo + hi) / 2; R = np.linalg.norm(hi - lo) / 2
 L = hi[0] - lo[0]

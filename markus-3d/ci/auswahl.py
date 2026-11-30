@@ -7,9 +7,9 @@ import os, re, sys, json, glob
 HIER = os.path.dirname(os.path.abspath(__file__))
 M3D = os.path.dirname(HIER)
 LISTEN = {"teil": ["bass", "diskant"], "bass_variante": ["markus", "marie38", "eduard", "gerhard", "andreas", "v340", "v3", "helikon44", "helikon45"],
-          "teilung": ["standard", "18", "19", "20"], "instrument": ["markus", "marie"],
+          "teilung": ["standard", "18", "19", "20"], "instrument": ["markus", "marie", "strasser", "register"],
           "griffstock": ["standard", "traditionell", "kugellager", "kolben", "kolben12", "winkel", "winkel_ital"],
-          "knoepfe": ["50", "44", "46", "48", "52", "54"], "abstand": ["20", "19", "18"]}
+          "knoepfe": ["50", "44", "46", "48", "52", "54", "33"], "abstand": ["20", "19", "18"]}
 STANDARD = {"teil": "bass", "bass_variante": "markus", "teilung": "standard", "laenge": "", "breite": "", "instrument": "markus",
             "griffstock": "standard", "knoepfe": "50", "abstand": "", "hebel": "", "platten": "", "belegung": "", "vorschau": "ja", "registerschieber": "", "klappenteilung": "", "nur_register": "", "register_hebel": ""}
 # Feldtitel im Issue-Formular (.github/ISSUE_TEMPLATE/modell_anfrage.yml) -> Feld
@@ -30,6 +30,11 @@ def aus_issue(text):
 
 def pruefe(w):
     a = dict(STANDARD); a.update({k: v.strip() for k, v in w.items() if v is not None and v.strip() != ""})
+    # 30.11.2026: Strasser dreireihig und Registervariante - nur Stimmplattenlaengen waehlbar, der Rest ist fest
+    if a["teil"] == "diskant" and a["instrument"] in ("strasser", "register"):
+        if a["laenge"] or a["breite"]: raise ValueError(f"{a['instrument']}: Gehäusemaße sind fest (Strasser 300 × 185, Register 383 × 205) – Länge und Breite leer lassen")
+        if a["instrument"] == "strasser": a.update(griffstock="traditionell", knoepfe="33", abstand="20")
+        else: a.update(griffstock="standard", knoepfe="50", abstand="20", registerschieber="1", klappenteilung="24", register_hebel="knick_c")
     if not a["abstand"]:                    # alte Angabe Hebelteilung 9 / 10 -> Knopfabstand 18 / 20; sonst Markus 20, Marie 19
         a["abstand"] = {"9": "18", "10": "20"}.get(a["hebel"], "") if a["hebel"] else ("19" if a["instrument"] == "marie" and a["griffstock"] != "winkel" else "20")
         if not a["abstand"]: raise ValueError(f"Hebelteilung {a['hebel']} mm gibt es nicht mehr - Knopfabstand 18, 19 oder 20 mm wählen")
@@ -66,13 +71,21 @@ def pruefe(w):
         if a["griffstock"].startswith("winkel") and a["abstand"] == "18":   # 28.11.2026 (Johann): Lager fest, Kroepfung ca. 58 Grad
             raise ValueError("Winkel-Griffstock mit 18 mm Knopfabstand geht nicht (Lager fest: 50 Schlitze, 4,8 mm Teilung; Kröpfung Lager → Knopf etwa 58°)")
         tb.pruefe(a["instrument"], a["griffstock"], int(a["knoepfe"]), int(a["abstand"]))
-        if a["platten"]: tb.lies_platten(a["platten"])
+        if a["platten"]:
+            tb.lies_platten(a["platten"])
+            import tempfile                                   # 30.11.: Anzahl je Reihe gleich pruefen, nicht erst beim Rechnen
+            with tempfile.TemporaryDirectory() as td:
+                tb.baue(a["instrument"], a["griffstock"], int(a["knoepfe"]), int(a["abstand"]), os.path.join(td, "t.txt"), a["platten"], "")
         if a["laenge"]:                                       # reicht die Laenge fuer Knopfzahl und Knopfabstand?
             import tempfile
             with tempfile.TemporaryDirectory() as td:
                 tb.baue(a["instrument"], a["griffstock"], int(a["knoepfe"]), int(a["abstand"]), os.path.join(td, "t.txt"), "", a["laenge"])
         a["variante"] = f'{a["instrument"]}:{a["griffstock"]}:{a["knoepfe"]}:{a["abstand"]}'
         a["titel"] = f'Diskant {a["instrument"]}, {a["griffstock"]}, {a["knoepfe"]} Knoepfe, Knopfabstand {a["abstand"]} mm'
+        if a["instrument"] == "strasser":
+            a["breite"] = "185"; a["titel"] = "Diskant Strasser dreireihig, 33 Knoepfe" + (", eigene Plattenlaengen" if a["platten"] else "")
+        if a["instrument"] == "register":
+            a["titel"] = "Diskant Markus 50 mit Registerschiebern" + (", eigene Plattenlaengen" if a["platten"] else "")
     else:
         a["variante"] = a["bass_variante"]
         if a["belegung"]:
@@ -83,29 +96,34 @@ def pruefe(w):
             import belegung
             belegung.pruefe_alles(mj[0], a["belegung"], a["teilung"])   # Knopfzahl je Reihe (R1=..), Teilung, Gassen
         a["titel"] = f'Bass {a["bass_variante"]}, Teilung {a["teilung"]}' + (", eigene Belegung" if a["belegung"] else "")
-    if a["laenge"] or a["breite"]:
+    if (a["laenge"] or a["breite"]) and a["instrument"] != "strasser":
         a["titel"] += ", Gehaeuse" + (f' L {a["laenge"]}' if a["laenge"] else "") + (f' B {a["breite"]}' if a["breite"] else "")
     # 28.11.2026: Registerschieber (nur Diskant Markus 3-choerig); Laenge ergibt sich dann aus dem kuerzesten Einbau
     a.setdefault("register_hebel", "")
     a["nur_register"] = "1" if a.get("nur_register", "").lower() in ("1", "ja", "true", "yes") else ""
     a["schieber"] = "1" if a.get("registerschieber", "").lower() in ("1", "ja", "true", "yes") or a["nur_register"] else ""
     if a["schieber"]:
-        if a["teil"] != "diskant" or a["instrument"] != "markus": raise ValueError("Registerschieber gibt es nur beim Diskant Markus (3-choerig)")
-        a["titel"] += ", Registerschieber" + (", nur Registermechanik" if a["nur_register"] else "")
+        if a["teil"] != "diskant" or a["instrument"] not in ("markus", "register"): raise ValueError("Registerschieber gibt es nur beim Diskant Markus (3-choerig)")
+        if a["instrument"] != "register": a["titel"] += ", Registerschieber" + (", nur Registermechanik" if a["nur_register"] else "")
         rh_ = (a.get("register_hebel") or "zwei").strip().lower()
         if rh_ not in ("zwei", "knick_a", "knick_b", "knick_c"): raise ValueError(f"Registerhebel '{rh_}' unbekannt")
         a["register_hebel"] = rh_
-        if rh_ != "zwei": a["titel"] += f", Hebel {rh_}"
+        if rh_ != "zwei" and a["instrument"] != "register": a["titel"] += f", Hebel {rh_}"
         if a.get("klappenteilung"):
             try: kt_ = float(a["klappenteilung"].replace(",", "."))
             except ValueError: raise ValueError(f"Klappenteilung '{a['klappenteilung']}' ist keine Zahl")
             if not 20.0 <= kt_ <= 26.25: raise ValueError(f"Klappenteilung {kt_:g} mm ausserhalb 20-26,25 mm")
-            a["klappenteilung"] = f"{kt_:g}"; a["titel"] += f", Klappenteilung {kt_:g}"
+            a["klappenteilung"] = f"{kt_:g}"
+            if a["instrument"] != "register": a["titel"] += f", Klappenteilung {kt_:g}"
     else:
         a["klappenteilung"] = ""
     # 28.11.2026: Name im Sammel-Release "modelle", falls genau diese Ausfuehrung dort schon liegt (dann nicht neu rechnen)
     a["sammel"] = ""
-    if a["teil"] == "diskant" and not (a["platten"] or a["laenge"] or a["breite"] or a["schieber"]):
+    if a["teil"] == "diskant" and a["instrument"] == "strasser":
+        a["sammel"] = "" if a["platten"] else "Diskant_Strasser_traditionell_33K_20mm"
+    elif a["teil"] == "diskant" and a["instrument"] == "register":
+        a["sammel"] = "" if a["platten"] else "Diskant_Markus_standard_50K_20mm_Register"
+    elif a["teil"] == "diskant" and not (a["platten"] or a["laenge"] or a["breite"] or a["schieber"]):
         a["sammel"] = f'Diskant_{a["instrument"].capitalize()}_{a["griffstock"]}_{a["knoepfe"]}K_{a["abstand"]}mm'
     elif a["teil"] == "bass" and not (a["belegung"] or a["breite"]):
         t_ = a["teilung"] if a["teilung"] not in ("", "standard") else ""

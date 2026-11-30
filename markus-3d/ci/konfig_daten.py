@@ -29,5 +29,10 @@ with tempfile.TemporaryDirectory() as td:
                     try: p_, _, _ = tb.baue(ins, g, k, a, os.path.join(td, "t.txt"))
                     except SystemExit: continue
                     d["laenge_diskant"][f"{ins}:{g}:{k}:{a}"] = tb.gehaeuse_laenge(p_)
+# 30.11.2026: Strasser dreireihig (fest 300 x 185) und Registervariante (Markus 50, Gehaeuse 383): nur Plattenlaengen waehlbar
+d["diskant"]["strasser"] = {"33": reihen("strasser33_trad")}
+d["diskant"]["register"] = {"50": d["diskant"]["markus"]["50"]}
+d["laenge_diskant"]["strasser:traditionell:33:20"] = 300.0
+d["laenge_diskant"]["register:standard:50:20"] = 383.3
 json.dump(d, open(sys.argv[1] if len(sys.argv) > 1 else "konfig_daten.json", "w", encoding="utf-8"), ensure_ascii=False)
 print("geschrieben:", sys.argv[1] if len(sys.argv) > 1 else "konfig_daten.json")
