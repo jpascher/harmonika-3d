@@ -357,6 +357,15 @@ elif 1 not in HEBEL_X:
     _Hd = _TP([_Minv(p_) for p_ in list(_gr(HUELLE_G).exterior.coords)[:-1]]).buffer(0)
     _dy = Y_ST2 - P12.bounds[3]
     _kappe = _taff.translate(_Hd.intersection(_tbox(-500, P12.bounds[3] - 0.01, 500, 1000)), 0.0, _dy)
+    # 30.11. (Johann): auch den 4-mm-Stufenversatz mitnehmen - vorne fluchtet die Kappe mit der Stufe der Reihe 2,
+    # hinten wird sie auf die Rueckwand von Teil 1 gezogen (keine Abstufung)
+    _xf2 = min(x_ for x_, y_ in P12.exterior.coords if abs(y_ - Y_ST2) < 0.05)           # Stufenkante Reihe 2 (vorne)
+    _xf1 = min(x_ for x_, y_ in _kappe.exterior.coords if abs(y_ - Y_ST2) < 0.05)        # Kappe vorne
+    _xb1 = P12.bounds[2]                                                                   # Rueckwand Teil 1
+    _xbk = _kappe.bounds[2]
+    _sx = (_xb1 - _xf2) / (_xbk - _xf1)
+    _kappe = _taff.translate(_taff.scale(_kappe, _sx, 1.0, origin=(_xf1, 0.0)), _xf2 - _xf1, 0.0)
+    print(f"   Kappe: vorne {_xf1:.2f} -> {_xf2:.2f}, hinten {_xbk:.2f} -> {_xb1:.2f} (Breite x {_sx:.3f})")
     _p12n = _tuu([P12.intersection(_tbox(-500, -500, 500, Y_ST2)), _kappe]).buffer(0.01).buffer(-0.01)
     print(f"Traditionell: ohne Reihe 1 - Stufe 1 entfaellt, Daumenleiste {abs(_dy):.2f} mm naeher (Zeichnung), "
           f"Teil 1 {_T1uy.area:.0f} -> {_gr(_Mpg(_p12n).difference(_T2uy)).area:.0f} mm2")
