@@ -202,7 +202,7 @@ for i in range(n_ges):
                     for n in g["drehen"]: setze(n, rot_x(g["phi"] * s, g["ay"], g["az"]))
                     for n in g["schieben"]: setze(n, schub(dy=-HUB * s))
                 kz = g["knopf"].split(",")[0].split("_")
-                text = (f"Reihe {kz[0][1:]}, Knopf bei {kz[1]} mm" if len(kz) == 2 else f"Knopf {g['knopf']}") + f"  ->  Achse {g['achse']}"
+                text = (f"Reihe {kz[0].lstrip('R')}, Knopf bei {kz[1]} mm" if len(kz) == 2 else f"Knopf {g['knopf']}") + f"  ->  Achse {g['achse']}"
             else:
                 for n in g["drehen"]: setze(n, rot_y(g["psi"] * s, g["bx"], g["bz"]))
                 for n in g["schieben"]: setze(n, schub(dz=HUB * s))
