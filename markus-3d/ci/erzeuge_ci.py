@@ -61,6 +61,9 @@ def main():
         ordner, skript = BASS[variante]
         cwd = os.path.join(M3D, ordner)
         tag = "" if teilung in ("", "standard") else f"_T{teilung}"
+        kj_ = os.path.join(aus, "kinematik.json")              # 01.12.2026: Bewegungsdaten fuer die Animation (vom Generator)
+        if os.path.exists(kj_): os.remove(kj_)
+        os.environ["KINEMATIK_JSON"] = kj_
         bel = os.environ.get("BELEGUNG", "").strip()
         env_ = None
         if bel:                                                   # freie Belegung (Webseite "Bassbelegung zuordnen")

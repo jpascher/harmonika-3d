@@ -289,6 +289,15 @@ for n1, s1 in mech_pr:
         if v > 0.1: kol.setdefault(n1, []).append((n2, round(v, 2)))
 for k, v in sorted(kol.items()): print("KOLLISION", k, v[:6])
 mech_d = dict(mech_pr); ged = {}
+def _kin(achse, p, q, w, beweg, hub):   # 01.12.2026: Bewegungsdaten fuer die Animation (Datei aus KINEMATIK_JSON, vor der Spiegelung)
+    import json as _j, os as _o
+    f_ = _o.environ.get("KINEMATIK_JSON")
+    if not f_: return
+    d_ = _j.load(open(f_)) if _o.path.exists(f_) else {"spiegel_x": float(L), "eintraege": []}
+    sch_ = [n for n in beweg if n.startswith(("Gelenkkopf_", "Schubstange_", "Knopf_", "Knopfzylinder_"))]
+    d_["eintraege"].append({"achse": str(achse), "p": [p.x, p.y, p.z], "q": [q.x, q.y, q.z], "winkel": float(w), "hub": float(hub),
+                            "drehen": sorted(n for n in beweg if n not in sch_), "schieben": sorted(sch_)})
+    _j.dump(d_, open(f_, "w"))
 ARMLEN = Z_ACHSE - Z_GG; th_ = math.degrees(HUB_K / ARMLEN)
 for n_, y_, a_, h_ in ACHSEN:
     x0_, x1_ = achs_x[n_]; ax_p, ax_q = cq.Vector(x0_, y_, Z_ACHSE), cq.Vector(x1_, y_, Z_ACHSE)
@@ -306,6 +315,7 @@ for n_, y_, a_, h_ in ACHSEN:
             if nn_.startswith(("Klappe_", "Begleiterklappe_")):
                 bb_ = s_.BoundingBox()
                 if bb_.xmin < pk[0] < bb_.xmax and bb_.ymin < pk[1] < bb_.ymax: beweg[nn_] = dreh(s_)
+    _kin(n_, ax_p, ax_q, sg_ * th_, beweg, HUB_K)
     fest_ = [(nn_, s_) for nn_, s_ in gehaeuse + mech_pr if nn_ not in beweg]
     for n1, s1 in beweg.items():
         b1 = s1.BoundingBox()

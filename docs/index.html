@@ -219,7 +219,7 @@ function zeigeVideos(rel) {
     disk.map(a => { const m = a.name.match(/^Diskant_(\w+?)_(\w+?)_(\d+)K_\d+mm(_Register)?_animation\.mp4$/) || [];
       const t = m[1] === "Strasser" ? "Strasser 3-reihig" : m[4] ? "mit Register" : m[1] === "Marie" ? "2-chörig" : (GSN[m[2]] || a.name);
       return [t, a.browser_download_url]; })]);
-  const bew = (rel ? rel.assets : []).filter(a => /^Bass_.+_bewegung\.mp4$/.test(a.name) && a.name !== "Bass_V3_bewegung.mp4").sort((x, y) => x.name.localeCompare(y.name, "de"));
+  const bew = (rel ? rel.assets : []).filter(a => /^Bass_.+_bewegung\.mp4$/.test(a.name) ).sort((x, y) => x.name.localeCompare(y.name, "de"));
   if (bew.length) zeilen.push(["Bassmechanik in Bewegung: Knöpfe nacheinander gedrückt, Achsen und Klappen bewegen sich, zuletzt die Lufttaste",
     bew.map(a => { const k = a.name.replace(/^Bass_|_bewegung\.mp4$/g, ""); return [(BASS[k] || {einbau: k}).einbau, a.browser_download_url]; })]);
   if (bass.length) zeilen.push(["Alle Bassteile: geöffnete Bassmechanik, Kamerafahrt (Standardmaße)",
@@ -305,7 +305,7 @@ Promise.all([
           <td class="haupt"><span class="titel">${x.teil}</span>${x.gepr ? '<span class="gepr">geprüft</span>' : ""}<br><span class="unter">${esc(x.me)}</span></td>
           <td class="zahl" data-k="Knöpfe">${x.kn}</td><td class="zahl" data-k="Reihen">${x.reihen}</td><td class="zahl" data-k="Chörig">${x.ch}</td>
           <td class="zahl" data-k="Helikon">${x.hel}</td><td class="zahl" data-k="Maße">${x.mass}${x.mass ? " mm" : ""}</td><td class="zahl" data-k="Knopfabstand">${x.ab}</td>
-          <td class="dateien vbild" data-k="Vorschau" data-titel="${esc(x.teil + " – " + x.me)}">${BILDER.filter(([k]) => g[k]).map(([k, t]) => `<a data-ansicht href="${g[k].browser_download_url}">${t}</a>`).join("")}${(g["animation.mp4"] || ANIM[n]) ? `<a data-ansicht href="${g["animation.mp4"] ? g["animation.mp4"].browser_download_url : ANIM[n]}">Animation</a>` : ""}${g["bewegung.mp4"] && n !== "Bass_V3" ? `<a data-ansicht href="${g["bewegung.mp4"].browser_download_url}">Mechanik in Bewegung</a>` : ""}</td>
+          <td class="dateien vbild" data-k="Vorschau" data-titel="${esc(x.teil + " – " + x.me)}">${BILDER.filter(([k]) => g[k]).map(([k, t]) => `<a data-ansicht href="${g[k].browser_download_url}">${t}</a>`).join("")}${(g["animation.mp4"] || ANIM[n]) ? `<a data-ansicht href="${g["animation.mp4"] ? g["animation.mp4"].browser_download_url : ANIM[n]}">Animation</a>` : ""}${g["bewegung.mp4"] ? `<a data-ansicht href="${g["bewegung.mp4"].browser_download_url}">Mechanik in Bewegung</a>` : ""}</td>
           <td class="dl dateien">${links}</td></tr>`;
       }).join("") || '<tr><td colspan="10" class="hinweis">Keine Modelle mit dieser Auswahl.</td></tr>';
     };

@@ -739,6 +739,15 @@ def _bbt(b1, b2):
 _tg = [s_ for n_, s_ in teile if n_ == "Lufttaste"][0]                    # im Markus-Modell schon gedrueckt dargestellt
 tg_kol = [(n1, round(s1.intersect(_tg).Volume(), 2)) for n1, s1 in gehaeuse_alle if not n1.startswith(("Lufttaste", "Luftklappe")) and _bbt(s1.BoundingBox(), _tg.BoundingBox()) and s1.intersect(_tg).Volume() > 0.01]
 print("Lufttaste gedrueckt Kollisionen:", tg_kol)
+def _kin(achse, p, q, w, beweg, hub):   # 01.12.2026: Bewegungsdaten fuer die Animation (Datei aus KINEMATIK_JSON, vor der Spiegelung)
+    import json as _j, os as _o
+    f_ = _o.environ.get("KINEMATIK_JSON")
+    if not f_: return
+    d_ = _j.load(open(f_)) if _o.path.exists(f_) else {"spiegel_x": float(L), "eintraege": []}
+    sch_ = [n for n in beweg if n.startswith(("Gelenkkopf_", "Schubstange_", "Knopf_", "Knopfzylinder_"))]
+    d_["eintraege"].append({"achse": str(achse), "p": [p.x, p.y, p.z], "q": [q.x, q.y, q.z], "winkel": float(w), "hub": float(hub),
+                            "drehen": sorted(n for n in beweg if n not in sch_), "schieben": sorted(sch_)})
+    _j.dump(d_, open(f_, "w"))
 mech_d = dict(mech); ged_kol = {}
 ARMLEN = Z_ACHSE - Z_GG
 for ai in sorted(set(stange_achse)):
@@ -758,6 +767,7 @@ for ai in sorted(set(stange_achse)):
     for kn_ in [z_[0] for z_ in zuordnung.get(ai, [])]:
         for n_, s_ in klappen:
             if n_.startswith(kn_ + "_"): beweg[n_] = dreh(s_)
+    _kin(ai + 1, ax_p, ax_q, sg_ * th_, beweg, HUB)
     fest_ = [(n_, s_) for n_, s_ in gehaeuse_alle if n_ not in beweg] + [("Lufttaste_gedrueckt", _tg)]
     for n1, s1 in beweg.items():
         b1 = s1.BoundingBox()

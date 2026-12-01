@@ -2,14 +2,17 @@
 # gedrueckt - Knopf, Druckstange und Gelenkkopf schieben, Achse mit Schenkeln, Gelenkgabel und Klappe dreht sich -
 # zuletzt die Lufttaste (Lufthebel mit Luftklappe). Erste Fassung fuer die Standardmechanik (Helikon 4/4, 4/5,
 # Variante 3: Teilenamen Achse_i, Schenkel_Knopf_i_R.., Gelenkgabel_i_R.., Gelenkkopf_i_R.., Schenkel_Klappe_i).
-#   python3 animation_hebel.py modell.step animation.mp4 [Titel]
+#   python3 animation_hebel.py modell.step animation.mp4 [Titel] [kinematik.json]
+# 01.12.2026: mit kinematik.json (vom Bass-Generator geschrieben: je Achse Drehachse, Winkel, drehende und geschobene Teile)
+# fuer alle Bassteile; ohne die Datei Namensregeln der Standardmechanik (Helikon 4/4, 4/5).
 # Modellkoordinaten: X Laenge, Y Tiefe (Knoepfe vorne bei grossem Y), Z ab Deckel aussen (Deckelseite = -Z).
 import sys, os, re, subprocess, tempfile, shutil, math
 os.environ.setdefault("PYVISTA_OFF_SCREEN", "true")
 import cadquery as cq, trimesh, numpy as np, pyvista as pv
 
 step, mp4 = sys.argv[1:3]
-titel = sys.argv[3] if len(sys.argv) > 3 else os.path.basename(step)[:-5].replace("_", " ")
+titel = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else os.path.basename(step)[:-5].replace("_", " ")
+KIN = sys.argv[4] if len(sys.argv) > 4 and os.path.exists(sys.argv[4]) else ""
 FPS, HUB = int(os.environ.get("FPS", "25")), 5.0                       # Knopfweg in mm
 T_KNOPF, T_LUFT = 0.9, 1.6               # Sekunden je Knopf / Lufttaste (druecken, halten, loslassen)
 
@@ -70,6 +73,26 @@ for i in achsen:
         phi = HUB / dz                    # Drehung um +X: Gelenkpunkt wandert um -HUB in Y
         gruppen.append({"knopf": kn, "achse": i, "x": mitte(f"Knopf_{kn}")[0] if f"Knopf_{kn}" in teile else 0,
                         "drehen": drehen, "schieben": schieben, "ay": achse_y, "az": achse_z, "phi": phi})
+def rot_achse(p, q, w_grad):                 # Drehung um die Gerade p->q (Rodrigues), 4x4
+    p = np.asarray(p, float); u = np.asarray(q, float) - p; u /= np.linalg.norm(u)
+    w = math.radians(w_grad); c, s_ = math.cos(w), math.sin(w)
+    K = np.array([[0, -u[2], u[1]], [u[2], 0, -u[0]], [-u[1], u[0], 0]])
+    Rm = np.eye(3) + s_ * K + (1 - c) * K @ K
+    M = np.eye(4); M[:3, :3] = Rm; M[:3, 3] = p - Rm @ p
+    return M
+if KIN:                                       # Bewegungsdaten des Generators (Koordinaten vor der X-Spiegelung)
+    import json
+    kd = json.load(open(KIN)); sx = kd.get("spiegel_x")
+    gruppen = []
+    for e in kd["eintraege"]:
+        p_, q_, w_ = list(e["p"]), list(e["q"]), e["winkel"]
+        if sx: p_[0], q_[0], w_ = sx - p_[0], sx - q_[0], -w_
+        kn_ = sorted({n.split("_", 1)[1] for n in e["schieben"] if n.startswith("Knopf_")}) or [e["achse"]]
+        drehen = [n for n in e["drehen"] if n in teile] + [n for n in teile if any(n.startswith(k + "_") for k in e["drehen"] if k.startswith(("Klappe_", "Begleiterklappe_", "Bassklappe_")))]
+        gruppen.append({"knopf": ",".join(kn_), "achse": e["achse"], "x": min(mitte(f"Knopf_{k}")[0] for k in kn_) if all(f"Knopf_{k}" in teile for k in kn_) else 0,
+                        "drehen": sorted(set(drehen)), "schieben": [n for n in e["schieben"] if n in teile], "M": rot_achse(p_, q_, w_), "hub": e["hub"]})
+    print("Kinematik aus", os.path.basename(KIN), ":", len(gruppen), "Achsen, fehlende Teile:",
+          sorted({n for e in kd["eintraege"] for n in e["drehen"] + e["schieben"] if n not in teile})[:10])
 gruppen.sort(key=lambda g: (g["knopf"].split("_")[0], g["x"]))
 [print("  ", g["knopf"], g["achse"], round(math.degrees(g["phi"]),1), [n for n in g["drehen"] if "lappe" in n]) for g in gruppen] if os.environ.get("DEBUG") else None
 print("Knoepfe mit Mechanik:", len(gruppen), [g["knopf"] + "->" + g["achse"] for g in gruppen])
@@ -93,6 +116,16 @@ def rot_y(psi, x0, z0):
     M = np.eye(4); M[0, 0], M[0, 2], M[2, 0], M[2, 2] = c, s, -s, c
     M[0, 3] = x0 - c * x0 - s * z0; M[2, 3] = z0 + s * x0 - c * z0
     return M
+def teil_drehung(M, s):                   # Bruchteil s einer Drehung M (Achse und Punkt bleiben)
+    Rm = M[:3, :3]; ang = math.acos(max(-1.0, min(1.0, (np.trace(Rm) - 1) / 2)))
+    if ang < 1e-9: return np.eye(4)
+    u = np.array([Rm[2, 1] - Rm[1, 2], Rm[0, 2] - Rm[2, 0], Rm[1, 0] - Rm[0, 1]]) / (2 * math.sin(ang))
+    a = ang * s; c, s_ = math.cos(a), math.sin(a)
+    K = np.array([[0, -u[2], u[1]], [u[2], 0, -u[0]], [-u[1], u[0], 0]]); R2 = np.eye(3) + s_ * K + (1 - c) * K @ K
+    # Fixpunkt: Punkt auf der Achse aus M (I - R) p = t
+    t = M[:3, 3]; p = np.linalg.lstsq(np.eye(3) - Rm, t, rcond=None)[0]
+    N = np.eye(4); N[:3, :3] = R2; N[:3, 3] = p - R2 @ p
+    return N
 def schub(dx=0, dy=0, dz=0):
     M = np.eye(4); M[:3, 3] = (dx, dy, dz); return M
 
@@ -147,8 +180,8 @@ if os.environ.get("PRUEF"):                     # Pruefbild: ein Knopf in Ruhe u
     g = [g for g in gruppen if g["knopf"] == os.environ["PRUEF"]][0]
     kamera(-20, 62, 1.7)
     for s_, f_ in ((0, "ruhe"), (1, "gedrueckt")):
-        for n in g["drehen"]: setze(n, rot_x(g["phi"] * s_, g["ay"], g["az"]))
-        for n in g["schieben"]: setze(n, schub(dy=-HUB * s_))
+        for n in g["drehen"]: setze(n, teil_drehung(g["M"], s_) if "M" in g else rot_x(g["phi"] * s_, g["ay"], g["az"]))
+        for n in g["schieben"]: setze(n, schub(dy=-g.get("hub", HUB) * s_))
         pl.render(); pl.screenshot(f"/tmp/pruef_{f_}.png")
     sys.exit(0)
 rahmen = os.path.join(tmp, "f"); os.makedirs(rahmen)
@@ -161,9 +194,15 @@ for i in range(n_ges):
         if t0 <= t < t0 + d:
             s = huckel((t - t0) / d)
             if art == "knopf":
-                for n in g["drehen"]: setze(n, rot_x(g["phi"] * s, g["ay"], g["az"]))
-                for n in g["schieben"]: setze(n, schub(dy=-HUB * s))
-                r_, x_ = g["knopf"].split("_"); text = f"Reihe {r_[1:]}, Knopf bei {x_} mm  ->  Achse {g['achse']}"
+                if "M" in g:                       # Bewegungsdaten: Drehung als Bruchteil des vollen Winkels
+                    Mv = g["M"]; ang = math.acos(max(-1, min(1, (np.trace(Mv[:3, :3]) - 1) / 2)))
+                    for n in g["drehen"]: setze(n, teil_drehung(Mv, s))
+                    for n in g["schieben"]: setze(n, schub(dy=-g["hub"] * s))
+                else:
+                    for n in g["drehen"]: setze(n, rot_x(g["phi"] * s, g["ay"], g["az"]))
+                    for n in g["schieben"]: setze(n, schub(dy=-HUB * s))
+                kz = g["knopf"].split(",")[0].split("_")
+                text = (f"Reihe {kz[0][1:]}, Knopf bei {kz[1]} mm" if len(kz) == 2 else f"Knopf {g['knopf']}") + f"  ->  Achse {g['achse']}"
             else:
                 for n in g["drehen"]: setze(n, rot_y(g["psi"] * s, g["bx"], g["bz"]))
                 for n in g["schieben"]: setze(n, schub(dz=HUB * s))

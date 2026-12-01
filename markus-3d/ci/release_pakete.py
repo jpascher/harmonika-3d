@@ -22,6 +22,8 @@ def main(erg, name, ziel):
         for extra in ("notizen.md", "belegung.txt", "masse.json"):
             p = os.path.join(erg, extra)
             if os.path.exists(p): zf.write(p, extra)
+    if os.path.exists(os.path.join(erg, "kinematik.json")):   # 01.12.2026: Bewegungsdaten fuer die Animation
+        shutil.copy(os.path.join(erg, "kinematik.json"), os.path.join(ziel, f"{name}_kinematik.json"))
     for png in sorted(glob.glob(os.path.join(erg, "vorschau*.png"))):   # 30.11.2026: alle Ansichten (gesamt, griffstock, deckel, innen)
         shutil.copy(png, os.path.join(ziel, name + "_" + os.path.basename(png)))
     for f in sorted(os.listdir(ziel)): print(f, os.path.getsize(os.path.join(ziel, f)))

@@ -668,6 +668,15 @@ print("Lufttaste gedrueckt (Z", round(_bt.zmin, 1), "-", round(_bt.zmax, 1), ") 
 # --- Basstasten gedrueckt (je eine, 6 mm), zusammen mit gedrueckter Lufttaste ---
 # Knopf, Zylinder, Stange, Gelenkkopf: 6 mm nach innen; Schenkel, Gabel, Bolzen, Achse, Klappenhebel, Feder: um die Achse
 # gedreht (Winkel = Hub / Armlaenge); Klappe offen (vereinfacht: um den Klappenhub parallel abgesenkt).
+def _kin(achse, p, q, w, beweg, hub):   # 01.12.2026: Bewegungsdaten fuer die Animation (Datei aus KINEMATIK_JSON, vor der Spiegelung)
+    import json as _j, os as _o
+    f_ = _o.environ.get("KINEMATIK_JSON")
+    if not f_: return
+    d_ = _j.load(open(f_)) if _o.path.exists(f_) else {"spiegel_x": float(L), "eintraege": []}
+    sch_ = [n for n in beweg if n.startswith(("Gelenkkopf_", "Schubstange_", "Knopf_", "Knopfzylinder_"))]
+    d_["eintraege"].append({"achse": str(achse), "p": [p.x, p.y, p.z], "q": [q.x, q.y, q.z], "winkel": float(w), "hub": float(hub),
+                            "drehen": sorted(n for n in beweg if n not in sch_), "schieben": sorted(sch_)})
+    _j.dump(d_, open(f_, "w"))
 mech_d = dict(mech); n_st = 0; ged_kol = {}
 fest_alle = [("Front", front), ("Rueckteil", rueck), ("Seitenteil_links", sl), ("Seitenteil_rechts", sr), ("Bassboden", boden)] + teile + hoerner + fuesse + klappen + mech
 def _bbt(b1, b2, m_=0.0):
@@ -685,6 +694,7 @@ for i, a in enumerate(ach):
             beweg[nm_] = mech_d[nm_].translate(cq.Vector(0, -HUB, 0))
     for n_, s_ in klappen:
         if n_ == a["kl"] or n_.startswith(a["kl"] + "_"): beweg[n_] = s_.rotate(cq.Vector(a["p0"][0], a["p0"][1], Z_ACHSE), cq.Vector(a["p1"][0], a["p1"][1], Z_ACHSE), -th_ * (1 if a["p1"][0] > a["p0"][0] else -1))   # Klappe sitzt am Klappenhebel
+    _kin(i + 1, cq.Vector(a["p0"][0], a["p0"][1], Z_ACHSE), cq.Vector(a["p1"][0], a["p1"][1], Z_ACHSE), -th_ * (1 if a["p1"][0] > a["p0"][0] else -1), beweg, HUB)
     fest_ = [(n_, s_) for n_, s_ in fest_alle if n_ not in beweg] + [("Lufttaste_gedrueckt", _tg)]
     for n1, s1 in beweg.items():
         b1 = s1.BoundingBox()
