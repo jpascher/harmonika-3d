@@ -11,6 +11,7 @@ step, mp4 = sys.argv[1:3]
 titel = sys.argv[3] if len(sys.argv) > 3 else os.path.basename(step)[:-5].replace("_", " ")
 sek = float(sys.argv[4]) if len(sys.argv) > 4 else 16.0
 teil = sys.argv[5] if len(sys.argv) > 5 else "bass"
+balg = len(sys.argv) > 6 and sys.argv[6] == "balg"     # 01.12.2026: Kamerafahrt auf der Balgseite (Stimmplatten, Kammern)
 FPS = 25
 
 tmp = tempfile.mkdtemp()
@@ -19,6 +20,7 @@ cq.Assembly.importStep(step).export(glb, tolerance=0.6, angularTolerance=0.5)
 szene = trimesh.load(glb, force="scene")
 WEG = re.compile(r"^(Bassdeckel|Deckel$|Deckel_|Deckelschieber|Abdeckplatte|Abdeckung|Rosette|Gaze_Rosette|Fuss|Eckverzierung)") if teil == "bass" \
       else re.compile(r"^(Verdeck|Deckplatte|Blume|Schraube_Stuetze|Blech_|Verdeckstuetze)")
+if balg: WEG = re.compile(r"^(Balg|Balgrahmen_Leder)")                   # Balgseite: nichts Wesentliches ausblenden
 gruppen = {}
 for knoten in szene.graph.nodes_geometry:
     T_, g_ = szene.graph[knoten]
@@ -27,7 +29,7 @@ for knoten in szene.graph.nodes_geometry:
     m0 = szene.geometry[g_]
     if len(m0.faces) == 0: continue
     m = m0.copy(); m.apply_transform(T_)
-    if teil == "bass" and m.bounds[1][1] <= 4.6 and not name.startswith("Luft"): continue   # alles in der Deckelebene (Z 0-4, z. B. Leder unter dem Deckel)
+    if teil == "bass" and not balg and m.bounds[1][1] <= 4.6 and not name.startswith("Luft"): continue   # alles in der Deckelebene (Z 0-4, z. B. Leder unter dem Deckel)
     farbe = (179, 179, 179)
     try:
         f_ = np.asarray(m.visual.material.baseColorFactor[:3], float)
@@ -46,15 +48,16 @@ for farbe, teile in gruppen.items():
     netz = trimesh.util.concatenate(teile); alle.append(netz)
     pl.add_mesh(pv.wrap(netz), color=tuple(v / 255 for v in farbe), smooth_shading=False)
 pl.add_text(titel, position="upper_left", font_size=12, color="#3e2a17")
-pl.add_text("Bassmechanik geoeffnet (ohne Deckel)" if teil == "bass" else "Diskant ohne Verdeck", position="lower_left", font_size=9, color="#7a6a58")
+pl.add_text("Balgseite: Stimmplatten und Kammern" if balg and teil == "bass" else "Balgseite: Stimmstoecke und Stimmplatten" if balg
+            else "Bassmechanik geoeffnet (ohne Deckel)" if teil == "bass" else "Diskant ohne Verdeck", position="lower_left", font_size=9, color="#7a6a58")
 lo, hi = np.min([n.bounds[0] for n in alle], axis=0), np.max([n.bounds[1] for n in alle], axis=0)
 c0 = (lo + hi) / 2; R = np.linalg.norm(hi - lo) / 2
 L = hi[0] - lo[0]
-oben = g((0, 0, -1))                                            # Deckelseite oben (Bassteil liegt auf der Balgseite)
+oben = g((0, 0, -1)) if not balg else g((0, 0, 1))              # Deckelseite oben (Bassteil liegt auf der Balgseite); Balgseite umgekehrt
 
 def smooth(t): return t * t * (3 - 2 * t)
 def richtung(az, el):                                           # Blick von der Deckelseite: az um die Z-Achse, el ueber der Deckelebene
-    a, e = np.radians(az), np.radians(el)
+    a, e = np.radians(az), np.radians(-el if balg else el)
     return g((np.cos(e) * np.sin(a), np.cos(e) * np.cos(a), -np.sin(e)))   # Kameraposition relativ zur Mitte (Einheitsvektor)
 
 # Kamerafahrt: (Anteil der Zeit, Azimut, Elevation, Abstand*R, Blickpunkt-Verschiebung in X als Anteil der Laenge)

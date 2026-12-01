@@ -222,6 +222,12 @@ function zeigeVideos(rel) {
   const bew = (rel ? rel.assets : []).filter(a => /^Bass_.+_bewegung\.mp4$/.test(a.name) ).sort((x, y) => x.name.localeCompare(y.name, "de"));
   if (bew.length) zeilen.push(["Bassmechanik in Bewegung: Knöpfe nacheinander gedrückt, Achsen und Klappen bewegen sich, zuletzt die Lufttaste",
     bew.map(a => { const k = a.name.replace(/^Bass_|_bewegung\.mp4$/g, ""); return [(BASS[k] || {einbau: k}).einbau, a.browser_download_url]; })]);
+  const balg = (rel ? rel.assets : []).filter(a => /_balgseite\.mp4$/.test(a.name)).sort((x, y) => x.name.localeCompare(y.name, "de"));
+  const bname = a => { const n = a.name.replace(/_balgseite\.mp4$/, "");
+    if (n.startsWith("Bass_")) { const k = n.replace(/^Bass_/, "").replace(/_T\d+_L\d+$/, ""); return "Bass: " + (BASS[k] || {einbau: k}).einbau; }
+    const m = n.match(/^Diskant_(\w+?)_(\w+?)_(\d+)K_\d+mm(_Register)?$/) || [];
+    return "Diskant: " + (m[1] === "Strasser" ? "Strasser 3-reihig" : m[4] ? "mit Register" : m[1] === "Marie" ? "2-chörig" : (GSN[m[2]] || n)); };
+  if (balg.length) zeilen.push(["Balgseite: Kamerafahrt über Stimmplatten, Kammern und Stimmstöcke", balg.map(a => [bname(a), a.browser_download_url])]);
   if (bass.length) zeilen.push(["Alle Bassteile: geöffnete Bassmechanik, Kamerafahrt (Standardmaße)",
     bass.map(a => { const k = a.name.replace(/^Bass_|_animation\.mp4$/g, "").replace(/_T\d+_L\d+$/, ""); return [(BASS[k] || {einbau: k}).einbau, a.browser_download_url]; })]);
   document.querySelector("#animationen tbody").innerHTML = zeilen.map(([t, l]) =>
@@ -240,7 +246,7 @@ Promise.all([
   else {
     const gruppen = {};
     for (const a of gp.assets) {
-      const m = a.name.match(/^(.+?)_(step\.zip|Fraesdaten\.zip|vorschau(?:_\w+)?\.png|animation\.mp4|bewegung\.mp4)$/);
+      const m = a.name.match(/^(.+?)_(step\.zip|Fraesdaten\.zip|vorschau(?:_\w+)?\.png|animation\.mp4|bewegung\.mp4|balgseite\.mp4)$/);
       if (!m) continue;
       if (/_winkel(_ital)?_\d+K_18mm$/.test(m[1])) continue;   // Winkel-Griffstock mit 18 mm nicht baubar
       (gruppen[m[1]] = gruppen[m[1]] || {})[m[2]] = a;
@@ -305,7 +311,7 @@ Promise.all([
           <td class="haupt"><span class="titel">${x.teil}</span>${x.gepr ? '<span class="gepr">geprüft</span>' : ""}<br><span class="unter">${esc(x.me)}</span></td>
           <td class="zahl" data-k="Knöpfe">${x.kn}</td><td class="zahl" data-k="Reihen">${x.reihen}</td><td class="zahl" data-k="Chörig">${x.ch}</td>
           <td class="zahl" data-k="Helikon">${x.hel}</td><td class="zahl" data-k="Maße">${x.mass}${x.mass ? " mm" : ""}</td><td class="zahl" data-k="Knopfabstand">${x.ab}</td>
-          <td class="dateien vbild" data-k="Vorschau" data-titel="${esc(x.teil + " – " + x.me)}">${BILDER.filter(([k]) => g[k]).map(([k, t]) => `<a data-ansicht href="${g[k].browser_download_url}">${t}</a>`).join("")}${(g["animation.mp4"] || ANIM[n]) ? `<a data-ansicht href="${g["animation.mp4"] ? g["animation.mp4"].browser_download_url : ANIM[n]}">Animation</a>` : ""}${g["bewegung.mp4"] ? `<a data-ansicht href="${g["bewegung.mp4"].browser_download_url}">Mechanik in Bewegung</a>` : ""}</td>
+          <td class="dateien vbild" data-k="Vorschau" data-titel="${esc(x.teil + " – " + x.me)}">${BILDER.filter(([k]) => g[k]).map(([k, t]) => `<a data-ansicht href="${g[k].browser_download_url}">${t}</a>`).join("")}${(g["animation.mp4"] || ANIM[n]) ? `<a data-ansicht href="${g["animation.mp4"] ? g["animation.mp4"].browser_download_url : ANIM[n]}">Animation</a>` : ""}${g["balgseite.mp4"] ? `<a data-ansicht href="${g["balgseite.mp4"].browser_download_url}">Balgseite</a>` : ""}${g["bewegung.mp4"] ? `<a data-ansicht href="${g["bewegung.mp4"].browser_download_url}">Mechanik in Bewegung</a>` : ""}</td>
           <td class="dl dateien">${links}</td></tr>`;
       }).join("") || '<tr><td colspan="10" class="hinweis">Keine Modelle mit dieser Auswahl.</td></tr>';
     };
