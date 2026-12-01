@@ -10,6 +10,7 @@ import sys, os, math, pickle, collections
 import ezdxf, cadquery as cq
 from shapely.geometry import Polygon, LineString, Point, box as sbox
 from shapely.ops import unary_union
+from shapely import affinity
 
 K_FAKTOR, R_INNEN = 0.4, 2.5        # Johann 19.11.: gebogen ueber Halbrund 5 mm -> Innenradius 2,5
 
@@ -20,7 +21,7 @@ def _ausgleich(theta, t):
 
 def _poly_pts(p): return [(float(a), float(b)) for a, b in p.exterior.coords]
 
-def abwicklung(h, t, kvu):
+def abwicklung(h, t, kvu, mit_abbildung=False):
     pts = h["pts"]                                   # [(Y, X)] Pfad des Arms ab ya
     seg = []                                         # (Y0, Y1, Steigung kk)
     for (ya_, xa_), (yb_, xb_) in zip(pts, pts[1:]):
@@ -64,6 +65,7 @@ def abwicklung(h, t, kvu):
             uk = u_von(uu - 1e-6) + _ausgleich(thk, t) / 2
             L_ = LineString([(-500, uk), (900, uk)]).intersection(flach)
             if not L_.is_empty: linien.append((L_, sg * math.degrees(thk), "kroepf"))
+    if mit_abbildung: return flach, loch, linien, s_von, u_von
     return flach, loch, linien
 
 def _linien(msp, geo, layer):
@@ -209,6 +211,91 @@ def kunststoff(kst_step, ordner, name):
     doc.saveas(os.path.join(ordner, f"Kunststoffteil_{name}_fraesen.dxf"))
     return info, (round(bb.xlen, 1), round(bb.ylen, 1), round(-bb.zmin, 1))
 
+def schablone_dxf(D, ordner, d_fr=None):
+    """01.12.2026 (Johann): je Reihe eine Fraesschablone fuer das Holzteil auf dem flachen Alu-Hebel.
+    Ablauf an der Maschine: 1) Achsloch D2 in die Schablonenplatte bohren (Passstift durch die Buchse des Hebels);
+    2) Tasche fuer den abgewickelten 2-mm-Alu-Hebel fraesen und den Hebel mit bereits aufgeklebtem Holzteil (Uebermass)
+    einlegen; 3) Holzkontur exakt fraesen. Der Fraeser darf das Alu nie beruehren - geprueft wird die Fraeserbahn
+    (Kontur aussen um den Fraeserradius) gegen den Alu-Umriss; Ein- und Ausfahrt liegen an der Stelle mit dem groessten
+    Abstand zum Alu. Nullpunkt = Achsloch. Alle Hebel einer Reihe passen in dieselbe Tasche (Vereinigung der Umrisse)."""
+    d_fr = float(d_fr or os.environ.get("HOLZ_FRAESER", "2.0")); rf = d_fr / 2; SP = 0.1   # Spiel der Alu-Tasche
+    t = D["T_ALU"]; anz = collections.Counter(h["r"] for h in D["hebel"]); n = 0; bericht = []
+    for r in sorted(anz):
+        hp = D["holz"].get(r)
+        if hp is None: continue
+        hp = Polygon([(Y, u) for u, Y in hp.exterior.coords]).buffer(0)                   # (u, Y) wie die Alu-Projektion
+        alus, holze = [], []
+        for h in [h for h in D["hebel"] if h["r"] == r]:
+            flach, loch, linien, s_von, u_von = abwicklung(h, t, D["KV_U"], mit_abbildung=True)
+            ring = LineString(hp.exterior.coords).segmentize(0.25)
+            hz = Polygon([(s_von(Y) - loch[0], u_von(u) - loch[1]) for Y, u in ring.coords]).buffer(0)
+            alus.append(affinity.translate(flach, -loch[0], -loch[1])); holze.append(hz)
+        holz = holze[0]
+        abw = max(holz.symmetric_difference(z).area for z in holze)                       # Holzteil gleich auf allen Hebeln?
+        alu = unary_union(alus).buffer(0)
+        # Alu-Tasche: Umriss + Spiel, an spitzen Ecken Freistich (Kreis mit Fraeserradius), damit die Ecken des Blechs passen
+        tasche = alu.buffer(SP, join_style=2)
+        ecken = []
+        for g_ in (alu.geoms if hasattr(alu, "geoms") else [alu]):
+            co = list(g_.exterior.coords)[:-1]; m_ = len(co)
+            for i in range(m_):
+                a, b, c = co[i - 1], co[i], co[(i + 1) % m_]
+                v1, v2 = (a[0] - b[0], a[1] - b[1]), (c[0] - b[0], c[1] - b[1])
+                l1, l2 = math.hypot(*v1), math.hypot(*v2)
+                if l1 < 0.2 or l2 < 0.2: continue
+                w = math.degrees(math.acos(max(-1, min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)))))
+                if w < 150 and g_.buffer(-0.05).contains(Point(b[0] + (v1[0] / l1 + v2[0] / l2) * 0.3, b[1] + (v1[1] / l1 + v2[1] / l2) * 0.3)):
+                    ecken.append(b)
+        tasche = unary_union([tasche] + [Point(e).buffer(rf) for e in ecken]).buffer(0)
+        # Fraeserbahn um das Holz (Mitte) und ueberstrichene Flaeche; Beruehrung mit Alu = Fehler
+        bahn = holz.buffer(rf, join_style=1)
+        streif = bahn.buffer(rf).difference(holz)
+        trifft = streif.intersection(alu.buffer(-0.01))
+        # Ein-/Ausfahrt: Punkt der Holzkontur mit dem groessten Abstand zum Alu, Bogen R = max(3, d) tangential von aussen
+        kontur = LineString(holz.exterior.coords).segmentize(0.5)
+        bester = max(kontur.coords, key=lambda q: alu.distance(Point(q)) if not alu.contains(Point(q)) else -1)
+        R = max(3.0, d_fr)
+        k_ = list(holz.exterior.coords); j = min(range(len(k_) - 1), key=lambda i: LineString([k_[i], k_[i + 1]]).distance(Point(bester)))
+        (x0, y0), (x1, y1) = k_[j], k_[j + 1]; L_ = math.dist(k_[j], k_[j + 1]) or 1.0
+        dx, dy = (x1 - x0) / L_, (y1 - y0) / L_
+        nrm = (dy, -dx)
+        if holz.contains(Point(bester[0] + nrm[0] * 0.3, bester[1] + nrm[1] * 0.3)): nrm = (-nrm[0], -nrm[1])
+        C = (bester[0] + (R + rf) * nrm[0], bester[1] + (R + rf) * nrm[1])                 # Bogenmitte der Fraesermitte
+        P = (bester[0] + rf * nrm[0], bester[1] + rf * nrm[1])                             # Fraesermitte auf der Bahn
+        ein = [(C[0] + R * math.cos(a_), C[1] + R * math.sin(a_)) for a_ in
+               [math.atan2(P[1] - C[1], P[0] - C[0]) + k * math.pi / 2 / 12 * 1 for k in range(0, 13)]]
+        aus = [(C[0] + R * math.cos(a_), C[1] + R * math.sin(a_)) for a_ in
+               [math.atan2(P[1] - C[1], P[0] - C[0]) - k * math.pi / 2 / 12 for k in range(0, 13)]]
+        ein_trifft = unary_union([LineString(ein).buffer(rf), LineString(aus).buffer(rf)]).intersection(alu.buffer(-0.01)).area
+        doc, msp = _neu()
+        for lay, c in (("1_Achsloch_D2_bohren", 1), ("2_Alu_Tasche_T%g" % t, 5), ("3_Holzkontur_fraesen", 7), ("3_Fraeserbahn_Mitte_D%g" % d_fr, 8),
+                       ("3_Einfahren", 3), ("3_Ausfahren", 1), ("Alu_Hebel_Referenz", 9), ("KONFLIKT_Fraeser_trifft_Alu", 1), ("Text", 2)):
+            doc.layers.add(lay, color=c)
+        msp.add_circle((0, 0), 1.0, dxfattribs={"layer": "1_Achsloch_D2_bohren"})
+        for g_ in (tasche.geoms if hasattr(tasche, "geoms") else [tasche]):
+            msp.add_lwpolyline(_poly_pts(g_), close=True, dxfattribs={"layer": "2_Alu_Tasche_T%g" % t})
+        for a_ in alus: msp.add_lwpolyline(_poly_pts(a_), close=True, dxfattribs={"layer": "Alu_Hebel_Referenz"})
+        msp.add_lwpolyline(_poly_pts(holz), close=True, dxfattribs={"layer": "3_Holzkontur_fraesen"})
+        msp.add_lwpolyline(_poly_pts(bahn), close=True, dxfattribs={"layer": "3_Fraeserbahn_Mitte_D%g" % d_fr})
+        msp.add_lwpolyline(ein[::-1], dxfattribs={"layer": "3_Einfahren"}); msp.add_lwpolyline(aus, dxfattribs={"layer": "3_Ausfahren"})
+        for g_ in (trifft.geoms if hasattr(trifft, "geoms") else [trifft]):
+            if g_.geom_type == "Polygon" and g_.area > 0.001:
+                msp.add_lwpolyline(_poly_pts(g_), close=True, dxfattribs={"layer": "KONFLIKT_Fraeser_trifft_Alu"})
+        b = tasche.bounds
+        ok = trifft.area < 0.001 and ein_trifft < 0.001
+        zeilen = [f"Schablone Holzteil Reihe {r} ({anz[r]} Hebel), Nullpunkt = Achsloch",
+                  f"1) Achsloch D2 bohren (Passstift durch die Buchse)  2) Alu-Tasche {t:g} mm tief, Spiel {SP:g} mm, Freistiche D{d_fr:g} an {len(ecken)} Ecken",
+                  f"3) Holz {D['T_HOLZ']:g} mm exakt fraesen, Fraeser D{d_fr:g}, aussen; Ein-/Ausfahrt R{R:g} an der Stelle mit {alu.distance(Point(bester)):.1f} mm Abstand zum Alu",
+                  "Pruefung: Fraeser trifft das Alu " + ("NIE - in Ordnung" if ok else f"! Flaeche {trifft.area + ein_trifft:.2f} mm2 (Layer KONFLIKT)")]
+        for i_, z_ in enumerate(zeilen):
+            msp.add_text(z_, height=2.2, dxfattribs={"layer": "Text"}).set_placement((b[0], b[1] - 6 - i_ * 3.5))
+        doc.saveas(os.path.join(ordner, f"Schablone_Holzteil_Reihe{r}.dxf")); n += 1
+        bericht.append(f"Reihe {r}: " + ("ok" if ok else "KONFLIKT") + f", kleinster Abstand Fraeserbahn-Alu {streif.distance(alu) if not ok else bahn.exterior.distance(alu) - rf:.2f} mm, "
+                       f"Holz auf allen Hebeln gleich (Abweichung {abw:.2f} mm2), Tasche {b[2] - b[0]:.0f} x {b[3] - b[1]:.0f} mm")
+        print("  Schablone", bericht[-1])
+    if bericht: open(os.path.join(ordner, "Schablonen_Pruefung.txt"), "w").write("\n".join(bericht) + "\n")
+    return n
+
 def main(dump, kst_step, ordner):
     os.makedirs(ordner, exist_ok=True)
     D = pickle.load(open(dump, "rb"))
@@ -226,6 +313,7 @@ def main(dump, kst_step, ordner):
                                float(os.environ.get("ALU_PLATTE_BREITE", "300")), 2.0, 2.0,
                                float(os.environ.get("ALU_PLATTE_HOEHE", "600")))
     print("Holzteile:", holz_dxf(D, hd))
+    print("Schablonen Holzteil auf Alu:", schablone_dxf(D, hd))
     if os.path.exists(kst_step): print("Kunststoffteil:", kunststoff(kst_step, ordner, D["instrument"]))
     else: print("Kunststoffteil: keines (Winkel- bzw. Holzgriffstock)")   # 26.11.2026
 
