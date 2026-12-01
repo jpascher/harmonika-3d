@@ -57,6 +57,9 @@ jobs:
                        "bass_variante": "markus", "teilung": "standard", "laenge": "", "instrument": "markus", "griffstock": "traditionell", "knoepfe": "50", "abstand": "20"})
           jobs.append({"name": "Bass_Strasser", "teil": "bass", "direkt": "strasser", "breite": "",
                        "bass_variante": "markus", "teilung": "standard", "laenge": "", "instrument": "markus", "griffstock": "standard", "knoepfe": "50", "abstand": "20"})
+          # 01.12.2026: Markus 50 mit Registerschiebern (Auswahl setzt Schieber, Teilung 24, Hebel knick_c)
+          jobs.append({"name": "Diskant_Markus_standard_50K_20mm_Register", "teil": "diskant", "instrument": "register",
+                       "griffstock": "standard", "knoepfe": "50", "abstand": "20", "bass_variante": "markus", "teilung": "standard", "laenge": ""})
           a = os.environ["AUSWAHL"].split()
           if a and a[0] in ("diskant", "bass"): jobs = [j for j in jobs if j["teil"] == a[0]]
           elif a and a[0] != "alle": jobs = [j for j in jobs if j["name"] in a]
@@ -117,6 +120,10 @@ jobs:
           VORSCHAU: "true"
           PLATTEN: ""
           BELEGUNG: ""
+          SCHIEBER: ${{ steps.p.outputs.schieber }}
+          KLAPPENTEILUNG: ${{ steps.p.outputs.klappenteilung }}
+          NUR_REGISTER: ${{ steps.p.outputs.nur_register }}
+          REG_HEBEL: ${{ steps.p.outputs.register_hebel }}
         run: xvfb-run -a python3 markus-3d/ci/erzeuge_ci.py "$TEIL" "$VARIANTE" "$TEILUNG" "$LAENGE" ergebnis true
       - name: Teilprotokolle bei Fehler zeigen
         if: failure()
