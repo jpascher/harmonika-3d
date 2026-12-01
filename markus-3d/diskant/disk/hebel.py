@@ -1102,6 +1102,18 @@ if JP and globals().get("INSTR") is not None:
             if bb_.xmin - DK_BS / 2 - 0.5 < _xs[j_] < bb_.xmax + DK_BS / 2 + 0.5:
                 _xs[j_] = bb_.xmin - DK_BS / 2 - 0.5 if j_ == 1 else bb_.xmax + DK_BS / 2 + 0.5
                 print(f"Griffstock-Schraube {'rechts' if j_ else 'links'} wegen Schraubleiste nach X {_xs[j_]:.1f}")
+    _KIN_ = getattr(globals().get("REGMECH"), "KIN", {}) if globals().get("SCHIEBER") else {}
+    for j_ in range(2):                                   # 01.12.2026 (Johann): Schrauben neben die Kulissenbleche (weiter weg vom
+        for nm_, k_ in _KIN_.items():                     # kurzen Seitenteil), solange im Griffstock noch Material ist
+            kx_ = k_["kx"]
+            if kx_[0] - DK_BS / 2 - 0.5 < _xs[j_] < kx_[1] + DK_BS / 2 + 0.5:
+                xn_ = kx_[1] + DK_BS / 2 + 0.5 if j_ == 0 else kx_[0] - DK_BS / 2 - 0.5
+                _frei_sl = all(not (bb_.xmin - DK_BS / 2 - 0.5 < xn_ < bb_.xmax + DK_BS / 2 + 0.5) for bb_ in _sl)
+                if _frei_sl and ((j_ == 0 and xn_ <= XM0 - 3.0 - DK_BS / 2) or (j_ == 1 and xn_ >= XM1 + 3.0 + DK_BS / 2)):
+                    print(f"Griffstock-Schraube {'rechts' if j_ else 'links'} neben die Kulisse {nm_}: X {_xs[j_]:.1f} -> {xn_:.1f}")
+                    _xs[j_] = xn_
+                else:
+                    print(f"Griffstock-Schraube {'rechts' if j_ else 'links'}: neben Kulisse {nm_} kein Griffstock-Material mehr (X {xn_:.1f}), bleibt bei {_xs[j_]:.1f}")
     for n_, (y_, d_) in _yt.items():
         for j_, x_ in enumerate(_xs):
             GS_LOECHER.append((x_, y_, n_, _bs(cq.Vector(x_, y_, T_BODEN + 5.0), cq.Vector(0, 0, -1), T_BODEN + 5.0 + _T_GS,
@@ -1119,7 +1131,7 @@ if JP and globals().get("INSTR") is not None:
                     if x0_ <= x_ <= x1_ and y0_ <= y_ <= y1_: _zt = zf_       # in der abgesenkten Tasche
                 try:                    # 01.12.2026: Kulisse liegt jetzt hoeher auf der 2-mm-Leiste, laeuft aber ueber die Koepfe ->
                     import registermechanik as _rmk                          # Kopf immer 0,4 unter der Kulisse versenken
-                    if _zt > _rmk.Z_KUL[0] - 0.4:
+                    if _zt > _rmk.Z_KUL[0] - 0.4 and any(k_["kx"][0] - DK_BS / 2 - 0.3 < x_ < k_["kx"][1] + DK_BS / 2 + 0.3 for k_ in _KIN_.values()):
                         SENK_GS.append(cq.Solid.makeCylinder(DK_BS / 2 + 0.15, T_BODEN + 6.0 - (_rmk.Z_KUL[0] - 0.4), cq.Vector(x_, y_, _rmk.Z_KUL[0] - 0.4 - 0.05)))
                         _zt = _rmk.Z_KUL[0] - 0.4
                 except ImportError: pass
