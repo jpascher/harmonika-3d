@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Technik – wie die Modelle entstehen</title>
+<style>
+  :root { --holz:#6b4a2b; --holz-hell:#a8794c; --papier:#f7f2ea; --tinte:#2b2118; --linie:#e2d6c4; --gruen:#3f6b3a; --gelb:#fbf3dc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: Georgia, "Times New Roman", serif; background:var(--papier); color:var(--tinte); line-height:1.6; }
+  header { background:linear-gradient(135deg,var(--holz),#3e2a17); color:#fff; padding:2rem 1.5rem 1.6rem; }
+  header .innen { max-width:1100px; margin:0 auto; display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap; }
+  h1 { margin:0; font-size:1.9rem; font-weight:normal; }
+  header p { margin:.4rem 0 0; font-family:system-ui,sans-serif; font-size:.9rem; opacity:.85; }
+  header a { color:#fff; font-family:system-ui,sans-serif; font-size:.9rem; }
+  .rahmen { max-width:1100px; margin:0 auto; display:grid; grid-template-columns:230px 1fr; gap:2rem; padding:1.5rem; }
+  nav { position:sticky; top:1rem; align-self:start; font-family:system-ui,sans-serif; font-size:.88rem; }
+  nav a { display:block; color:var(--holz); text-decoration:none; padding:.3rem .5rem; border-left:3px solid transparent; }
+  nav a:hover { border-left-color:var(--holz-hell); background:#fff; }
+  main section { background:#fff; border:1px solid var(--linie); border-radius:10px; padding:1.2rem 1.5rem; margin-bottom:1.3rem; }
+  main p, td { font-family:system-ui,sans-serif; font-size:.94rem; }
+  h2 { font-weight:normal; margin:.2rem 0 .8rem; font-size:1.4rem; }
+  table { border-collapse:collapse; width:100%; margin:.5rem 0 1rem; }
+  th, td { text-align:left; padding:.4rem .6rem; border-bottom:1px solid var(--linie); vertical-align:top; }
+  th { font-family:system-ui,sans-serif; font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; color:#8a7a66; font-weight:600; }
+  code { background:#f3ede3; padding:.05rem .35rem; border-radius:4px; font-size:.86em; }
+  .hinweis { background:var(--gelb); border-left:4px solid #d4a72c; padding:.7rem 1rem; border-radius:6px; font-family:system-ui,sans-serif; font-size:.9rem; margin:.8rem 0; }
+  @media (max-width:800px){ .rahmen{grid-template-columns:1fr} nav{position:static} }
+</style>
+</head>
+<body>
+<header><div class="innen">
+  <div><h1>Technik: wie die Modelle entstehen</h1>
+  <p>Für Interessierte, die das Repository selbst nutzen oder weiterentwickeln wollen. Zum Herunterladen und Ansehen der Modelle braucht man das nicht.</p></div>
+  <a href="./">← zurück zur Übersicht</a>
+</div></header>
+<div class="rahmen">
+<nav>
+  <a href="#grundsatz">Grundsatz</a>
+  <a href="#werkzeuge">Programme und Bibliotheken</a>
+  <a href="#eingaben">Eingaben</a>
+  <a href="#diskant">Diskantteil</a>
+  <a href="#bass">Bassteil</a>
+  <a href="#pruefung">Prüfungen</a>
+  <a href="#step">STEP-Ausgabe</a>
+  <a href="#masse">Gehäusemaße ändern</a>
+  <a href="#fraesen">Fräsdaten (DXF, Fusion)</a>
+  <a href="#bilder">Vorschau und Animationen</a>
+  <a href="#github">Rechnen auf GitHub</a>
+  <a href="#webseite">Webseite</a>
+  <a href="#lokal">Am eigenen Rechner</a>
+</nav>
+<main>
+
+<section id="grundsatz">
+<h2>Grundsatz</h2>
+<p>Kein Modell wird von Hand in einem CAD-Programm gezeichnet. Jedes Teil – vom Gehäuserahmen über Stimmstöcke, Klappen und Hebel bis zur Schraube – entsteht durch ein Python-Programm, das die Geometrie aus Zahlen und aus den Werkstattzeichnungen berechnet. Ein Modell ist damit immer das Ergebnis eines Programmlaufs: Ändert man eine Eingabe (Knopfzahl, Knopfabstand, Plattenlänge, Gehäusemaß, Griffstock-Bauart), rechnet man neu und bekommt Modell, Prüfprotokoll und alle Fertigungsdateien in einem Zug, ohne Nacharbeit.</p>
+<p>Fusion 360 wird nur am Ende verwendet: zum Ansehen und Prüfen der fertigen STEP-Modelle und für die Werkzeugwege (CAM) der dreidimensional zu fräsenden Diskant-Stimmstöcke und Griffstöcke. Alle 2D-Frästeile gehen als DXF an CamBam.</p>
+</section>
+
+<section id="werkzeuge">
+<h2>Programme und Bibliotheken</h2>
+<p>Alles läuft unter Python 3.12 mit fest eingetragenen Paketversionen (<code>markus-3d/ci/requirements.txt</code>), damit ein Modell heute und in einem Jahr gleich herauskommt.</p>
+<table>
+<tr><th>Paket</th><th>Wofür</th></tr>
+<tr><td><code>cadquery 2.8</code></td><td>3D-Volumenmodell. CadQuery ist eine Python-Schnittstelle zum Geometriekern <b>OpenCascade 7.9</b> (über OCP): Extrudieren, Drehen, Boolesche Operationen (Vereinigen, Abziehen, Schneiden), Verrundungen, Baugruppen mit Namen und Farben, STEP-Export.</td></tr>
+<tr><td><code>ezdxf 1.4</code></td><td>Lesen der Werkstattzeichnungen (DXF aus AutoCAD LT) und Schreiben aller DXF-Fräsdateien (Version R2013, Einheit mm).</td></tr>
+<tr><td><code>shapely 2.2</code></td><td>2D-Geometrie: Umrisse aus der Zeichnung als Polygone, Versatz (Fräserradius, Spiel), Verschneiden, Erkennen von Durchbrüchen und Taschen, Verschachteln der Alu-Hebel.</td></tr>
+<tr><td><code>numpy, scipy</code></td><td>Rechnen mit Punkten und Matrizen, Drehungen, Ausgleichsrechnungen (z. B. Achsrichtung aus Punkten).</td></tr>
+<tr><td><code>trimesh, pyvista (VTK)</code></td><td>Dreiecksnetze für Vorschaubilder, GLB-Vorschau und Animationen; Bildberechnung ohne Bildschirm (offscreen, auf GitHub mit <code>xvfb</code>).</td></tr>
+<tr><td><code>matplotlib</code></td><td>Schnitt- und Kontrollbilder.</td></tr>
+<tr><td><code>ffmpeg</code></td><td>Einzelbilder der Animation zu MP4 (H.264).</td></tr>
+</table>
+</section>
+
+<section id="eingaben">
+<h2>Eingaben</h2>
+<p>Die Maße stammen aus den Werkstattzeichnungen. Sie liegen als DXF im Repository (z. B. Rahmen, Griffstock-Schnitte, Hebelformen, Verdeckmuster, Engel, Eckverzierungen, Griffstock-Endformen) und werden mit ezdxf gelesen; Bögen in Polylinien werden dabei in feine Teilstücke aufgelöst. Was sich je Instrument ändert, steht in einfachen Textdateien: der <b>Tastenliste</b> (Diskant: Name, Chörigkeit, Griffstock-Bauart, Gehäusemaße und je Reihe Knopfzahl, Knopfabstand, Klappenlagen und Stimmplattenlängen) und beim Bass in den Belegungsdaten (welcher Knopf welche Klappe öffnet).</p>
+<p>Für Anfragen über die Webseite setzt <code>ci/tastenliste_bauen.py</code> aus der Auswahl eine Tastenliste zusammen: Kopf aus der passenden Griffstock-Vorlage, Reihen aus der Knopfzahl-Vorlage, eigene Plattenlängen, Endform, und rechnet die Knopfpyramide maßstäblich auf den gewählten Knopfabstand um.</p>
+</section>
+
+<section id="diskant">
+<h2>Diskantteil</h2>
+<p>Hauptprogramm ist <code>diskant/disk/diskant.py</code>. Es liest über <code>instrument.py</code> die Tastenliste und baut der Reihe nach Rahmen und Boden, die Stimmstöcke (Kanzellen aus den Plattenlängen, Stegbreite und Tiefe aus der Plattenlänge abgeleitet, schräg gestellt), Klappen mit Leder, Verdeck und Eckverzierungen. Die Mechanik baut <code>hebel.py</code>: Knopfpyramide, Alu-Hebel mit Biegungen und Messingbuchsen, Drehfedern, Kunststoffteil mit Rastmarken. Für die anderen Griffstock-Bauarten kommen eigene Module dazu – <code>trad.py</code> (Holzhebel auf durchgehenden Achsen), <code>kugel.py</code> (Kugellager mit POM-Stützen), <code>kolben_geo.py</code> (verdeckt mit Kolben), <code>winkel_geo.py</code>/<code>winkel_teile.py</code> (Alu-Winkel mit einer Achse) – sowie <code>registerschieber.py</code> und <code>registermechanik.py</code> für die Registervariante und <code>eckverzierung.py</code> für Blechverdeck (abgewickeltes Blech, auf Profil gebogen) und gefaltete Eckbleche. Die Griffstock-Endform (gerade oder geschwungen) wird am Ende aus einem Umriss in der Zeichnungsebene ausgeschnitten.</p>
+<p>Jedes Teil ist ein Volumen mit Namen und Werkstoff-Farbe. Gebaut wird meist so: Umriss aus der Zeichnung oder aus Zahlen als shapely-Polygon, als Fläche in der richtigen Ebene in CadQuery angelegt, extrudiert und mit Booleschen Operationen bearbeitet.</p>
+</section>
+
+<section id="bass">
+<h2>Bassteil</h2>
+<p>Jede Bass-Bauform hat ein eigenes Hauptprogramm, weil sich der Einbau grundsätzlich unterscheidet: <code>bass/bass_erzeuge.py</code> (Markus, Längen und Knopfteilungen über <code>streck.py</code>), <code>marie38/kammern38.py</code>, <code>andreas/andreas.py</code> (beides Etagenbässe), <code>eduard/eduard.py</code> und <code>gerhard/gerhard.py</code> (Winkelbässe), <code>v340/v340.py</code>, <code>variante3/</code>, <code>kugellager/</code> (Standardmechanik Helikon 4/4 und 4/5) und <code>strasser/strasser_kb.py</code>. Die Mechanik – Achsen mit angeschweißten Schenkeln, Klappenhebel, Gabelgelenke, Schubstangen, Lagerböcke, Federn, Lufttaste – entsteht aus der Belegung: <code>bass/belegung.py</code> prüft sie (Klappen + Kopplungen = Knöpfe) und ordnet die Achsen den freien Gassen zu. Die Zeichnungen sind von außen gezeichnet; das fertige Bassteil wird deshalb beim Ausgeben in X gespiegelt.</p>
+</section>
+
+<section id="pruefung">
+<h2>Prüfungen</h2>
+<p>Jeder Lauf prüft das Modell auf Durchdringungen: Für jedes Paar von Teilen werden zuerst die umschließenden Quader verglichen, nur bei Überlappung wird mit OpenCascade das gemeinsame Volumen berechnet; alles über 0,5 mm³ steht als Kollision im Protokoll (<code>…kollision.json</code>). Beim Bass wird zusätzlich jede Taste im gedrückten Zustand gerechnet – Achse samt Schenkeln und Klappe um die Achse gedreht, Knopf, Schubstange und Gelenkkopf um den Knopfhub verschoben – und wieder gegen alle festen Teile geprüft. Die Registermechanik wird über alle Rasten und Zwischenstellungen geprüft. Diese Bewegungsdaten schreibt der Generator außerdem in <code>kinematik.json</code>; daraus entstehen die Animationen „Mechanik in Bewegung“.</p>
+</section>
+
+<section id="step">
+<h2>STEP-Ausgabe</h2>
+<p>Alle Teile kommen in eine CadQuery-Baugruppe mit Teilenamen und Farben und werden über den XCAF-Schreiber von OpenCascade als <b>STEP AP214</b> („automotive design“) ausgegeben. In Fusion erscheint dadurch jedes Teil als eigene Komponente mit Namen; die Hebel einer Knopfreihe haben je Reihe eine eigene Farbe. Die STEP-Dateien sind groß (bis über 100 MB) und werden für den Download gepackt.</p>
+</section>
+
+<section id="masse">
+<h2>Gehäusemaße ändern</h2>
+<p>Breite und – bei den Bassteilen außer Markus – Länge ändert <code>ci/masse.py</code> am fertigen Modell: Es sucht eine Schnittebene, an der jedes kreuzende Teil gleichen Querschnitt hat, schneidet dort auf und füllt mit diesem Querschnitt auf (beim Schmälern wird ein Streifen herausgenommen). Stimmplatten, Stimmstöcke, Kammern, Klappen und Mechanik werden nie geschnitten, Wände bleiben mindestens 4 mm. Danach wird erneut auf Kollisionen geprüft; bei einer neuen Berührung bricht die Rechnung ab.</p>
+</section>
+
+<section id="fraesen">
+<h2>Fräsdaten (DXF für CamBam, Daten für Fusion-CAM)</h2>
+<p><b>2D-Teile:</b> <code>ci/platten_dxf.py</code> zerlegt das fertige STEP-Modell. Für jedes Teil wird die Dickenrichtung aus der größten ebenen Fläche bestimmt; stehen alle Flächen waagrecht oder senkrecht dazu, ist es ein 2,5D-Frästeil. Es wird in Scheiben zwischen den waagrechten Ebenen zerlegt, daraus entstehen Außenkontur, Durchbrüche, Bohrungen (als Kreise) und Taschen von oben bzw. unten mit Tiefe im Layernamen. Gleiche Teile werden zusammengefasst, die Dateien nach Plattenstärke sortiert, dazu eine Übersicht als CSV. Teile mit Schrägen stehen in einer eigenen Liste.</p>
+<p><b>Diskant-Stimmstöcke und Griffstock:</b> <code>diskant/disk/erzeuge.py</code> erzeugt je Stimmstock die Fräsfassung (Vorder- und Rückseite aufgeklappt, 0,5 mm Material dazwischen) und mit <code>gs_fraes.py</code> den Griffstock in Fräslage mit den Bearbeitungen je Fräser (6 mm Flächen, 2,5 bzw. 3,175 mm Kanäle). Alles, was das Fusion-Skript „Fraesen_Aktualisieren“ braucht, steht in <code>fraes_liste.json</code>; das Skript setzt die Teile in Fusion ein und legt die CAM-Einrichtungen an, die Werkzeugwege werden in Fusion berechnet.</p>
+<p><b>Hebel und Holzteile:</b> <code>teile_dxf.py</code> wickelt jeden Alu-Hebel ab (Blech 2 mm, Biegung über Halbrund 5 mm, neutrale Faser k = 0,4) und zeichnet die Holzteile je Reihe; <code>alu_verschachteln.py</code> setzt alle Alu-Hebel auf Frästafeln 300 × 600 mm (2-mm-Fräser, mindestens 2 mm Steg, Drehen erlaubt, Spiegeln nie) mit gravierter Nummer und Biegemarken.</p>
+<p><b>Bass-Achsen:</b> <code>ci/achsen_lehre.py</code> erkennt die Drahtteile, streckt sie mit Biegeradius auf Zuschnittlänge und erzeugt eine Schweißschablone (Nuten zum Einlegen, Nummern, Biegemarken) samt Zuschnitt- und Biegeliste.</p>
+</section>
+
+<section id="bilder">
+<h2>Vorschau und Animationen</h2>
+<p><code>ci/vorschau.py</code> wandelt das STEP über CadQuery in ein Dreiecksnetz (GLB) und rechnet mit pyvista vier Ansichten (gesamt, Griffstock- bzw. Knopfseite, Deckel, innen). <code>ci/animation_bass.py</code> erzeugt die Kamerafahrten (Bass ohne Deckel, Diskant ohne Verdeck): Kamerapfad aus Schlüsselstellungen mit weichem Übergang, 25 Bilder je Sekunde, mit ffmpeg zu MP4. <code>ci/animation_hebel.py</code> bewegt nach <code>kinematik.json</code> jede Taste nacheinander – Drehung um die tatsächliche Achse (auch schräg liegende Achsen), Schub um den Knopfhub – und folgt mit der Kamera dem gedrückten Knopf.</p>
+</section>
+
+<section id="github">
+<h2>Rechnen auf GitHub</h2>
+<p>Gerechnet wird auf GitHub Actions (Ubuntu, 4 Kerne, 16 GB, bis 2½ Stunden je Lauf, für öffentliche Repositories kostenlos). Die Abläufe liegen in <code>.github/workflows/</code>:</p>
+<table>
+<tr><th>Ablauf</th><th>Aufgabe</th></tr>
+<tr><td><code>harmonika_erzeugen.yml</code></td><td>Ein Modell nach Auswahl oder Anfrage-Formular. <code>ci/auswahl.py</code> prüft jede Eingabe gegen feste Listen und Zahlenbereiche und lehnt Unbaubares mit Begründung ab; <code>ci/erzeuge_ci.py</code> startet den passenden Generator. Ergebnis als Release „modell-Nummer“, bei Anfragen als Antwort mit Link.</td></tr>
+<tr><td><code>alle_modelle.yml</code></td><td>Alle Varianten (Release „Alle Modelle“), bis zu 18 gleichzeitig; <code>ci/release_pakete.py</code> packt Modell, Fräsdaten, Bilder und Bewegungsdaten.</td></tr>
+<tr><td><code>vorschaubilder.yml</code></td><td>Vorschaubilder aus vorhandenen STEP nachrechnen, ohne die Modelle neu zu erzeugen.</td></tr>
+<tr><td><code>animationen.yml</code></td><td>Kamerafahrten und „Mechanik in Bewegung“.</td></tr>
+</table>
+<p>Die großen Dateien liegen nur in den Releases, nicht im Repository, damit es klein bleibt.</p>
+</section>
+
+<section id="webseite">
+<h2>Webseite</h2>
+<p>Die Webseite (GitHub Pages aus <code>docs/</code>) besteht aus statischen HTML-Seiten mit JavaScript, ohne Server. Die Modellliste holt sich die Dateien der Releases zur Laufzeit über die GitHub-Schnittstelle (REST-API); die Knopfanordnung wird als SVG aus den Belegungs- und Tastendaten gezeichnet. Der Konfigurator prüft die Auswahl mit den Regeln aus <code>docs/konfig_daten.json</code> (erzeugt von <code>ci/konfig_daten.py</code>) und öffnet ein vorausgefülltes Anfrage-Formular (GitHub Issue), das den Rechenlauf auslöst.</p>
+</section>
+
+<section id="lokal">
+<h2>Am eigenen Rechner</h2>
+<p>Dieselben Programme laufen auch lokal, wenn Python 3.12 und die Pakete aus <code>requirements.txt</code> installiert sind, z. B.</p>
+<p><code>python3 markus-3d/ci/erzeuge_ci.py bass v340 standard 380 ergebnis</code><br>
+<code>python3 markus-3d/diskant/disk/erzeuge.py tastenliste_markus.txt ergebnis v1</code></p>
+<p class="hinweis">Ein Diskant mit allen Fräsdaten braucht je nach Griffstock 20–45 Minuten Rechenzeit und mehrere GB Speicher; auf einem langsamen Rechner ist GitHub die bessere Wahl.</p>
+</section>
+
+</main>
+</div>
+</body>
+</html>
