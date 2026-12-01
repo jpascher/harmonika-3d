@@ -65,14 +65,15 @@ if KOPPEL:
     R_PF, R_PFS, L_PFS, R_STG = 4.25, 2.75, 10.0, 1.5           # Pfannengehaeuse, Pfannenschaft (bis 10 mm ab Kugelmitte), Stange M3
     E_KUG = 5.0                                                 # Kurbel: zwei Kugelbolzen nebeneinander quer zum Arm (B links, A rechts)
 # Leiste / Kulisse
-Z_LEI = (5.55, 7.05); B_LEI = 5.6                               # Leiste Messing 1,5 mm direkt auf den Schieberlaschen, Bolzen eingepresst (niedrig gegen Kippen)
-Z_BUND = 7.05                                                   # Bolzen D3 bis Leistenoberkante, darueber Zapfen D1
-Z_KUL = (7.15, 8.15)                                            # Kulissenblech Messing 1 mm direkt auf der Leiste (Verstaerkungsleiste an den Enden abgesenkt)
+Z_LEI = (5.55, 7.55); B_LEI = 5.6                               # Leiste (Verbindungsbuegel) Messing 2 mm (01.12.2026, vorher 1,5) direkt auf den Schieberlaschen, Bolzen eingepresst
+Z_BUND = 7.55                                                   # Bolzen D3 bis Leistenoberkante, darueber Zapfen D1
+Z_KUL = (7.65, 8.65)                                            # Kulissenblech Messing 1 mm direkt auf der Leiste (01.12.2026: auf die 2-mm-Leiste angehoben)
 R_LAGER, R_ZAPFEN, NUT_B = 1.5, 0.5, 3.1                        # Kugellager 681 (3x1x1), Nutbreite
-Z_BOLZEN0 = 4.4                                                 # Passstift D1 x 4 (Z 4,4-8,4): Langloch im POM-Traeger, Schieberschlitz, Leiste (eingepresst), Lager 681
-D_PASS, L_PASS = 1.0, 4.0
+Z_BOLZEN0 = 4.4                                                 # Passstift D1 x 4,3 (Z 4,4-8,7, aus 5 mm gekuerzt): Langloch im POM-Traeger, Schieberschlitz, Leiste (eingepresst), Lager 681 (Z 7,65-8,65)
+D_PASS, L_PASS = 1.0, 4.3
 Z_TR0, Z_TR1 = 3.0, 5.0                                         # POM-Traeger: 1 mm in den Boden eingelassen, buendig mit dem Leder (Schieber liegen darauf)
 RAND_KUL = 1.45                                                 # Steg ausserhalb der Nuten
+Z_TEIL = Z_KUL[0] - 0.05                                        # 01.12.2026: Trennebene Unterteil / Halterungen (Unterkante Kulisse)
 KIN = {}
 
 
@@ -362,7 +363,7 @@ def teile(INSTR, L, RI, B, box):
         # Kulissenschienen; vorne verlaengert und dort mit dem Boden verschraubt
         gx = (bx[0] + 0.7, bx[1] - 0.5) if nm == "B" else (ax[0] + 0.5, ax[1] - 0.5)
         ztop_f = Z_KUL[0] - 0.05                                     # Endfuehrungen oben offen, die Kulisse haelt die Leiste
-        tr_teile, tr_flaeche, tr_wz, tr_schr = [], [], [], []
+        tr_teile, tr_flaeche, tr_wz, tr_schr, tr_halt, SCHR_HALT, ZAPFEN_N = [], [], [], [], [], {}, {}
         for nm2, (y0_, y1_, p0, p1) in (("hinten", (max(ly0 - 5.5, 47.3), ly0 + 3.0, ly0 - 0.2, ly0 + 3.2)), ("vorne", (ly1 - 3.0, ly1 + 5.5, ly1 - 3.2, ly1 + 0.2))):
             tr_teile.append(box(gx[0], gx[1], y0_, y1_, Z_TR1 - 0.01, ztop_f).cut(box(gx[0] - 1, gx[1] + 1, p0, p1, Z_LEI[0] - 0.2, Z_LEI[1] + 0.2)))
             wand = (y0_, p0) if nm2 == "hinten" else (p1, y1_)
@@ -411,15 +412,40 @@ def teile(INSTR, L, RI, B, box):
             else:
                 wand = (xa + 0.3, xb) if not inn else (xa, xb - 0.3)
                 led = (xa - 0.4, xa + 0.3) if not inn else (xb - 0.3, xb + 0.4)
-            f_ = box(*wand, yy0, yy1, Z_TR1 - 0.01, Z_KUL[1] + 1.0)
+            # 01.12.2026 (Johann): Traeger in der Hoehe geteilt, beide Teile aus 5-mm-POM nur von oben fraesbar.
+            # Unterteil (mit dem Boden verklebt und verschraubt): Wand und Auflage bis Unterkante Kulisse, Auflage bis auf die
+            # Grundplatte voll (keine Hinterschneidung); danach Schieber und Kulissenblech von oben einlegen.
+            # Halterung (Niederhalter): Wand ab Unterkante Kulisse mit Lippe ueber dem Blech, mit zwei Zapfen im Unterteil
+            # verrastet und mit den Schrauben dieser Schiene festgeschraubt (Fraesen von der Unterseite her).
+            f_ = box(*wand, yy0, yy1, Z_TR1 - 0.01, Z_TEIL)
             for ya_, yb_ in ((yy0, ly0 - 0.5), (ly1 + 0.5, yy1)):        # Auflage nur ausserhalb der Leiste (dort traegt die Leiste)
-                if yb_ - ya_ > 1.0: f_ = f_.fuse(box(*led, ya_, yb_, Z_TR1 + 0.6, Z_KUL[0] - 0.05))
-            f_ = f_.fuse(box(min(wand[0], led[0]), max(wand[1], led[1]), yy0, yy1, Z_KUL[1] + 0.2, Z_KUL[1] + 1.0))
+                if yb_ - ya_ > 1.0: f_ = f_.fuse(box(*led, ya_, yb_, Z_TR1 - 0.01, Z_KUL[0] - 0.05))
             tr_flaeche.append(sbox(min(wand[0], led[0]), yy0, max(wand[1], led[1]), yy1))
+            # Halterung je Schiene als ein Stueck: sie wird erst nach dem Einlegen der Schieber und des Kulissenblechs
+            # aufgesetzt und liegt ganz ueber der Leiste (ab Z_TEIL) -> die Laschengassen muessen nur im Unterteil offen sein.
+            # Feder/Nut und Schrauben nur dort, wo das Unterteil steht (ausserhalb der Gassen).
+            x0h_, x1h_ = min(wand[0], led[0]), max(wand[1], led[1])
+            xz_ = (wand[0] + wand[1]) / 2
+            xw = xz_ if wand[1] - wand[0] < 3.0 else (wand[0] + 1.6 if (nm == "B") != inn else wand[1] - 1.6)
+            gasse_ = SWEEP.buffer(0.5)
+            hal = box(*wand, yy0, yy1, Z_TEIL, Z_KUL[1] + 1.0).fuse(box(x0h_, x1h_, yy0, yy1, Z_KUL[1] + 0.2, Z_KUL[1] + 1.0))
+            # Verrastung als Laengsnut (Johann 01.12.2026): Nut 1,5 breit x 1,1 tief im Unterteil (mit dem 1,5-mm-Fraeser),
+            # Feder 1,4 breit x 1,0 hoch an der Halterung; nur wo das Unterteil steht (nicht ueber den Laschengassen),
+            # Feder je Ende 0,8 kuerzer (runde Nutenden des Fraesers)
+            NB_ = float(os.environ.get("REG_NUT_B", "1.5"))
+            st_ = sbox(xz_ - NB_ / 2, yy0 + 1.0, xz_ + NB_ / 2, yy1 - 1.0).difference(gasse_.buffer(0.3))
+            zap_ = []
+            for g_ in (getattr(st_, "geoms", None) or [st_]):
+                if g_.is_empty or g_.geom_type != "Polygon": continue
+                ya_, yb_ = g_.bounds[1], g_.bounds[3]
+                if yb_ - ya_ < 4.0: continue
+                f_ = f_.cut(box(xz_ - NB_ / 2, xz_ + NB_ / 2, ya_, yb_, Z_TEIL - 1.1, Z_TEIL + 0.01))
+                hal = hal.fuse(box(xz_ - NB_ / 2 + 0.05, xz_ + NB_ / 2 - 0.05, ya_ + 0.8, yb_ - 0.8, Z_TEIL - 1.0, Z_TEIL + 0.01))
+                zap_.append(round(yb_ - ya_ - 1.6, 1))
             n_s = max(2, int((yy1 - yy0) // 35.0) + 1)
-            xw = (wand[0] + wand[1]) / 2 if wand[1] - wand[0] < 3.0 else (wand[0] + 1.6 if (nm == "B") != inn else wand[1] - 1.6)
             for j in range(n_s):
-                tr_schr.append((xw, yy0 + 4.0 + (yy1 - yy0 - 8.0) * j / (n_s - 1), Z_KUL[1] + 1.0 + HK_SCHR, False, (yy0 + 2.0, yy1 - 2.0)))
+                tr_schr.append((xw, yy0 + 4.5 + (yy1 - yy0 - 9.0) * j / (n_s - 1), Z_KUL[1] + 1.0 + HK_SCHR, False, (yy0 + 3.0, yy1 - 3.0)))
+            tr_halt.append((nm2, hal, yy0, yy1)); ZAPFEN_N[nm2] = zap_
             tr_teile.append(f_)
         # Traeger zusammensetzen: Grundplatte + Endfuehrungen + Schienen, Aussparungen, Schrauben, Tasche im Boden
         fl = unary_union(tr_flaeche).intersection(sbox(RI, 0, L - RI, B - RI))
@@ -427,10 +453,12 @@ def teile(INSTR, L, RI, B, box):
         for t_ in tr_teile: tr = tr.fuse(t_)
         # 29.11. (Johann): ueber dem ganzen Laschenweg (Ruhelage bis ganz ausgefahren) oben offen -> Schieber von oben einlegbar,
         # auch wenn der Traeger schon verschraubt ist; die Laschen laufen in einer nach oben offenen Gasse (0,5 mm Luft je Seite)
-        kanal = SWEEP.buffer(0.5).intersection(fl.buffer(1.0))
+        kanal = SWEEP.buffer(0.5).intersection(fl.buffer(1.0)); KANAL_WZ = None
         if not kanal.is_empty:
             for g_ in (getattr(kanal, "geoms", None) or [kanal]):
-                if g_.area > 0.01: tr = tr.cut(xy(g_, Z_TR1 - 0.05, Z_KUL[1] + 3.0))
+                if g_.area > 0.01:
+                    w_ = xy(g_, Z_TR1 - 0.05, Z_KUL[1] + 3.0); tr = tr.cut(w_)
+                    KANAL_WZ = w_ if KANAL_WZ is None else KANAL_WZ.fuse(w_)
         for g_ in tr_lang: tr = tr.cut(xy(g_, Z_TR0 + 0.6, Z_TR1 + 0.5))
         n_ok = 0
         for j, (xs_, ys_, zt_, vs_, (lo_, hi_)) in enumerate(tr_schr):
@@ -438,11 +466,18 @@ def teile(INSTR, L, RI, B, box):
             if ys_ is None or any(g_.buffer(DK_SCHR / 2 + 0.3).contains(Point(xs_, ys_)) for g_ in tr_lang): continue
             sch, wz, wu = _schraube(cq, xs_, ys_, zt_, 0.0, vs_)
             tr = tr.cut(wz); schnitte.append(("Diskantboden", wu)); n_ok += 1
+            tr_halt = [(h_n, h_.cut(wz), a_, b_) for h_n, h_, a_, b_ in tr_halt]
+            for h_ in tr_halt:
+                bb_ = h_[1].BoundingBox()
+                if h_[2] <= ys_ <= h_[3] and bb_.xmin <= xs_ <= bb_.xmax: SCHR_HALT[h_[0]] = SCHR_HALT.get(h_[0], 0) + 1
             out.append((f"Register_Schraube_Traeger_{nm}_{j+1}", sch, "Stahl"))
         out.append((f"Register_Fuehrungstraeger_{nm}", tr, "POM"))
+        for h_n, h_, a_, b_ in tr_halt:
+            if SCHR_HALT.get(h_n, 0) == 0 or not ZAPFEN_N.get(h_n): print(f"   ACHTUNG Halterung {nm} {h_n}: {SCHR_HALT.get(h_n, 0)} Schrauben, Feder {ZAPFEN_N.get(h_n)}")
+            out.append((f"Register_Fuehrungstraeger_{nm}_Halterung_{h_n}", h_, "POM"))
         tasche = xy(fl.buffer(0.1), Z_TR0, 4.01)
         schnitte += [("Diskantboden", tasche), ("Bodenleder", xy(fl.buffer(0.1), 3.99, 5.01))]
-        print(f"   Fuehrungstraeger {nm}: ein POM-Teil (Platte Z {Z_TR0:g}-{Z_TR1:g}, {4.0 - Z_TR0:g} mm im Boden), Endfuehrungen und Schienen angeformt, {n_ok} Schrauben M1,4")
+        print(f"   Fuehrungstraeger {nm}: ein POM-Teil (Platte Z {Z_TR0:g}-{Z_TR1:g}, {4.0 - Z_TR0:g} mm im Boden), Endfuehrungen und Schienen-Unterteil angeformt (bis Z {Z_TEIL:g}), {len(tr_halt)} Halterungen aufgesetzt (Feder/Nut 1,5 mm, Federlaengen {ZAPFEN_N}, Schrauben je Halterung {list(SCHR_HALT.values())}), {n_ok} Schrauben M1,4")
 
     KIN.update(XM=XM, piv=piv, G=G, sa=sa, sb=sb, L=L)
     print(f"   Registerhebel: Welle X {XM:.1f} Z {Z_W:.1f} durch die Rueckwand, Hebel {L_HEB:.0f} mm, Rasten bei "
