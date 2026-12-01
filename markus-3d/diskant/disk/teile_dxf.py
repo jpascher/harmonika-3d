@@ -230,6 +230,10 @@ def schablone_dxf(D, ordner, d_fr=None):
             ring = LineString(hp.exterior.coords).segmentize(0.25)
             hz = Polygon([(s_von(Y) - loch[0], u_von(u) - loch[1]) for Y, u in ring.coords]).buffer(0)
             alus.append(affinity.translate(flach, -loch[0], -loch[1])); holze.append(hz)
+        seite = D.get("alu_seite", {}).get(r, 1)
+        if seite < 0:                     # 01.12.2026: Alu auf der anderen Seite in die Holzfalz eingelassen -> Hebel liegt mit der
+            alus = [affinity.scale(a_, -1, 1, origin=(0, 0)) for a_ in alus]       # Alu-Seite nach unten, Zeichnung gespiegelt
+            holze = [affinity.scale(z_, -1, 1, origin=(0, 0)) for z_ in holze]
         holz = holze[0]
         abw = max(holz.symmetric_difference(z).area for z in holze)                       # Holzteil gleich auf allen Hebeln?
         alu = unary_union(alus).buffer(0)
@@ -252,7 +256,7 @@ def schablone_dxf(D, ordner, d_fr=None):
         # Ausgespart wird nur der Uebergang Holz -> Alu-Arm Richtung Lagerpunkt (Achsloch): dort beginnt die Bahn mit der
         # Einfahrt und endet mit der Ausfahrt (Viertelkreis R, nach aussen vom Holz weg); die Luecke ist so gross, dass
         # die Boegen den Arm nicht beruehren.
-        th = D["T_HOLZ"]; R = max(3.0, d_fr)
+        th = D.get("T_HOLZ_R", {}).get(r, D["T_HOLZ"]); R = max(3.0, d_fr)
         mitte = LineString(holz.buffer(rf, join_style=1).exterior.coords)
         rest = alu.difference(holz.buffer(0.02))
         teile_ = list(rest.geoms) if hasattr(rest, "geoms") else [rest]
@@ -306,6 +310,7 @@ def schablone_dxf(D, ordner, d_fr=None):
         lv, lr = sum(L_.length for L_ in voll_l), sum(L_.length for L_ in flach_l)
         zeilen = [f"Schablone Holzteil Reihe {r} ({anz[r]} Hebel), Nullpunkt = Achsloch, Bahnen = Fraesermitte (Fraeser D{d_fr:g})",
                   f"1) Achsloch D2 bohren (Passstift)  2) Alu-Tasche {t:g} mm tief, Spiel {SP:g} mm, Freistiche an {len(ecken)} Ecken",
+                  ("Alu-Seite nach unten: Alu in der Holzfalz " + ("rechts" if seite > 0 else "links, Zeichnung gespiegelt") if D.get("trad") else "Holzteil auf dem Alu"),
                   f"3) Holzkontur Tiefe {th:g} mm (bis Oberkante Alu), auch an der Stirnseite; Einfahrt bei X{start[0]:.1f} Y{start[1]:.1f}, Ausfahrt am Bahnende, je R{R:g} ({lv:.0f} mm Bahn)",
                   f"4) ausgespart: Uebergang Holz -> Alu Richtung Lagerpunkt ({lr:.0f} mm, nicht fraesen, von Hand versaeubern)",
                   "Pruefung: Fraeser beruehrt den Alu-Arm zum Lager " + ("nie - in Ordnung" if ok else f"! {trifft.area:.2f} mm2 (Layer KONFLIKT)")]
