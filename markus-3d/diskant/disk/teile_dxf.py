@@ -247,51 +247,75 @@ def schablone_dxf(D, ordner, d_fr=None):
                 if w < 150 and g_.buffer(-0.05).contains(Point(b[0] + (v1[0] / l1 + v2[0] / l2) * 0.3, b[1] + (v1[1] / l1 + v2[1] / l2) * 0.3)):
                     ecken.append(b)
         tasche = unary_union([tasche] + [Point(e).buffer(rf) for e in ecken]).buffer(0)
-        # Fraeserbahn um das Holz (Mitte) und ueberstrichene Flaeche; Beruehrung mit Alu = Fehler
-        bahn = holz.buffer(rf, join_style=1)
-        streif = bahn.buffer(rf).difference(holz)
-        trifft = streif.intersection(alu.buffer(-0.01))
-        # Ein-/Ausfahrt: Punkt der Holzkontur mit dem groessten Abstand zum Alu, Bogen R = max(3, d) tangential von aussen
-        kontur = LineString(holz.exterior.coords).segmentize(0.5)
-        bester = max(kontur.coords, key=lambda q: alu.distance(Point(q)) if not alu.contains(Point(q)) else -1)
+        # Fraeserbahn (Fraesermitte, aussen um das Holz). Wo der Fraeser dort das Alu beruehren wuerde (Holzkante liegt ueber
+        # dem Alu oder buendig mit der Alukante, z. B. wo der Arm aus dem Holz austritt), wird nur bis knapp ueber das Alu
+        # gefraest (Resttiefe RT); sonst volle Holzdicke. Ein-/Ausfahrt an jedem Abschnitt volle Tiefe, ausserhalb des Alus.
+        RT = float(os.environ.get("HOLZ_RESTDICKE", "0.2"))
+        th = D["T_HOLZ"]
+        mitte = LineString(holz.buffer(rf, join_style=1).exterior.coords)
+        zone = alu.buffer(rf + 0.05)                                                     # Fraesermitte hier -> Fraeser beruehrt Alu
+        voll = mitte.difference(zone); flach_ = mitte.intersection(zone)
+        def stuecke(g_):
+            if g_.is_empty: return []
+            gs_ = list(g_.geoms) if hasattr(g_, "geoms") else [g_]
+            return [x for x in gs_ if x.geom_type == "LineString" and x.length > 0.3]
+        voll_l, flach_l = stuecke(voll), stuecke(flach_)
+        # Eine geschlossene Bahn; Ein- und Ausfahrt NUR einmal, an der Stelle der vollen Tiefe mit dem groessten Abstand
+        # zum Alu: Viertelkreis R tangential von aussen (weg vom Holz) hinein, nach dem Umlauf ebenso hinaus. Der
+        # Tiefenwechsel volle Tiefe <-> ueber dem Alu erfolgt an den Zonengrenzen als Rampe ausserhalb der Alu-Zone.
         R = max(3.0, d_fr)
-        k_ = list(holz.exterior.coords); j = min(range(len(k_) - 1), key=lambda i: LineString([k_[i], k_[i + 1]]).distance(Point(bester)))
-        (x0, y0), (x1, y1) = k_[j], k_[j + 1]; L_ = math.dist(k_[j], k_[j + 1]) or 1.0
-        dx, dy = (x1 - x0) / L_, (y1 - y0) / L_
-        nrm = (dy, -dx)
-        if holz.contains(Point(bester[0] + nrm[0] * 0.3, bester[1] + nrm[1] * 0.3)): nrm = (-nrm[0], -nrm[1])
-        C = (bester[0] + (R + rf) * nrm[0], bester[1] + (R + rf) * nrm[1])                 # Bogenmitte der Fraesermitte
-        P = (bester[0] + rf * nrm[0], bester[1] + rf * nrm[1])                             # Fraesermitte auf der Bahn
-        ein = [(C[0] + R * math.cos(a_), C[1] + R * math.sin(a_)) for a_ in
-               [math.atan2(P[1] - C[1], P[0] - C[0]) + k * math.pi / 2 / 12 * 1 for k in range(0, 13)]]
-        aus = [(C[0] + R * math.cos(a_), C[1] + R * math.sin(a_)) for a_ in
-               [math.atan2(P[1] - C[1], P[0] - C[0]) - k * math.pi / 2 / 12 for k in range(0, 13)]]
-        ein_trifft = unary_union([LineString(ein).buffer(rf), LineString(aus).buffer(rf)]).intersection(alu.buffer(-0.01)).area
+        def boegen_bei(d_):
+            p = mitte.interpolate(d_); q = mitte.interpolate((d_ + 0.3) % mitte.length)
+            t_ = (q.x - p.x, q.y - p.y); lt = math.hypot(*t_) or 1.0; t_ = (t_[0] / lt, t_[1] / lt)
+            n_ = (t_[1], -t_[0])
+            if holz.distance(Point(p.x + n_[0], p.y + n_[1])) < holz.distance(Point(p.x - n_[0], p.y - n_[1])): n_ = (-n_[0], -n_[1])
+            C = (p.x + R * n_[0], p.y + R * n_[1])
+            # Einfahrt: Viertelkreis, endet in p mit Richtung t_; Ausfahrt: spiegelbildlich, beginnt in p mit Richtung t_
+            ein = [(C[0] - R * n_[0] * math.cos(w) - R * t_[0] * math.sin(w), C[1] - R * n_[1] * math.cos(w) - R * t_[1] * math.sin(w))
+                   for w in [math.pi / 2 * (1 - k / 12) for k in range(13)]]
+            aus = [(C[0] - R * n_[0] * math.cos(w) + R * t_[0] * math.sin(w), C[1] - R * n_[1] * math.cos(w) + R * t_[1] * math.sin(w))
+                   for w in [math.pi / 2 * k / 12 for k in range(13)]]
+            return (p.x, p.y), ein, aus
+        kand = sorted(((alu.distance(mitte.interpolate(d_)), d_) for d_ in [i_ * 0.5 for i_ in range(int(mitte.length / 0.5))]), reverse=True)
+        start = boegen = None
+        for _a, d_ in kand[:200]:
+            p_, ein, aus = boegen_bei(d_)
+            b_ = unary_union([LineString(ein).buffer(rf), LineString(aus).buffer(rf)])
+            if b_.intersection(alu).area < 1e-4 and b_.intersection(holz.buffer(-0.02)).area < 1e-4:
+                start, boegen = p_, [("3_Einfahren", ein), ("3_Ausfahren", aus)]; break
+        if boegen is None:
+            p_, ein, aus = boegen_bei(kand[0][1]); start, boegen = p_, [("3_Einfahren", ein), ("3_Ausfahren", aus)]
+        trifft = unary_union([LineString(b_).buffer(rf) for _l, b_ in boegen] + [L_.buffer(rf) for L_ in voll_l]).intersection(alu.buffer(-0.01))
         doc, msp = _neu()
-        for lay, c in (("1_Achsloch_D2_bohren", 1), ("2_Alu_Tasche_T%g" % t, 5), ("3_Holzkontur_fraesen", 7), ("3_Fraeserbahn_Mitte_D%g" % d_fr, 8),
+        tv = "3_Fraeserbahn_D%g_volle_Tiefe_%g" % (d_fr, th); tr = "4_Fraeserbahn_D%g_ueber_Alu_Tiefe_%g" % (d_fr, max(0.0, th - RT))
+        for lay, c in (("1_Achsloch_D2_bohren", 1), ("2_Alu_Tasche_T%g" % t, 5), ("Holzkontur_fertig", 7), (tv, 3), (tr, 6),
                        ("3_Einfahren", 3), ("3_Ausfahren", 1), ("Alu_Hebel_Referenz", 9), ("KONFLIKT_Fraeser_trifft_Alu", 1), ("Text", 2)):
             doc.layers.add(lay, color=c)
         msp.add_circle((0, 0), 1.0, dxfattribs={"layer": "1_Achsloch_D2_bohren"})
         for g_ in (tasche.geoms if hasattr(tasche, "geoms") else [tasche]):
             msp.add_lwpolyline(_poly_pts(g_), close=True, dxfattribs={"layer": "2_Alu_Tasche_T%g" % t})
         for a_ in alus: msp.add_lwpolyline(_poly_pts(a_), close=True, dxfattribs={"layer": "Alu_Hebel_Referenz"})
-        msp.add_lwpolyline(_poly_pts(holz), close=True, dxfattribs={"layer": "3_Holzkontur_fraesen"})
-        msp.add_lwpolyline(_poly_pts(bahn), close=True, dxfattribs={"layer": "3_Fraeserbahn_Mitte_D%g" % d_fr})
-        msp.add_lwpolyline(ein[::-1], dxfattribs={"layer": "3_Einfahren"}); msp.add_lwpolyline(aus, dxfattribs={"layer": "3_Ausfahren"})
+        msp.add_lwpolyline(_poly_pts(holz), close=True, dxfattribs={"layer": "Holzkontur_fertig"})
+        for L_ in voll_l: msp.add_lwpolyline(list(L_.coords), dxfattribs={"layer": tv})
+        for L_ in flach_l: msp.add_lwpolyline(list(L_.coords), dxfattribs={"layer": tr})
+        for lay_, b_ in boegen: msp.add_lwpolyline(b_, dxfattribs={"layer": lay_})
+        msp.add_point(start, dxfattribs={"layer": "3_Einfahren"})
         for g_ in (trifft.geoms if hasattr(trifft, "geoms") else [trifft]):
             if g_.geom_type == "Polygon" and g_.area > 0.001:
                 msp.add_lwpolyline(_poly_pts(g_), close=True, dxfattribs={"layer": "KONFLIKT_Fraeser_trifft_Alu"})
         b = tasche.bounds
-        ok = trifft.area < 0.001 and ein_trifft < 0.001
-        zeilen = [f"Schablone Holzteil Reihe {r} ({anz[r]} Hebel), Nullpunkt = Achsloch",
-                  f"1) Achsloch D2 bohren (Passstift durch die Buchse)  2) Alu-Tasche {t:g} mm tief, Spiel {SP:g} mm, Freistiche D{d_fr:g} an {len(ecken)} Ecken",
-                  f"3) Holz {D['T_HOLZ']:g} mm exakt fraesen, Fraeser D{d_fr:g}, aussen; Ein-/Ausfahrt R{R:g} an der Stelle mit {alu.distance(Point(bester)):.1f} mm Abstand zum Alu",
-                  "Pruefung: Fraeser trifft das Alu " + ("NIE - in Ordnung" if ok else f"! Flaeche {trifft.area + ein_trifft:.2f} mm2 (Layer KONFLIKT)")]
+        ok = trifft.area < 0.001
+        lv, lr = sum(L_.length for L_ in voll_l), sum(L_.length for L_ in flach_l)
+        zeilen = [f"Schablone Holzteil Reihe {r} ({anz[r]} Hebel), Nullpunkt = Achsloch, Bahnen = Fraesermitte (Fraeser D{d_fr:g})",
+                  f"1) Achsloch D2 bohren (Passstift)  2) Alu-Tasche {t:g} mm tief, Spiel {SP:g} mm, Freistiche an {len(ecken)} Ecken",
+                  f"3) Holz volle Tiefe {th:g} mm, eine Ein- und eine Ausfahrt R{R:g} bei X{start[0]:.1f} Y{start[1]:.1f} ({lv:.0f} mm Bahn)",
+                  f"4) wo das Holz ueber dem Alu liegt nur bis {RT:g} mm ueber dem Alu ({lr:.0f} mm Bahn, Rampe ausserhalb) - Rest nachschleifen",
+                  "Pruefung: Fraeser trifft das Alu " + ("nie - in Ordnung" if ok else f"! {trifft.area:.2f} mm2 (Layer KONFLIKT)")]
         for i_, z_ in enumerate(zeilen):
             msp.add_text(z_, height=2.2, dxfattribs={"layer": "Text"}).set_placement((b[0], b[1] - 6 - i_ * 3.5))
         doc.saveas(os.path.join(ordner, f"Schablone_Holzteil_Reihe{r}.dxf")); n += 1
-        bericht.append(f"Reihe {r}: " + ("ok" if ok else "KONFLIKT") + f", kleinster Abstand Fraeserbahn-Alu {streif.distance(alu) if not ok else bahn.exterior.distance(alu) - rf:.2f} mm, "
-                       f"Holz auf allen Hebeln gleich (Abweichung {abw:.2f} mm2), Tasche {b[2] - b[0]:.0f} x {b[3] - b[1]:.0f} mm")
+        bericht.append(f"Reihe {r}: " + ("ok, Fraeser trifft das Alu nie" if ok else "KONFLIKT") + f"; volle Tiefe {lv:.0f} mm, ueber dem Alu nur bis {RT:g} mm darueber {lr:.0f} mm; "
+                       f"Holz auf allen Hebeln gleich (Abweichung {abw:.2f} mm2); Tasche {b[2] - b[0]:.0f} x {b[3] - b[1]:.0f} mm")
         print("  Schablone", bericht[-1])
     if bericht: open(os.path.join(ordner, "Schablonen_Pruefung.txt"), "w").write("\n".join(bericht) + "\n")
     return n
