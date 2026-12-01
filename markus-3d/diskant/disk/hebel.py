@@ -1117,6 +1117,12 @@ if JP and globals().get("INSTR") is not None:
                 _zt = T_BODEN + 5.0
                 for (x0_, y0_, x1_, y1_), zf_ in getattr(globals().get("REGMECH"), "VERST_TASCHEN", []):
                     if x0_ <= x_ <= x1_ and y0_ <= y_ <= y1_: _zt = zf_       # in der abgesenkten Tasche
+                try:                    # 01.12.2026: Kulisse liegt jetzt hoeher auf der 2-mm-Leiste, laeuft aber ueber die Koepfe ->
+                    import registermechanik as _rmk                          # Kopf immer 0,4 unter der Kulisse versenken
+                    if _zt > _rmk.Z_KUL[0] - 0.4:
+                        SENK_GS.append(cq.Solid.makeCylinder(DK_BS / 2 + 0.15, T_BODEN + 6.0 - (_rmk.Z_KUL[0] - 0.4), cq.Vector(x_, y_, _rmk.Z_KUL[0] - 0.4 - 0.05)))
+                        _zt = _rmk.Z_KUL[0] - 0.4
+                except ImportError: pass
                 s_ = cq.Solid.makeCone(D_BS / 2, DK_BS / 2, _hk, cq.Vector(x_, y_, _zt - _hk), cq.Vector(0, 0, 1)).fuse(
                     cq.Solid.makeCylinder(D_BS / 2, _zt - _hk - (_bb.zmin), cq.Vector(x_, y_, _bb.zmin)))
                 SENK_GS.append(cq.Solid.makeCone(D_BS / 2 + 0.05, DK_BS / 2 + 0.05 + 0.1, _hk + 0.1, cq.Vector(x_, y_, _zt - _hk - 0.05), cq.Vector(0, 0, 1)))
