@@ -283,7 +283,13 @@ for n_, (r, x, k, kr) in enumerate(zuordnung):
     Ca = max(Ca.geoms, key=lambda g_: g_.area) if hasattr(Ca, "geoms") else Ca
     _cp = list(Ca.exterior.coords)
     _re = [q_ for q_ in _cp if q_[0] > Ca.bounds[2] - 1.0]
-    Ca = _tuu([Ca, Lh.intersection(_tbox(-500, min(q_[1] for q_ in _re), 500, max(q_[1] for q_ in _re)))]).buffer(0)
+    _band = Lh.intersection(_tbox(-500, min(q_[1] for q_ in _re), 500, max(q_[1] for q_ in _re)))
+    _ca2 = _tuu([Ca, _band]).buffer(0)
+    if hasattr(_ca2, "geoms") and not _band.is_empty:   # 01.12.2026 (Johann): Alu und Holzband beruehren sich nicht (Reihe 1) ->
+        _yb_ = _tbox(-500, _band.bounds[1], 500, _band.bounds[3])   # verbinden, damit der Holzhebel dort die Nut (Falz) bekommt
+        _ca2 = _tuu([_ca2, _tuu([Ca.intersection(_yb_), _band]).convex_hull]).buffer(0)
+        print(f"   {G}: Alu an das Holz angebunden (Nut im Ueberschneidungsbereich)")
+    Ca = _ca2
     _le = [q_ for q_ in _cp if q_[0] < Ca.bounds[0] + 1.5]
     Ca = _tuu([Ca, _tuu([_TPt(q_).buffer(0.01) for q_ in _le] + [_TL([_p0, _p1]).buffer(0.01)]).convex_hull]).buffer(0)
     Ca = max(Ca.geoms, key=lambda g_: g_.area) if hasattr(Ca, "geoms") else Ca
