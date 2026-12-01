@@ -164,6 +164,44 @@ TRAD_ALU_DATEN = []                                       # 27.11.: fuer die Alu
 _TRAD_2D = {}
 KNOPF_VOR, KNOPF_VOR_R = {}, {}
 _sweep_holz, _sweep_alu = {}, {}
+def gerade_falz(Ca, Lh, reich=8.0):
+    import math
+    from shapely.geometry import Polygon, LineString
+    from shapely.ops import unary_union
+    """Alu im Holz als gerade Fortsetzung der beiden Alu-Kanten vor dem Holz (01.12.2026, Johann)."""
+    aussen = Ca.difference(Lh)
+    nah = aussen.intersection(Lh.buffer(reich))
+    teile = [g for g in (nah.geoms if hasattr(nah, "geoms") else [nah]) if g.geom_type == "Polygon" and g.distance(Lh) < 0.05]
+    if not teile: return Ca
+    nah = max(teile, key=lambda g: g.area)
+    rr = list(nah.minimum_rotated_rectangle.exterior.coords)
+    e1 = (rr[1][0] - rr[0][0], rr[1][1] - rr[0][1]); e2 = (rr[2][0] - rr[1][0], rr[2][1] - rr[1][1])
+    d = e1 if math.hypot(*e1) >= math.hypot(*e2) else e2; l = math.hypot(*d); d = (d[0] / l, d[1] / l); n = (-d[1], d[0])
+    c = nah.centroid
+    seiten = {1: None, -1: None}
+    co = list(nah.exterior.coords)
+    for a, b in zip(co, co[1:]):
+        v = (b[0] - a[0], b[1] - a[1]); lv = math.hypot(*v)
+        if lv < 0.5 or abs(v[0] * d[0] + v[1] * d[1]) / lv < math.cos(math.radians(25)): continue
+        m = ((a[0] + b[0]) / 2 - c.x) * n[0] + ((a[1] + b[1]) / 2 - c.y) * n[1]
+        s = 1 if m > 0 else -1
+        if Lh.distance(LineString([a, b])) > reich: continue
+        if seiten[s] is None or lv > seiten[s][2]: seiten[s] = (a, b, lv)
+    if None in seiten.values(): return Ca
+    def lang(a, b, L=80.0):
+        v = (b[0] - a[0], b[1] - a[1]); lv = math.hypot(*v); v = (v[0] / lv, v[1] / lv)
+        return (a[0] - v[0] * L, a[1] - v[1] * L), (b[0] + v[0] * L, b[1] + v[1] * L)
+    p1, p2 = lang(*seiten[1][:2]); q1, q2 = lang(*seiten[-1][:2])
+    # gleiche Richtung sicherstellen
+    if (p2[0] - p1[0]) * (q2[0] - q1[0]) + (p2[1] - p1[1]) * (q2[1] - q1[1]) < 0: q1, q2 = q2, q1
+    streifen = Polygon([p1, p2, q2, q1]).buffer(0)
+    falz = streifen.intersection(Lh)
+    fz = [g for g in (falz.geoms if hasattr(falz, "geoms") else [falz]) if g.geom_type == "Polygon" and g.distance(nah) < 0.05]
+    if not fz: return Ca
+    neu = unary_union([aussen] + fz).buffer(0.01).buffer(-0.01)
+    return max(neu.geoms, key=lambda g: g.area) if hasattr(neu, "geoms") else neu
+
+
 def _rot(pg, wink, um):
     return _taff.rotate(pg, wink, origin=um, use_radians=False)
 # 29.11. 22:00 (Johann: "das Original hat gebogene Draehte"): Strasser - die F-Klappe oeffnet wegen des kurzen F-Hebels sehr
@@ -293,6 +331,7 @@ for n_, (r, x, k, kr) in enumerate(zuordnung):
     _le = [q_ for q_ in _cp if q_[0] < Ca.bounds[0] + 1.5]
     Ca = _tuu([Ca, _tuu([_TPt(q_).buffer(0.01) for q_ in _le] + [_TL([_p0, _p1]).buffer(0.01)]).convex_hull]).buffer(0)
     Ca = max(Ca.geoms, key=lambda g_: g_.area) if hasattr(Ca, "geoms") else Ca
+    Ca = gerade_falz(Ca, Lh)              # 01.12.2026 (Johann): Alu im Holz = gerade Fortsetzung der Alu-Kanten (einfache Nut)
     Ca = Ca.difference(_TPt(ax_).buffer(1.0, 32))
     teile_arm = arm_durchgehend(r, ya, k[1], pfad)
     alu = prisma_uy(_pp(_Mpg(Ca)), xa, T_ALU)
