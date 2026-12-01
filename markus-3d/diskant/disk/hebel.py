@@ -1102,7 +1102,8 @@ if JP and globals().get("INSTR") is not None:
             if bb_.xmin - DK_BS / 2 - 0.5 < _xs[j_] < bb_.xmax + DK_BS / 2 + 0.5:
                 _xs[j_] = bb_.xmin - DK_BS / 2 - 0.5 if j_ == 1 else bb_.xmax + DK_BS / 2 + 0.5
                 print(f"Griffstock-Schraube {'rechts' if j_ else 'links'} wegen Schraubleiste nach X {_xs[j_]:.1f}")
-    _KIN_ = getattr(globals().get("REGMECH"), "KIN", {}) if globals().get("SCHIEBER") else {}
+    _KIN_ = {k_: v_ for k_, v_ in (getattr(globals().get("REGMECH"), "KIN", {}) if globals().get("SCHIEBER") else {}).items()
+             if isinstance(v_, dict) and "kx" in v_}
     for j_ in range(2):                                   # 01.12.2026 (Johann): Schrauben neben die Kulissenbleche (weiter weg vom
         for nm_, k_ in _KIN_.items():                     # kurzen Seitenteil), solange im Griffstock noch Material ist
             kx_ = k_["kx"]
