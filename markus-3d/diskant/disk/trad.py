@@ -164,11 +164,12 @@ TRAD_ALU_DATEN = []                                       # 27.11.: fuer die Alu
 _TRAD_2D = {}
 KNOPF_VOR, KNOPF_VOR_R = {}, {}
 _sweep_holz, _sweep_alu = {}, {}
-def gerade_falz(Ca, Lh, reich=8.0):
+def gerade_falz(Ca, Lh, reich=8.0, mehr=1.5, anschluss=2.5):
+    """01.12.2026 (Johann): Alu-Hebel als gerades, leicht erweitertes Band - schmalste Stelle zur Klappe hin, breiteste am
+    Ende des Alus im Holz; im Holz die Nut als gerade Fortsetzung. Das Klappenende des Alus (Anschluss an den Arm) bleibt."""
     import math
     from shapely.geometry import Polygon, LineString
     from shapely.ops import unary_union
-    """Alu im Holz als gerade Fortsetzung der beiden Alu-Kanten vor dem Holz (01.12.2026, Johann)."""
     aussen = Ca.difference(Lh)
     nah = aussen.intersection(Lh.buffer(reich))
     teile = [g for g in (nah.geoms if hasattr(nah, "geoms") else [nah]) if g.geom_type == "Polygon" and g.distance(Lh) < 0.05]
@@ -176,30 +177,38 @@ def gerade_falz(Ca, Lh, reich=8.0):
     nah = max(teile, key=lambda g: g.area)
     rr = list(nah.minimum_rotated_rectangle.exterior.coords)
     e1 = (rr[1][0] - rr[0][0], rr[1][1] - rr[0][1]); e2 = (rr[2][0] - rr[1][0], rr[2][1] - rr[1][1])
-    d = e1 if math.hypot(*e1) >= math.hypot(*e2) else e2; l = math.hypot(*d); d = (d[0] / l, d[1] / l); n = (-d[1], d[0])
-    c = nah.centroid
-    seiten = {1: None, -1: None}
-    co = list(nah.exterior.coords)
-    for a, b in zip(co, co[1:]):
-        v = (b[0] - a[0], b[1] - a[1]); lv = math.hypot(*v)
-        if lv < 0.5 or abs(v[0] * d[0] + v[1] * d[1]) / lv < math.cos(math.radians(25)): continue
-        m = ((a[0] + b[0]) / 2 - c.x) * n[0] + ((a[1] + b[1]) / 2 - c.y) * n[1]
-        s = 1 if m > 0 else -1
-        if Lh.distance(LineString([a, b])) > reich: continue
-        if seiten[s] is None or lv > seiten[s][2]: seiten[s] = (a, b, lv)
-    if None in seiten.values(): return Ca
-    def lang(a, b, L=80.0):
-        v = (b[0] - a[0], b[1] - a[1]); lv = math.hypot(*v); v = (v[0] / lv, v[1] / lv)
-        return (a[0] - v[0] * L, a[1] - v[1] * L), (b[0] + v[0] * L, b[1] + v[1] * L)
-    p1, p2 = lang(*seiten[1][:2]); q1, q2 = lang(*seiten[-1][:2])
-    # gleiche Richtung sicherstellen
-    if (p2[0] - p1[0]) * (q2[0] - q1[0]) + (p2[1] - p1[1]) * (q2[1] - q1[1]) < 0: q1, q2 = q2, q1
-    streifen = Polygon([p1, p2, q2, q1]).buffer(0)
-    falz = streifen.intersection(Lh)
-    fz = [g for g in (falz.geoms if hasattr(falz, "geoms") else [falz]) if g.geom_type == "Polygon" and g.distance(nah) < 0.05]
-    if not fz: return Ca
-    neu = unary_union([aussen] + fz).buffer(0.01).buffer(-0.01)
-    return max(neu.geoms, key=lambda g: g.area) if hasattr(neu, "geoms") else neu
+    d = e1 if math.hypot(*e1) >= math.hypot(*e2) else e2; l = math.hypot(*d); d = (d[0] / l, d[1] / l)
+    pr = lambda p: p[0] * d[0] + p[1] * d[1]
+    if pr(Lh.centroid.coords[0]) < pr(nah.centroid.coords[0]): d = (-d[0], -d[1])
+    n = (-d[1], d[0]); pn = lambda p: p[0] * n[0] + p[1] * n[1]
+    def schnitt(s):                       # Breite und Mitte von Ca quer zur Richtung bei Laengsposition s
+        c = (d[0] * s, d[1] * s); a = (c[0] + n[0] * 200, c[1] + n[1] * 200); b = (c[0] - n[0] * 200, c[1] - n[1] * 200)
+        q = Ca.intersection(LineString([a, b]))
+        if q.is_empty: return None
+        ws = [pn(p) for g in (q.geoms if hasattr(q, "geoms") else [q]) for p in g.coords]
+        return min(ws), max(ws)
+    s0 = min(pr(p) for p in aussen.exterior.coords) if aussen.geom_type == "Polygon" else min(pr(p) for g in aussen.geoms for p in g.exterior.coords)
+    sh = max(pr(p) for p in nah.exterior.coords)            # Holzkante (Eintritt)
+    s1 = max(pr(p) for p in Lh.exterior.coords) + 1.0       # Ende des Alus im Holz (ueber die Holzkontur hinaus, wird abgeschnitten)
+    sj = s0 + anschluss
+    q0, qh = schnitt(sj), schnitt(sh - 0.3)
+    if q0 is None or qh is None: return Ca
+    w0 = q0[1] - q0[0]; m0 = (q0[0] + q0[1]) / 2; mh = (qh[0] + qh[1]) / 2
+    w1 = max(w0 + mehr, (qh[1] - qh[0]) + 0.5)            # nie schmaler als bisher am Holzeintritt
+    # Mittellinie gerade von der Anschlussstelle zur Mitte am Holzeintritt, dann weiter bis s1
+    k = (mh - m0) / max(1e-6, sh - sj)
+    def rand(s, sg): m = m0 + k * (s - sj); w = w0 + (w1 - w0) * (s - sj) / (s1 - sj); return (d[0] * s + n[0] * (m + sg * w / 2), d[1] * s + n[1] * (m + sg * w / 2))
+    band = Polygon([rand(sj, 1), rand(s1, 1), rand(s1, -1), rand(sj, -1)])
+    anschl = Ca.intersection(Polygon([(d[0] * (sj + 0.05) + n[0] * 300, d[1] * (sj + 0.05) + n[1] * 300), (d[0] * (sj + 0.05) - n[0] * 300, d[1] * (sj + 0.05) - n[1] * 300),
+                                       (d[0] * (s0 - 50) - n[0] * 300, d[1] * (s0 - 50) - n[1] * 300), (d[0] * (s0 - 50) + n[0] * 300, d[1] * (s0 - 50) + n[1] * 300)]))
+    holzseite = band.intersection(Lh)
+    hz = [g for g in (holzseite.geoms if hasattr(holzseite, "geoms") else [holzseite]) if g.geom_type == "Polygon"]
+    aus_ = band.difference(Lh)
+    aus_ = [g for g in (aus_.geoms if hasattr(aus_, "geoms") else [aus_]) if g.geom_type == "Polygon" and pr(g.centroid.coords[0]) < sh]
+    neu = unary_union([anschl] + aus_ + hz).buffer(0.01).buffer(-0.01)
+    # nur das zusammenhaengende Stueck (Band ausserhalb hinter dem Holz faellt weg)
+    neu = max(neu.geoms, key=lambda g: g.area) if hasattr(neu, "geoms") else neu
+    return neu
 
 
 def _rot(pg, wink, um):
