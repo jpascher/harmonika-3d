@@ -1378,13 +1378,18 @@ if os.environ.get("TEILE_DUMP"):          # 19.11.: Daten fuer teile_dxf.py (Alu
         _hd.append({k_: v_ for k_, v_ in d_.items() if k_ != "hb"} | {"proj": _pj})
         if os.environ.get("TEILE_BEHALTEN"): d_["hb"].exportBrep(os.environ["TEILE_DUMP"] + f".{d_['G']}.brep")
     _holz = {r_: (JP_HOLZ[r_] if JP and not TRAD else None) for r_ in (1, 2, 3, 4)}
-    _seite, _th_r = {}, {}
+    _seite, _th_r, _hh2d = {}, {}, {}
     if TRAD:                              # 01.12.2026: Holzhebel (traditionell/kugellager) fuer die Fraesschablone; Alu sitzt
         for r_, D2_ in globals().get("_TRAD_2D", {}).items():     # einseitig buendig in der Holzfalz, Reihen 1/2 und 3/4 gegenueber
             _hz = _Mpg(D2_["L"]); _hz = max(_hz.geoms, key=lambda g_: g_.area) if hasattr(_hz, "geoms") else _hz
             _holz[r_] = _PG2(_hz.exterior.coords); _seite[r_] = 1 if r_ in (1, 2) else -1
             _th_r[r_] = T_HZ if KUGEL else T_HOLZ
-    _pkd.dump({"hebel": _hd, "holz": _holz, "alu_seite": _seite, "T_HOLZ_R": _th_r, "trad": bool(TRAD), "kst_name": "Kunststoffteil_Lagerblock", "T_ALU": T_ALU, "T_HOLZ": T_HOLZ,
+            _ts = _Mpg(D2_["tasche"]).intersection(_PG2(_hz.exterior.coords)).buffer(0)
+            _hh2d[r_] = {"holz": _PG2(_hz.exterior.coords), "tasche": _ts, "achse": _M(D2_["ax"]), "loch_d": D2_["loch_d"],
+                         "dicke": _th_r[r_], "tasche_t": T_ALU + 0.05, "falz_plus_x": r_ in (1, 2),
+                         "anz": sum(1 for z_ in zuordnung if z_[0] == r_ and z_[3] == r_),
+                         "anz_andere": sum(1 for z_ in zuordnung if z_[0] == r_ and z_[3] != r_)}
+    _pkd.dump({"hebel": _hd, "holz": _holz, "alu_seite": _seite, "T_HOLZ_R": _th_r, "trad": bool(TRAD), "holzhebel_2d": _hh2d, "kst_name": "Kunststoffteil_Lagerblock", "T_ALU": T_ALU, "T_HOLZ": T_HOLZ,
                "D_BUCHSE": D_BUCHSE, "KV_U": (KV_U0, KV_U1), "instrument": (INSTR["name"] if globals().get("INSTR") else "Markus")},
               open(os.environ["TEILE_DUMP"], "wb"))
     print("Teile-Daten ->", os.environ["TEILE_DUMP"])

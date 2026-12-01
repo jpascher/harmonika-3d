@@ -430,7 +430,7 @@ for n_, (r, x, k, kr) in enumerate(zuordnung):
     _sa = _tuu([_rot(Ca, -th * i_ / 6.0, ax_) for i_ in range(7)]).buffer(0.3)
     _sweep_holz.setdefault(r, []).append((xk, _sh)); _sweep_alu.setdefault(r, []).append((xa, _sa))   # je Reihe gesammelt (innerhalb einer Reihe ueberlappen die Werkzeuge nicht)
     TRAD_HEBEL.append((G, r, xk, round(th, 2), round(H_["dist"], 1)))
-    if kr == r and r not in _TRAD_2D: _TRAD_2D[r] = dict(L=Lh, Ca=Ca, th=th, ax=ax_, knopf=H_["K"], G=G)
+    if kr == r and r not in _TRAD_2D: _TRAD_2D[r] = dict(L=Lh, Ca=Ca, th=th, ax=ax_, knopf=H_["K"], G=G, tasche=nabe_, loch_d=D_LAGER)
 try:                                                      # Vorschau Alu ganz (je Reihe der erste Hebel)
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as _plt2
     _f2, _a2 = _plt2.subplots(figsize=(16, 9))

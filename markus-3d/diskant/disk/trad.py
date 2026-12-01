@@ -324,7 +324,7 @@ for n_, (r, x, k, kr) in enumerate(zuordnung):
         _sweep_alu.setdefault(round(xt, 2), []).append((r, _sb))
     _sweep_holz.setdefault(round(xk, 2), []).append(_sh); _sweep_alu.setdefault(round(xa, 2), []).append((r, _sa))
     TRAD_HEBEL.append((G, r, xk, round(th, 2), round(dist, 1)))
-    if kr == r and r not in _TRAD_2D: _TRAD_2D[r] = dict(L=Lh, Ca=Ca, th=th, ax=ax_, knopf=(bx, by), G=G)
+    if kr == r and r not in _TRAD_2D: _TRAD_2D[r] = dict(L=Lh, Ca=Ca, th=th, ax=ax_, knopf=(bx, by), G=G, tasche=Ca, loch_d=2.0)
 teile = [(n_, (s_.translate(KNOPF_VOR[n_.split("/")[0]]) if n_.endswith("/Knopf") and n_.split("/")[0] in KNOPF_VOR else s_), f_) for n_, s_, f_ in teile]
 print("Traditionell: Knoepfe weiter vorstehend (Tastenhub bleibt) je Reihe mm:", KNOPF_VOR_R)
 print(f"Traditionell: {len(TRAD_HEBEL)} Holzhebel, Hub-Winkel {min(t_[3] for t_ in TRAD_HEBEL)}-{max(t_[3] for t_ in TRAD_HEBEL)} Grad")

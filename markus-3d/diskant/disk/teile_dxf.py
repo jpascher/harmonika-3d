@@ -367,6 +367,57 @@ def schablone_dxf(D, ordner, d_fr=None):
     if bericht: open(os.path.join(ordner, "Schablonen_Pruefung.txt"), "w").write("\n".join(bericht) + "\n")
     return n
 
+def holzhebel_dxf(D, ordner, d_fr=None):
+    """01.12.2026 (Johann): Holzhebel traditionell/kugellager - der ganze Hebel wird aus dem Holz geschnitten (ohne Alu),
+    also ohne Ein-/Auslauf-Aussparungen. Je Reihe: Achsbohrung (markiert), Tasche fuer das Alu (Vertiefung, Seite mit der
+    Vertiefung immer oben -> Reihen mit der Falz auf +X werden gespiegelt), Aussenkontur durch. Nullpunkt = Achsmitte."""
+    d_fr = float(d_fr or os.environ.get("HOLZ_FRAESER", "2.0")); rf = d_fr / 2; n = 0; bericht = []
+    for r, H in sorted(D["holzhebel_2d"].items()):
+        au, aY = H["achse"]
+        def lage(g_):                                 # (u, Y) -> (Y, u) mit Nullpunkt Achse; Ansicht von -X, Falz +X -> spiegeln
+            g_ = affinity.translate(Polygon([(Y, u) for u, Y in g_.exterior.coords]) if g_.geom_type == "Polygon" else
+                                    unary_union([Polygon([(Y, u) for u, Y in q_.exterior.coords]) for q_ in g_.geoms]), -aY, -au)
+            return affinity.scale(g_, -1, 1, origin=(0, 0)) if H["falz_plus_x"] else g_
+        holz = lage(H["holz"]).buffer(0)
+        tas = lage(H["tasche"]).buffer(0) if not H["tasche"].is_empty else Polygon()
+        # Freistiche an den Innenecken der Tasche (Alu-Ecken), damit das Blech ganz hineinpasst
+        ecken = []
+        for g_ in (tas.geoms if hasattr(tas, "geoms") else ([tas] if not tas.is_empty else [])):
+            co = list(g_.exterior.coords)[:-1]; m_ = len(co)
+            for i in range(m_):
+                a, b, c = co[i - 1], co[i], co[(i + 1) % m_]
+                v1, v2 = (a[0] - b[0], a[1] - b[1]), (c[0] - b[0], c[1] - b[1])
+                l1, l2 = math.hypot(*v1), math.hypot(*v2)
+                if l1 < 0.2 or l2 < 0.2: continue
+                w = math.degrees(math.acos(max(-1, min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)))))
+                mitte_ = Point(b[0] + (v1[0] / l1 + v2[0] / l2) * 0.3, b[1] + (v1[1] / l1 + v2[1] / l2) * 0.3)
+                if w < 150 and g_.buffer(-0.05).contains(mitte_) and holz.buffer(-0.3).contains(Point(b)):
+                    ecken.append(b)
+        if ecken: tas = unary_union([tas] + [Point(e).buffer(rf).intersection(holz) for e in ecken]).buffer(0)
+        th, tt, dl = H["dicke"], H["tasche_t"], H["loch_d"]
+        doc, msp = _neu()
+        lb = "1_Achsbohrung_D%g_durch" % dl; lt = "2_Tasche_Vertiefung_T%g_oben" % round(tt, 2); lk = "3_Kontur_aussen_durch_T%g" % th
+        for lay, c in ((lb, 1), ("1_Achse_Markierung", 1), (lt, 5), (lk, 7), ("Text", 2)): doc.layers.add(lay, color=c)
+        msp.add_circle((0, 0), dl / 2, dxfattribs={"layer": lb})
+        for a_, b_ in (((-dl, 0), (dl, 0)), ((0, -dl), (0, dl))): msp.add_line(a_, b_, dxfattribs={"layer": "1_Achse_Markierung"})
+        for g_ in (tas.geoms if hasattr(tas, "geoms") else ([tas] if not tas.is_empty else [])):
+            if g_.area > 0.05: msp.add_lwpolyline(_poly_pts(g_), close=True, dxfattribs={"layer": lt})
+        msp.add_lwpolyline(_poly_pts(holz), close=True, dxfattribs={"layer": lk})
+        b = holz.bounds
+        zeilen = [f"Holzhebel Reihe {r}: {H['anz']} Stueck, Holz {th:g} mm, Nullpunkt = Achsmitte, Fraeser D{d_fr:g}",
+                  "SEITE MIT DER VERTIEFUNG OBEN" + (" (Zeichnung gespiegelt)" if H["falz_plus_x"] else ""),
+                  f"1) Achsbohrung D{dl:g} durch (Mitte markiert)  2) Tasche fuer das Alu {tt:g} mm tief, Freistiche an {len(ecken)} Ecken",
+                  f"3) Aussenkontur durch ({th:g} mm), ganzer Hebel aus dem Holz - keine Ein-/Auslauf-Aussparung"]
+        if H.get("anz_andere"): zeilen.append(f"Achtung: {H['anz_andere']} Hebel dieser Reihe mit Knopf in einer anderen Reihe haben eine eigene Form")
+        for i_, z_ in enumerate(zeilen):
+            msp.add_text(z_, height=2.0, dxfattribs={"layer": "Text"}).set_placement((b[0], b[1] - 5 - i_ * 3.2))
+        doc.saveas(os.path.join(ordner, f"Holzhebel_Reihe{r}_{H['anz']}Stueck.dxf")); n += 1
+        bericht.append(f"Reihe {r}: {H['anz']} Stueck, {b[2] - b[0]:.1f} x {b[3] - b[1]:.1f} mm, Tasche {tas.area:.0f} mm2 T{tt:g}, "
+                       f"Achsbohrung D{dl:g}, Vertiefung oben" + (" (gespiegelt)" if H["falz_plus_x"] else ""))
+        print("  Holzhebel", bericht[-1])
+    if bericht: open(os.path.join(ordner, "Holzhebel_Uebersicht.txt"), "w").write("\n".join(bericht) + "\n")
+    return n
+
 def main(dump, kst_step, ordner):
     os.makedirs(ordner, exist_ok=True)
     D = pickle.load(open(dump, "rb"))
@@ -383,8 +434,11 @@ def main(dump, kst_step, ordner):
         alu_verschachteln.main(ad, os.path.join(ordner, "Alu_Hebel_alle_verschachtelt.dxf"),
                                float(os.environ.get("ALU_PLATTE_BREITE", "300")), 2.0, 2.0,
                                float(os.environ.get("ALU_PLATTE_HOEHE", "600")))
-    print("Holzteile:", holz_dxf(D, hd))
-    print("Schablonen Holzteil auf Alu:", schablone_dxf(D, hd))
+    if D.get("holzhebel_2d"):                                  # 01.12.2026: traditionell/kugellager - Holzhebel ganz aus Holz
+        print("Holzhebel:", holzhebel_dxf(D, hd))
+    else:
+        print("Holzteile:", holz_dxf(D, hd))
+        print("Schablonen Holzteil auf Alu:", schablone_dxf(D, hd))
     if os.path.exists(kst_step): print("Kunststoffteil:", kunststoff(kst_step, ordner, D["instrument"]))
     else: print("Kunststoffteil: keines (Winkel- bzw. Holzgriffstock)")   # 26.11.2026
 
