@@ -261,7 +261,12 @@ def schablone_dxf(D, ordner, d_fr=None):
         rest = alu.difference(holz.buffer(0.02))
         teile_ = list(rest.geoms) if hasattr(rest, "geoms") else [rest]
         arm = min(teile_, key=lambda g_: g_.distance(Point(0, 0)))                          # Arm zum Lagerpunkt
-        arm_nah = arm.intersection(holz.buffer(rf + R + 2))
+        if D.get("trad"):                 # Holzhebel mit Alu in der Falz, Alu-Seite unten: Alu steht 2 mm hoch auf der Schablone ->
+            arme = [g_ for g_ in teile_ if g_.distance(holz) < 0.5 and g_.area > 0.2]   # jede Austrittsstelle aussparen,
+            pruef = alu                                                                  # Fraeser darf nirgends aufs Alu
+        else:
+            arme, pruef = [arm], arm
+        arm_nah = unary_union([g_.intersection(holz.buffer(rf + R + 2)) for g_ in arme])
         def boegen_fuer(bahn):
             co = list(bahn.coords); erg = []
             for lay, p1, p0, vor in (("3_Einfahren", co[0], co[1], False), ("3_Ausfahren", co[-1], co[-2], True)):
@@ -273,20 +278,58 @@ def schablone_dxf(D, ordner, d_fr=None):
                        for w in [math.pi / 2 * k / 12 for k in range(13)]]
                 erg.append((lay, pts if vor else pts[::-1]))
             return erg
-        bahn = boegen = None
-        for zu in [0.3 + 0.5 * k for k in range(30)]:
+        voll_l = boegen = None
+        if D.get("trad"):                 # je Austrittsstelle eigene Luecke, jedes Ende nur so weit zurueck, bis sein Bogen frei ist
+            Lm = mitte.length; ds = 0.1; ns = int(Lm / ds)
+            def pt_(s_): q_ = mitte.interpolate(s_ % Lm); return (q_.x, q_.y)
+            def bogen_(s_, vorwaerts):    # vorwaerts: Ausfahrt am Ende eines Stuecks (Richtung +s), sonst Einfahrt (Richtung -s)
+                p1 = pt_(s_); p0 = pt_(s_ - 0.3 if vorwaerts else s_ + 0.3)
+                t_ = (p1[0] - p0[0], p1[1] - p0[1]); lt = math.hypot(*t_) or 1.0; t_ = (t_[0] / lt, t_[1] / lt)
+                n_ = (t_[1], -t_[0])
+                if holz.distance(Point(p1[0] + n_[0], p1[1] + n_[1])) < holz.distance(Point(p1[0] - n_[0], p1[1] - n_[1])): n_ = (-n_[0], -n_[1])
+                C = (p1[0] + R * n_[0], p1[1] + R * n_[1])
+                pts = [(C[0] - R * n_[0] * math.cos(w) + R * t_[0] * math.sin(w), C[1] - R * n_[1] * math.cos(w) + R * t_[1] * math.sin(w))
+                       for w in [math.pi / 2 * k / 12 for k in range(13)]]
+                return pts if vorwaerts else pts[::-1]
+            frei_ = lambda pts: LineString(pts).buffer(rf).intersection(pruef.buffer(-0.01)).area < 1e-3
+            schlecht = [pruef.distance(Point(pt_(i_ * ds))) < rf + 0.3 for i_ in range(ns)]
+            if any(schlecht) and not all(schlecht):
+                i0 = schlecht.index(False)                                     # Start an einer freien Stelle
+                lauf = schlecht[i0:] + schlecht[:i0]; luecken = []; i_ = 0
+                while i_ < ns:
+                    if lauf[i_]:
+                        j_ = i_
+                        while j_ < ns and lauf[j_]: j_ += 1
+                        luecken.append([(i0 + i_) * ds, (i0 + j_) * ds]); i_ = j_
+                    else: i_ += 1
+                for lu in luecken:
+                    for _k in range(200):                                     # Ausfahrt vor der Luecke
+                        if frei_(bogen_(lu[0], True)): break
+                        lu[0] -= 0.25
+                    for _k in range(200):                                     # Einfahrt nach der Luecke
+                        if frei_(bogen_(lu[1], False)): break
+                        lu[1] += 0.25
+                voll_l, boegen = [], []
+                for k_, lu in enumerate(luecken):
+                    a_, b_ = lu[1], luecken[(k_ + 1) % len(luecken)][0] + (Lm if k_ + 1 == len(luecken) else 0.0)
+                    if b_ - a_ < 0.5: continue
+                    pts_ = [pt_(a_ + (b_ - a_) * q_ / max(2, int((b_ - a_) / 0.25))) for q_ in range(max(2, int((b_ - a_) / 0.25)) + 1)]
+                    voll_l.append(LineString(pts_)); boegen += [("3_Einfahren", bogen_(a_, False)), ("3_Ausfahren", bogen_(b_, True))]
+                if not voll_l: voll_l = None
+        for zu in ([] if voll_l else [0.3 + 0.5 * k for k in range(30)]):
             luecke = arm_nah.buffer(rf + zu)
             stk = linemerge(mitte.difference(luecke)) if not arm_nah.is_empty else mitte
             stk = [x for x in (stk.geoms if hasattr(stk, "geoms") else [stk]) if x.length > 0.3]
-            if len(stk) != 1 or stk[0].is_ring: continue
-            bahn = stk[0]; boegen = boegen_fuer(bahn)
-            if unary_union([LineString(b_).buffer(rf) for _l, b_ in boegen]).intersection(arm.buffer(0.02)).area < 1e-4: break
-        if bahn is None: bahn, boegen = mitte, []
-        voll_l = [bahn]
-        g_ = mitte.difference(bahn.buffer(0.01))
+            if not stk or any(x.is_ring for x in stk): continue
+            bg_ = [b_ for x in stk for b_ in boegen_fuer(x)]
+            voll_l, boegen = stk, bg_
+            if unary_union([LineString(b_).buffer(rf) for _l, b_ in bg_] + [x.buffer(rf) for x in stk]).intersection(pruef.buffer(-0.01)).area < 1e-3: break
+        if voll_l is None: voll_l, boegen = [mitte], []
+        bahn = voll_l[0]
+        g_ = mitte.difference(unary_union([x.buffer(0.01) for x in voll_l]))
         flach_l = [x for x in (g_.geoms if hasattr(g_, "geoms") else [g_]) if x.length > 0.3]
         start = bahn.coords[0]
-        trifft = unary_union([LineString(b_).buffer(rf) for _l, b_ in boegen] + [bahn.buffer(rf)]).intersection(arm.buffer(-0.01))
+        trifft = unary_union([LineString(b_).buffer(rf) for _l, b_ in boegen] + [x.buffer(rf) for x in voll_l]).intersection(pruef.buffer(-0.01))
         RT = 0.0
         doc, msp = _neu()
         tv = "3_Fraeserbahn_D%g_volle_Tiefe_%g" % (d_fr, th); tr = "4_Aussparung_Uebergang_Lagerseite_nicht_fraesen"
@@ -311,7 +354,8 @@ def schablone_dxf(D, ordner, d_fr=None):
         zeilen = [f"Schablone Holzteil Reihe {r} ({anz[r]} Hebel), Nullpunkt = Achsloch, Bahnen = Fraesermitte (Fraeser D{d_fr:g})",
                   f"1) Achsloch D2 bohren (Passstift)  2) Alu-Tasche {t:g} mm tief, Spiel {SP:g} mm, Freistiche an {len(ecken)} Ecken",
                   ("Alu-Seite nach unten: Alu in der Holzfalz " + ("rechts" if seite > 0 else "links, Zeichnung gespiegelt") if D.get("trad") else "Holzteil auf dem Alu"),
-                  f"3) Holzkontur Tiefe {th:g} mm (bis Oberkante Alu), auch an der Stirnseite; Einfahrt bei X{start[0]:.1f} Y{start[1]:.1f}, Ausfahrt am Bahnende, je R{R:g} ({lv:.0f} mm Bahn)",
+                  (f"3) Holzkontur Tiefe {th:g} mm (ganz durch), {len(voll_l)} Bahnstueck(e), jedes mit Ein- und Ausfahrt R{R:g}, Alu-Austritte ausgespart ({lv:.0f} mm Bahn)" if D.get("trad") else
+                   f"3) Holzkontur Tiefe {th:g} mm (bis Oberkante Alu), auch an der Stirnseite; Einfahrt bei X{start[0]:.1f} Y{start[1]:.1f}, Ausfahrt am Bahnende, je R{R:g} ({lv:.0f} mm Bahn)"),
                   f"4) ausgespart: Uebergang Holz -> Alu Richtung Lagerpunkt ({lr:.0f} mm, nicht fraesen, von Hand versaeubern)",
                   "Pruefung: Fraeser beruehrt den Alu-Arm zum Lager " + ("nie - in Ordnung" if ok else f"! {trifft.area:.2f} mm2 (Layer KONFLIKT)")]
         for i_, z_ in enumerate(zeilen):
