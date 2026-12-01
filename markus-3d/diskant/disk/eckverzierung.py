@@ -146,6 +146,11 @@ def blechverdeck(datei, Y0, xm, t=0.5, n_bogen=14, x_ext=0.0, y_ext=0.0):
     lo = _loecher(m, xp0, xp1, yp0, yp1)
     pl = (um.difference(lo) if lo is not None else um).buffer(0)
     pl = affinity.translate(pl, xm - PLATTE["x_mitte"], -PLATTE["y_unten"])     # x -> X, y -> s
+    if x_ext:                                                                    # 01.12.2026: an beiden Enden verlaengern
+        def _xe(g_):                                                             # (Umriss nach aussen, Muster-Loecher bleiben)
+            ex_ = [(x_ - x_ext if x_ < xm else x_ + x_ext, y_) for x_, y_ in list(g_.exterior.coords)[:-1]]
+            return Polygon(ex_, [list(r_.coords)[:-1] for r_ in g_.interiors]).buffer(0)
+        pl = _xe(pl) if not hasattr(pl, "geoms") else unary_union([_xe(g_) for g_ in pl.geoms])
     s_end = pl.bounds[3]
     if y_ext:                                                                    # Abwicklung hinten verlaengern (Kante + Lappen)
         f_o0 = (s_end - s_ger) / math.dist(ecke, (a_h0, h_h0)); ds_ = y_ext * f_o0
