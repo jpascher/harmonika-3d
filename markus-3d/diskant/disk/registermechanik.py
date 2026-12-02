@@ -28,7 +28,7 @@ R_STIFT, Z_P2, R_GRIFF, R_RAST2 = 71.5, -75.0, 27.0, 22.0       # Stift am obere
 D_SCHR, DK_SCHR, HK_SCHR = 1.4, 2.6, 1.0                        # Schrauben M1,4 (POM-Teile, Rastbogen)
 D_KERN = 1.1                                                    # 02.12.2026: Kernloch M1,4 im POM-Unterteil (Gewinde von Hand)
 D_HOLZ, DK_HOLZ, D_HOLZ_LOCH = 2.0, 3.8, 2.0                    # 02.12.2026: Senkkopf-Holzschraube 2,0 (Unterteil -> Diskantboden), Loch mit dem 2-mm-Fraeser
-Z_HOLZ_SPITZE = 0.5                                             # Holzschraube 2,0 x 3,5: Spitze 0,5 mm ueber der Bodenunterseite (unter dem POM nur 2 mm Boden)
+Z_HOLZ_SPITZE = 0.5                                             # Holzschraube 2,0 x 3,5: Spitze 0,5 mm ueber der Bodenunterseite (unter dem POM 2,8 mm Boden)
 SENKUNGEN = {}                                                  # Senkungen je Unterteil (fuer den Fraesexport wieder gefuellt - Senkung von Hand)
 VERST_LOECHER, SPAET, VERST_TASCHEN = [], [], []                                   # Loecher in Teilen, die erst nach hebel.py entstehen
 D_WELLE, D_STIFT = 5.0, 3.0
@@ -77,8 +77,8 @@ Z_BOLZEN0 = 2.55                                                # 02.12.2026 abe
 D_PASS, L_PASS = 1.0, 5.3                                       # 02.12.2026 abends: kein Bodenleder -> Passstift D1 x 5,3 (Z 2,55-7,85); unten zwei, oben ein Kugellager 681
 Z_LAGER_U = (2.6, 4.6)                                          # 02.12.2026 abends: zwei Lager 681 (3x1x1) uebereinander: unten im POM-Langloch, oben im 3-mm-Rastschlitz des Schiebers
 B_LANG = 3.0                                                    # 02.12.2026 (Johann): Langloch 3 mm breit
-# Lagerstapel unten: zwei 681 uebereinander, Z 2,6-3,6 im POM-Langloch (1,45 tief), 3,6-4,6 im 3-mm-Rastschlitz des Schiebers (Schieber 0,6 + Langloch = 2 mm)
-Z_TR0, Z_TR1 = 2.0, 4.0                                         # 02.12.2026 abends (Johann): kein Bodenleder; POM-Platte 2 mm in den Boden eingelassen, oben buendig mit dem Boden (Unterteil 2,0-6,7 = 4,7 mm)
+# Lagerstapel unten: zwei 681 uebereinander, Z 2,6-4,0 im Langloch (durch die 1,2-mm-Platte, 0,25 in den Boden), 4,0-4,6 im 3-mm-Rastschlitz des Schiebers (Schieber 0,6 + Langloch = 2 mm)
+Z_TR0, Z_TR1 = 2.8, 4.0                                         # 02.12.2026 abends (Johann): kein Bodenleder; 4-mm-POM -> Platte 1,2 mm in den Boden eingelassen, oben buendig (Unterteil 2,8-6,7 = 3,9 mm)
 RAND_KUL = 1.45                                                 # Steg ausserhalb der Nuten
 Z_TEIL = Z_KUL[0] - 0.05                                        # 01.12.2026: Trennebene Unterteil / Halterungen (Unterkante Kulisse)
 KIN = {}
@@ -472,7 +472,8 @@ def teile(INSTR, L, RI, B, box):
                     KANAL_WZ = w_ if KANAL_WZ is None else KANAL_WZ.fuse(w_)
         if Z_BOLZEN0 < Z_TR1 + 0.2:                                  # Langloecher nur, wenn die Passstifte unter die Plattenoberkante reichen
             for g_ in tr_lang:
-                tr = tr.cut(xy(g_, Z_LAGER_U[0] - 0.05, Z_TR1 + 0.5))
+                tr = tr.cut(xy(g_, Z_LAGER_U[0] - 0.5, Z_TR1 + 0.5))   # durch die Platte
+                if Z_LAGER_U[0] - 0.05 < Z_TR0: schnitte.append(("Diskantboden", xy(g_, Z_LAGER_U[0] - 0.05, Z_TR0 + 0.01)))   # Rest der Nut im Boden
         n_ok = 0; n_holz = 0
         # 02.12.2026 (Johann): Unterteil mit 4 Senkkopf-Holzschrauben in den Diskantboden (Loch D2 mit dem 2-mm-Fraeser,
         # Senkung von Hand); Halterungsschrauben M1,4 greifen in ein Metallgewinde im Unterteil (Kernloch D1,1), nicht in den Boden
