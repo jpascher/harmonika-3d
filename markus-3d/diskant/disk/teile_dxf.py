@@ -318,7 +318,8 @@ def schablone_dxf(D, ordner, d_fr=None):
                 if not voll_l: voll_l = None
         for zu in ([] if voll_l else [0.3 + 0.5 * k for k in range(30)]):
             luecke = arm_nah.buffer(rf + zu)
-            stk = linemerge(mitte.difference(luecke)) if not arm_nah.is_empty else mitte
+            d_ = mitte.difference(luecke)
+            stk = (linemerge(d_) if d_.geom_type == "MultiLineString" else d_) if not arm_nah.is_empty else mitte
             stk = [x for x in (stk.geoms if hasattr(stk, "geoms") else [stk]) if x.length > 0.3]
             if not stk or any(x.is_ring for x in stk): continue
             bg_ = [b_ for x in stk for b_ in boegen_fuer(x)]
