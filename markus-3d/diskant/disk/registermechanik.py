@@ -69,8 +69,8 @@ Z_LEI = (5.55, 7.55); B_LEI = 5.6                               # Leiste (Verbin
 Z_BUND = 7.55                                                   # Bolzen D3 bis Leistenoberkante, darueber Zapfen D1
 Z_KUL = (7.65, 8.65)                                            # Kulissenblech Messing 1 mm direkt auf der Leiste (01.12.2026: auf die 2-mm-Leiste angehoben)
 R_LAGER, R_ZAPFEN, NUT_B = 1.5, 0.5, 3.1                        # Kugellager 681 (3x1x1), Nutbreite
-Z_BOLZEN0 = 4.4                                                 # Passstift D1 x 4,3 (Z 4,4-8,7, aus 5 mm gekuerzt): Langloch im POM-Traeger, Schieberschlitz, Leiste (eingepresst), Lager 681 (Z 7,65-8,65)
-D_PASS, L_PASS = 1.0, 4.3
+Z_BOLZEN0 = 3.4                                                 # 02.12.2026: Passstift D1 x 5,3 (Z 3,4-8,7, aus 6 mm gekuerzt): unten 0,6 tief im Langloch der POM-Platte (Fuehrung), Schieberschlitz, Leiste (eingepresst), Lager 681 (Z 7,65-8,65)
+D_PASS, L_PASS = 1.0, 5.3
 Z_TR0, Z_TR1 = 2.6, 4.0                                         # 02.12.2026 (Johann): POM-Platte 1,4 mm in den Boden eingelassen, oben eben und buendig mit dem Diskantboden (Unterteil 2,6-7,6 = 5 mm POM)
 RAND_KUL = 1.45                                                 # Steg ausserhalb der Nuten
 Z_TEIL = Z_KUL[0] - 0.05                                        # 01.12.2026: Trennebene Unterteil / Halterungen (Unterkante Kulisse)
