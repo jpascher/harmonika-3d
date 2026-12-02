@@ -1383,7 +1383,7 @@ if not TRAD and not _WINKEL and os.environ.get("KST_STEP"):   # (Winkel: kein Ku
         cq.exporters.export(_kst_lage(_so, _verschieb), os.environ["KST_STEP"].replace(".step", _nm + ".step"))
     print(f"Kunststoffteil in Fraeslage: {KST_X1 - KST_X0:.1f} x {_smax - _smin:.1f} x {_dmax:.1f} mm -> {os.environ['KST_STEP']}")
 if os.environ.get("TEILE_DUMP"):          # 19.11.: Daten fuer teile_dxf.py (Alu-Abwicklungen, Holzteile, Kunststoffteil)
-    import pickle as _pkd                 # 27.11.: auch traditionell/kugellager (Alu aus trad.py/kugel.py, Holzhebel ueber Fraesteile_2D)
+    import pickle as _pkd                 # 27.11.: auch traditionell/kugellager (Alu aus trad.py/kugel.py, Holzhebel seit 02.12. ueber teile_dxf.holzhebel_dxf)
     _hd = []
     for d_ in (TRAD_ALU_DATEN if TRAD else HEBEL_DATEN):
         _pr = []

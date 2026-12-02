@@ -26,7 +26,7 @@ AUSSCHLUSS = re.compile(r"schraube|mutter|scheibe_m|leder|filz|epoxy|achse|feder
                         r"folie|gaze|stift|niete|gummi|pfropfen|ventil|zunge|haken|gelenk|bolzen|druckstange|kugel|magnet|"
                         r"polster|eckwinkel|schenkel|welle|buchse|draht|stange|_arm$|luftklappe_arm|hebel_.*alu|alu_|kunststoff", re.I)
 NUR_FUSION = re.compile(r"griffstock|^stimmstock|diskant_stimmstock", re.I)       # Fusion-CAM (Diskant)
-EIGENE_DXF = re.compile(r"^holzteil", re.I)                                      # Diskant: teile_dxf.py (je Reihe)
+EIGENE_DXF = re.compile(r"^holzteil|^holzhebel", re.I)                          # Diskant: teile_dxf.py (je Reihe; Holzhebel seit 02.12.2026)
 SOHLE = re.compile(r"sohle|sole", re.I)
 
 def blaetter(a, loc=None, pfad=""):
