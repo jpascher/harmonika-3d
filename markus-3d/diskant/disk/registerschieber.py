@@ -14,7 +14,7 @@ from shapely.ops import unary_union
 from shapely.affinity import translate
 
 T_SCH = 0.6                       # Schieberstaerke FR4 0,6 mm inkl. Kupfer (02.12.2026, vorher 0,5)
-SW, ST = 1.05, 6.0                # Rastschlitz Breite/Tiefe (29.11.: 1,05 fuer den Passstift D1 der Leiste)
+SW, ST = 3.0, 6.0                 # Rastschlitz Breite/Tiefe (02.12.2026: 3,0 fuer das Kugellager 681 auf dem Passstift; vorher 1,05)
 C_GAP = 0.325                     # Luft an den Zahnanschlaegen in den Registern -MR und L-R
 TOL = 1.0                         # Fenster um die Rasten
 FREI = 1.6 + 1.0                  # halbe Schlitzbreite + Luft zum Stimmstockende (Hebel von oben)

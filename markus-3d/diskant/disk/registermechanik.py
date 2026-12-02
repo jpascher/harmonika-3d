@@ -28,7 +28,7 @@ R_STIFT, Z_P2, R_GRIFF, R_RAST2 = 71.5, -75.0, 27.0, 22.0       # Stift am obere
 D_SCHR, DK_SCHR, HK_SCHR = 1.4, 2.6, 1.0                        # Schrauben M1,4 (POM-Teile, Rastbogen)
 D_KERN = 1.1                                                    # 02.12.2026: Kernloch M1,4 im POM-Unterteil (Gewinde von Hand)
 D_HOLZ, DK_HOLZ, D_HOLZ_LOCH = 2.0, 3.8, 2.0                    # 02.12.2026: Senkkopf-Holzschraube 2,0 (Unterteil -> Diskantboden), Loch mit dem 2-mm-Fraeser
-Z_HOLZ_SPITZE = 1.0                                             # Schraube 2,0 x 3: Spitze 1 mm ueber der Bodenunterseite
+Z_HOLZ_SPITZE = 0.5                                             # Holzschraube 2,0 x 3,5: Spitze 0,5 mm ueber der Bodenunterseite (unter dem POM nur 2 mm Boden)
 SENKUNGEN = {}                                                  # Senkungen je Unterteil (fuer den Fraesexport wieder gefuellt - Senkung von Hand)
 VERST_LOECHER, SPAET, VERST_TASCHEN = [], [], []                                   # Loecher in Teilen, die erst nach hebel.py entstehen
 D_WELLE, D_STIFT = 5.0, 3.0
@@ -69,15 +69,16 @@ if KOPPEL:
     R_PF, R_PFS, L_PFS, R_STG = 4.25, 2.75, 10.0, 1.5           # Pfannengehaeuse, Pfannenschaft (bis 10 mm ab Kugelmitte), Stange M3
     E_KUG = 5.0                                                 # Kurbel: zwei Kugelbolzen nebeneinander quer zum Arm (B links, A rechts)
 # Leiste / Kulisse
-Z_LEI = (5.65, 7.65); B_LEI = 5.6                               # Leiste (Verbindungsbuegel) Alu 2 mm (02.12.2026 Johann) (01.12.2026, vorher 1,5) direkt auf den Schieberlaschen, Bolzen eingepresst
-Z_BUND = 7.65                                                   # Bolzen D3 bis Leistenoberkante, darueber Zapfen D1
-Z_KUL = (7.75, 8.75)                                            # Kulissenblech Messing 1 mm direkt auf der Leiste (01.12.2026: auf die 2-mm-Leiste angehoben)
+Z_LEI = (4.65, 6.65); B_LEI = 5.6                               # Leiste (Verbindungsbuegel) Alu 2 mm (02.12.2026 Johann) (01.12.2026, vorher 1,5) direkt auf den Schieberlaschen, Bolzen eingepresst
+Z_BUND = 6.65                                                   # Bolzen D3 bis Leistenoberkante, darueber Zapfen D1
+Z_KUL = (6.75, 7.75)                                            # Kulissenblech Messing 1 mm direkt auf der Leiste (01.12.2026: auf die 2-mm-Leiste angehoben)
 R_LAGER, R_ZAPFEN, NUT_B = 1.5, 0.5, 3.1                        # Kugellager 681 (3x1x1), Nutbreite
-Z_BOLZEN0 = 2.8                                                 # 02.12.2026: Passstift D1 x 5,4 (Z 3,4-8,8, aus 6 mm gekuerzt): unten 0,6 tief im Langloch der POM-Platte (Fuehrung), Schieberschlitz, Leiste (eingepresst), Kulisse (Z 7,75-8,75)
-D_PASS, L_PASS = 1.0, 6.0                                       # 02.12.2026 abends: Passstift D1 x 6 ungekuerzt (Z 2,8-8,8), oben und unten je ein Kugellager 681
-Z_LAGER_U = (2.85, 3.85)                                        # unteres Lager 681 (3x1x1) im Langloch 3,1 breit, 2 mm tief (Z 2,0-4,0): durch die POM-Platte und 0,7 in den Diskantboden
-Z_LANG0 = 2.0
-Z_TR0, Z_TR1 = 2.7, 4.0                                         # 02.12.2026 (Johann): POM-Platte 1,3 mm in den Boden eingelassen, oben eben und buendig mit dem Diskantboden (Unterteil 2,7-7,7 = 5 mm POM; Schieber 0,6)
+Z_BOLZEN0 = 2.55                                                # 02.12.2026 abends: Passstift D1 (Z 2,55-7,85): unten zwei Lager im POM-Langloch/Schieberschlitz, Leiste (eingepresst), oben Lager in der Kulisse (Z 6,75-7,75)
+D_PASS, L_PASS = 1.0, 5.3                                       # 02.12.2026 abends: kein Bodenleder -> Passstift D1 x 5,3 (Z 2,55-7,85); unten zwei, oben ein Kugellager 681
+Z_LAGER_U = (2.6, 4.6)                                          # 02.12.2026 abends: zwei Lager 681 (3x1x1) uebereinander: unten im POM-Langloch, oben im 3-mm-Rastschlitz des Schiebers
+B_LANG = 3.0                                                    # 02.12.2026 (Johann): Langloch 3 mm breit
+# Lagerstapel unten: zwei 681 uebereinander, Z 2,6-3,6 im POM-Langloch (1,45 tief), 3,6-4,6 im 3-mm-Rastschlitz des Schiebers (Schieber 0,6 + Langloch = 2 mm)
+Z_TR0, Z_TR1 = 2.0, 4.0                                         # 02.12.2026 abends (Johann): kein Bodenleder; POM-Platte 2 mm in den Boden eingelassen, oben buendig mit dem Boden (Unterteil 2,0-6,7 = 4,7 mm)
 RAND_KUL = 1.45                                                 # Steg ausserhalb der Nuten
 Z_TEIL = Z_KUL[0] - 0.05                                        # 01.12.2026: Trennebene Unterteil / Halterungen (Unterkante Kulisse)
 KIN = {}
@@ -365,8 +366,9 @@ def teile(INSTR, L, RI, B, box):
             out.append((f"Register_Leiste_{nm}_Passstift_{i+1}", bol, "Stahl"))
             lag = zyl(R_LAGER, (xs0, y_, Z_KUL[0]), (0, 0, 1), 1.0).cut(zyl(R_ZAPFEN + 0.01, (xs0, y_, Z_KUL[0] - 1), (0, 0, 1), 3))
             out.append((f"Register_Leiste_{nm}_Lager_{i+1}", lag, "Stahl"))
-            lag_u = zyl(R_LAGER, (xs0, y_, Z_LAGER_U[0]), (0, 0, 1), Z_LAGER_U[1] - Z_LAGER_U[0]).cut(zyl(R_ZAPFEN + 0.01, (xs0, y_, Z_LAGER_U[0] - 1), (0, 0, 1), 3))
-            out.append((f"Register_Leiste_{nm}_Lager_unten_{i+1}", lag_u, "Stahl"))
+            for k_, z_ in enumerate((Z_LAGER_U[0], Z_LAGER_U[0] + 1.0)):
+                lag_u = zyl(R_LAGER, (xs0, y_, z_ + 0.005), (0, 0, 1), 0.99).cut(zyl(R_ZAPFEN + 0.01, (xs0, y_, z_ - 1), (0, 0, 1), 3))
+                out.append((f"Register_Leiste_{nm}_Lager_unten{k_ + 1}_{i+1}", lag_u, "Stahl"))
         # 29.11. (Johann): je Seite EIN POM-Traeger - Grundplatte (2 mm in den Boden eingelassen) mit Aussparungen fuer die
         # Schieberlaschen und Langloechern fuer die Bolzen, darauf die kurzen Endfuehrungen der Leiste und die langen
         # Kulissenschienen; vorne verlaengert und dort mit dem Boden verschraubt
@@ -381,7 +383,7 @@ def teile(INSTR, L, RI, B, box):
         y_vorn = ly1 + 12.0                                          # Verlaengerung nach vorne zum Verschrauben
         tr_schr += [(gx[0] + 3.0, ly1 + 8.75, Z_TR1, True, (ly1 + 6.5, y_vorn - 1.5)), (gx[1] - 3.0, ly1 + 8.75, Z_TR1, True, (ly1 + 6.5, y_vorn - 1.5))]
         tr_flaeche.append(sbox(gx[0] - 0.7, max(ly0 - 5.5, 47.3), gx[1] + 0.5, y_vorn))
-        tr_lang = [sbox(xlo - NUT_B / 2, y_ - NUT_B / 2, xlo + hub + NUT_B / 2, y_ + NUT_B / 2) for y_ in ys]   # 02.12.: Langloch fuer das untere Lager 681
+        tr_lang = [sbox(xlo - B_LANG / 2, y_ - B_LANG / 2, xlo + hub + B_LANG / 2, y_ + B_LANG / 2) for y_ in ys]   # 02.12.: Langloch fuer das untere Lager 681
         y_fuehr_ende = ly0 + 3.6
 
         # Kulissenblech: Nuten aus der Bewegung (Bolzen X ueber th, Blech Y ueber th), Lage bei th0
@@ -470,7 +472,7 @@ def teile(INSTR, L, RI, B, box):
                     KANAL_WZ = w_ if KANAL_WZ is None else KANAL_WZ.fuse(w_)
         if Z_BOLZEN0 < Z_TR1 + 0.2:                                  # Langloecher nur, wenn die Passstifte unter die Plattenoberkante reichen
             for g_ in tr_lang:
-                tr = tr.cut(xy(g_, Z_LANG0 - 0.5, Z_TR1 + 0.5)); schnitte.append(("Diskantboden", xy(g_, Z_LANG0, Z_TR0 + 0.01)))
+                tr = tr.cut(xy(g_, Z_LAGER_U[0] - 0.05, Z_TR1 + 0.5))
         n_ok = 0; n_holz = 0
         # 02.12.2026 (Johann): Unterteil mit 4 Senkkopf-Holzschrauben in den Diskantboden (Loch D2 mit dem 2-mm-Fraeser,
         # Senkung von Hand); Halterungsschrauben M1,4 greifen in ein Metallgewinde im Unterteil (Kernloch D1,1), nicht in den Boden

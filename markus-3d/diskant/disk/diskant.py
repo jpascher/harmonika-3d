@@ -10,7 +10,7 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else f"Diskantteil_Markus_{VAR}.step"
 BXO = 380.0
 L, B = 380.0, 205.0
 T_BODEN = 4.0             # Diskantboden 4 mm (Angabe Johann)
-T_LEDER = 1.0             # Bodenleder auf der Innenseite, gelocht
+T_LEDER = 0.0 if os.environ.get("SCHIEBER") == "1" else 1.0   # Bodenleder innen, gelocht (02.12.2026: bei Registerschiebern kein Bodenleder)
 Z_ST = T_BODEN + T_LEDER  # Auflage der Stimmstoecke
 H_RAHMEN, D_RAHMEN = 51.0, 5.5   # (Johann 16.11.: niedriger, Randleiste oben 61 >= Stimmstock 60,5)  # Rahmen wie Bass (Zinken, Verzierungen als Taschen), 382 x 207 aussen, Boden 1 mm eingelassen
 RI = D_RAHMEN - 1.0             # Rahmen-Innenkante ab Bodenkante
@@ -121,12 +121,12 @@ for c, _ox in _gh:
     werk += bohrungen([(_xb + (DL if _xb > X_STRECK else 0.0), c.dxf.center.y)], 2*c.dxf.radius, -1, T_BODEN + 1)
 boden = schneide(boden, werk)
 teile.append(("Diskantboden", boden, "Holz"))
-leder = box(T_ZARGE, L - T_ZARGE, T_ZARGE, B - T_ZARGE, T_BODEN, Z_ST)
-leder = schneide(leder, oeffnungen([(x + BXO, y) for x, y, r in loecher], T_BODEN - 1, Z_ST + 1))
+leder = box(T_ZARGE, L - T_ZARGE, T_ZARGE, B - T_ZARGE, T_BODEN, T_BODEN + max(T_LEDER, 1.0))
+leder = schneide(leder, oeffnungen([(x + BXO, y) for x, y, r in loecher], T_BODEN - 1, T_BODEN + 2))
 # Verstaerkung innen im Griffstockbereich: 5-mm-Leiste auf dem Boden von der Frontwand bis zu den Stimmstocksohlen
 Y_VERST = 47.0
-leder = leder.cut(box(0, L, 0, Y_VERST, T_BODEN - 1, Z_ST + 1))
-teile.append(("Bodenleder", leder, "Leder"))
+leder = leder.cut(box(0, L, 0, Y_VERST, T_BODEN - 1, T_BODEN + 2))
+if T_LEDER > 0: teile.append(("Bodenleder", leder, "Leder"))
 verst = box(T_ZARGE, L - T_ZARGE, T_ZARGE, Y_VERST, T_BODEN, T_BODEN + 5.0)
 print("Boden: Ventilloecher", len(loecher), "Bohrungen", len(werk) - len(loecher))
 
