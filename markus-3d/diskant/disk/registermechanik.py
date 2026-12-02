@@ -71,7 +71,7 @@ Z_KUL = (7.65, 8.65)                                            # Kulissenblech 
 R_LAGER, R_ZAPFEN, NUT_B = 1.5, 0.5, 3.1                        # Kugellager 681 (3x1x1), Nutbreite
 Z_BOLZEN0 = 4.4                                                 # Passstift D1 x 4,3 (Z 4,4-8,7, aus 5 mm gekuerzt): Langloch im POM-Traeger, Schieberschlitz, Leiste (eingepresst), Lager 681 (Z 7,65-8,65)
 D_PASS, L_PASS = 1.0, 4.3
-Z_TR0, Z_TR1 = 3.0, 5.0                                         # POM-Traeger: 1 mm in den Boden eingelassen, buendig mit dem Leder (Schieber liegen darauf)
+Z_TR0, Z_TR1 = 2.6, 4.0                                         # 02.12.2026 (Johann): POM-Platte 1,4 mm in den Boden eingelassen, oben eben und buendig mit dem Diskantboden (Unterteil 2,6-7,6 = 5 mm POM)
 RAND_KUL = 1.45                                                 # Steg ausserhalb der Nuten
 Z_TEIL = Z_KUL[0] - 0.05                                        # 01.12.2026: Trennebene Unterteil / Halterungen (Unterkante Kulisse)
 KIN = {}
@@ -365,10 +365,10 @@ def teile(INSTR, L, RI, B, box):
         ztop_f = Z_KUL[0] - 0.05                                     # Endfuehrungen oben offen, die Kulisse haelt die Leiste
         tr_teile, tr_flaeche, tr_wz, tr_schr, tr_halt, SCHR_HALT, ZAPFEN_N = [], [], [], [], [], {}, {}
         for nm2, (y0_, y1_, p0, p1) in (("hinten", (max(ly0 - 5.5, 47.3), ly0 + 3.0, ly0 - 0.2, ly0 + 3.2)), ("vorne", (ly1 - 3.0, ly1 + 5.5, ly1 - 3.2, ly1 + 0.2))):
-            tr_teile.append(box(gx[0], gx[1], y0_, y1_, Z_TR1 - 0.01, ztop_f).cut(box(gx[0] - 1, gx[1] + 1, p0, p1, Z_LEI[0] - 0.2, Z_LEI[1] + 0.2)))
+            # 02.12.2026 (Johann): keine Endfuehrungen mehr - Platte eben, nur die Randfuehrungen; Leiste fuehren die Passstifte
             wand = (y0_, p0) if nm2 == "hinten" else (p1, y1_)
             if nm2 == "hinten" and wand[1] - wand[0] >= 3.2:
-                tr_schr += [(gx[0] + 3.0, (wand[0] + wand[1]) / 2, ztop_f, True, wand), (gx[1] - 3.0, (wand[0] + wand[1]) / 2, ztop_f, True, wand)]
+                tr_schr += [(gx[0] + 3.0, (wand[0] + wand[1]) / 2, Z_TR1, True, wand), (gx[1] - 3.0, (wand[0] + wand[1]) / 2, Z_TR1, True, wand)]
         y_vorn = ly1 + 12.0                                          # Verlaengerung nach vorne zum Verschrauben
         tr_schr += [(gx[0] + 3.0, ly1 + 8.75, Z_TR1, True, (ly1 + 6.5, y_vorn - 1.5)), (gx[1] - 3.0, ly1 + 8.75, Z_TR1, True, (ly1 + 6.5, y_vorn - 1.5))]
         tr_flaeche.append(sbox(gx[0] - 0.7, max(ly0 - 5.5, 47.3), gx[1] + 0.5, y_vorn))
@@ -457,9 +457,10 @@ def teile(INSTR, L, RI, B, box):
         if not kanal.is_empty:
             for g_ in (getattr(kanal, "geoms", None) or [kanal]):
                 if g_.area > 0.01:
-                    w_ = xy(g_, Z_TR1 - 0.05, Z_KUL[1] + 3.0); tr = tr.cut(w_)
+                    w_ = xy(g_, Z_TR1, Z_KUL[1] + 3.0); tr = tr.cut(w_)
                     KANAL_WZ = w_ if KANAL_WZ is None else KANAL_WZ.fuse(w_)
-        for g_ in tr_lang: tr = tr.cut(xy(g_, Z_TR0 + 0.6, Z_TR1 + 0.5))
+        if Z_BOLZEN0 < Z_TR1 + 0.2:                                  # Langloecher nur, wenn die Passstifte unter die Plattenoberkante reichen
+            for g_ in tr_lang: tr = tr.cut(xy(g_, Z_TR0 + 0.6, Z_TR1 + 0.5))
         n_ok = 0
         for j, (xs_, ys_, zt_, vs_, (lo_, hi_)) in enumerate(tr_schr):
             ys_ = frei(xs_, ys_, lo_, hi_)
@@ -477,7 +478,7 @@ def teile(INSTR, L, RI, B, box):
             out.append((f"Register_Fuehrungstraeger_{nm}_Halterung_{h_n}", h_, "POM"))
         tasche = xy(fl.buffer(0.1), Z_TR0, 4.01)
         schnitte += [("Diskantboden", tasche), ("Bodenleder", xy(fl.buffer(0.1), 3.99, 5.01))]
-        print(f"   Fuehrungstraeger {nm}: ein POM-Teil (Platte Z {Z_TR0:g}-{Z_TR1:g}, {4.0 - Z_TR0:g} mm im Boden), Endfuehrungen und Schienen-Unterteil angeformt (bis Z {Z_TEIL:g}), {len(tr_halt)} Halterungen aufgesetzt (Feder/Nut 1,5 mm, Federlaengen {ZAPFEN_N}, Schrauben je Halterung {list(SCHR_HALT.values())}), {n_ok} Schrauben M1,4")
+        print(f"   Fuehrungstraeger {nm}: ein POM-Teil (Platte Z {Z_TR0:g}-{Z_TR1:g} eben mit dem Diskantboden, {4.0 - Z_TR0:g} mm im Boden), Randfuehrungen angeformt (bis Z {Z_TEIL:g}), {len(tr_halt)} Halterungen aufgesetzt (Feder/Nut 1,5 mm, Federlaengen {ZAPFEN_N}, Schrauben je Halterung {list(SCHR_HALT.values())}), {n_ok} Schrauben M1,4")
 
     KIN.update(XM=XM, piv=piv, G=G, sa=sa, sb=sb, L=L)
     print(f"   Registerhebel: Welle X {XM:.1f} Z {Z_W:.1f} durch die Rueckwand, Hebel {L_HEB:.0f} mm, Rasten bei "
