@@ -65,7 +65,7 @@ if KOPPEL:
     R_PF, R_PFS, L_PFS, R_STG = 4.25, 2.75, 10.0, 1.5           # Pfannengehaeuse, Pfannenschaft (bis 10 mm ab Kugelmitte), Stange M3
     E_KUG = 5.0                                                 # Kurbel: zwei Kugelbolzen nebeneinander quer zum Arm (B links, A rechts)
 # Leiste / Kulisse
-Z_LEI = (5.65, 7.65); B_LEI = 5.6                               # Leiste (Verbindungsbuegel) Messing 2 mm (01.12.2026, vorher 1,5) direkt auf den Schieberlaschen, Bolzen eingepresst
+Z_LEI = (5.65, 7.65); B_LEI = 5.6                               # Leiste (Verbindungsbuegel) Alu 2 mm (02.12.2026 Johann) (01.12.2026, vorher 1,5) direkt auf den Schieberlaschen, Bolzen eingepresst
 Z_BUND = 7.65                                                   # Bolzen D3 bis Leistenoberkante, darueber Zapfen D1
 Z_KUL = (7.75, 8.75)                                            # Kulissenblech Messing 1 mm direkt auf der Leiste (01.12.2026: auf die 2-mm-Leiste angehoben)
 R_LAGER, R_ZAPFEN, NUT_B = 1.5, 0.5, 3.1                        # Kugellager 681 (3x1x1), Nutbreite
@@ -350,7 +350,7 @@ def teile(INSTR, L, RI, B, box):
         ly0, ly1 = min(ly0, min(_yy) - 1.0), max(ly1, max(_yy) + 1.0)
         lei = box(xs0 - B_LEI / 2, xs0 + B_LEI / 2, ly0, ly1, *Z_LEI)
         for y_ in ys: lei = lei.cut(zyl(D_PASS / 2, (xs0, y_, Z_LEI[0] - 1), (0, 0, 1), 5))      # Passstift eingepresst
-        out.append((f"Register_Leiste_{nm}", lei, "Messing"))
+        out.append((f"Register_Leiste_{nm}", lei, "Alu"))
         hub = (max(RB) - min(RB)) if nm == "B" else (max(RA) - min(RA))
         xlo = (sb + min(RB)) if nm == "B" else (sa + min(RA))
         for i, y_ in enumerate(ys):
