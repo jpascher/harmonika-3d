@@ -26,6 +26,10 @@ L_HEB, R_RAST = 80.0, 72.0                                      # Hebellaenge (D
 T_HEB, T_RB, LUFT_DECKEL = 2.0, 1.5, 0.5                       # Hebel 2 mm, Rastbogen/Scheibe 1,5 mm, Luft
 R_STIFT, Z_P2, R_GRIFF, R_RAST2 = 71.5, -75.0, 27.0, 22.0       # Stift am oberen Hebel, Drehpunkt Bedienhebel (Z), Griff, Rasten
 D_SCHR, DK_SCHR, HK_SCHR = 1.4, 2.6, 1.0                        # Schrauben M1,4 (POM-Teile, Rastbogen)
+D_KERN = 1.1                                                    # 02.12.2026: Kernloch M1,4 im POM-Unterteil (Gewinde von Hand)
+D_HOLZ, DK_HOLZ, D_HOLZ_LOCH = 2.0, 3.8, 2.0                    # 02.12.2026: Senkkopf-Holzschraube 2,0 (Unterteil -> Diskantboden), Loch mit dem 2-mm-Fraeser
+Z_HOLZ_SPITZE = 1.0                                             # Schraube 2,0 x 3: Spitze 1 mm ueber der Bodenunterseite
+SENKUNGEN = {}                                                  # Senkungen je Unterteil (fuer den Fraesexport wieder gefuellt - Senkung von Hand)
 VERST_LOECHER, SPAET, VERST_TASCHEN = [], [], []                                   # Loecher in Teilen, die erst nach hebel.py entstehen
 D_WELLE, D_STIFT = 5.0, 3.0
 # Kurbel / Querschieber
@@ -193,6 +197,7 @@ def yd(th, s):                                                                # 
 def teile(INSTR, L, RI, B, box):
     import cadquery as cq
     V = cq.Vector
+    SENKUNGEN.clear()
     G = rs.mass(INSTR); RA, RB = G["RA"], G["RB"]
     S = rs.stoecke(INSTR); U = rs.umrisse(INSTR)
     sa, sb = U[0][3], U[0][4]                                   # Schlitzmitten in Zeichnungslage
@@ -461,12 +466,41 @@ def teile(INSTR, L, RI, B, box):
                     KANAL_WZ = w_ if KANAL_WZ is None else KANAL_WZ.fuse(w_)
         if Z_BOLZEN0 < Z_TR1 + 0.2:                                  # Langloecher nur, wenn die Passstifte unter die Plattenoberkante reichen
             for g_ in tr_lang: tr = tr.cut(xy(g_, Z_TR0 + 0.6, Z_TR1 + 0.5))
-        n_ok = 0
+        n_ok = 0; n_holz = 0
+        # 02.12.2026 (Johann): Unterteil mit 4 Senkkopf-Holzschrauben in den Diskantboden (Loch D2 mit dem 2-mm-Fraeser,
+        # Senkung von Hand); Halterungsschrauben M1,4 greifen in ein Metallgewinde im Unterteil (Kernloch D1,1), nicht in den Boden
+        pl_schr = []
+        for (xs_, ys_, zt_, vs_, (lo_, hi_)) in tr_schr:
+            if zt_ != Z_TR1: continue
+            ys_ = frei(xs_, ys_, lo_, hi_)
+            if ys_ is None or any(g_.buffer(DK_HOLZ / 2 + 0.5).intersects(Point(xs_, ys_)) for g_ in tr_lang): continue
+            if not tr_flaeche[0].intersection(fl).buffer(-(DK_HOLZ / 2 + 0.6)).contains(Point(xs_, ys_)): continue   # Senkung ganz in der Platte
+            if SWEEP.buffer(DK_HOLZ / 2 + 0.3).contains(Point(xs_, ys_)): continue
+            pl_schr.append((xs_, ys_))
+        if len(pl_schr) < 4:                                           # fehlende Holzschrauben auf freier Platte (nicht im Schieberweg)
+            wand_ = unary_union(tr_flaeche[1:]) if len(tr_flaeche) > 1 else Polygon()
+            frei_ = tr_flaeche[0].intersection(fl).buffer(-(DK_HOLZ / 2 + 0.6)).difference(SWEEP.buffer(DK_HOLZ / 2 + 0.5)).difference(
+                wand_.buffer(DK_HOLZ / 2 + 0.3)).difference(unary_union(tr_lang).buffer(DK_HOLZ / 2 + 0.8))
+            for p_ in pl_schr: frei_ = frei_.difference(Point(p_).buffer(8.0))
+            while len(pl_schr) < 4 and not frei_.is_empty:
+                kp_ = [c_ for g_ in (getattr(frei_, "geoms", None) or [frei_]) for c_ in g_.exterior.coords]
+                ym_ = sum(p_[1] for p_ in pl_schr) / max(1, len(pl_schr)); xm_ = (gx[0] + gx[1]) / 2
+                p_ = max(kp_, key=lambda c_: abs(c_[0] - xm_) + abs(c_[1] - ym_) if pl_schr else -c_[1])
+                pl_schr.append(p_); frei_ = frei_.difference(Point(p_).buffer(10.0))
+        for (xs_, ys_) in pl_schr:
+            sch = (cq.Solid.makeCylinder(D_HOLZ / 2, Z_TR1 - Z_HOLZ_SPITZE, V(xs_, ys_, Z_HOLZ_SPITZE))
+                   .fuse(cq.Solid.makeCone(D_HOLZ / 2, DK_HOLZ / 2, (DK_HOLZ - D_HOLZ) / 2, V(xs_, ys_, Z_TR1 - (DK_HOLZ - D_HOLZ) / 2))))
+            tr = tr.cut(cq.Solid.makeCylinder(D_HOLZ_LOCH / 2, 10, V(xs_, ys_, Z_TR0 - 1)))
+            kegel = cq.Solid.makeCone(D_HOLZ_LOCH / 2, DK_HOLZ / 2 + 0.1, (DK_HOLZ + 0.2 - D_HOLZ_LOCH) / 2, V(xs_, ys_, Z_TR1 - (DK_HOLZ + 0.2 - D_HOLZ_LOCH) / 2 + 0.001))
+            tr = tr.cut(kegel); SENKUNGEN.setdefault(nm, []).append(kegel)
+            schnitte.append(("Diskantboden", cq.Solid.makeCylinder(0.6, Z_TR0 - Z_HOLZ_SPITZE + 0.5, V(xs_, ys_, Z_HOLZ_SPITZE))))
+            n_holz += 1; out.append((f"Register_Holzschraube_Traeger_{nm}_{n_holz}", sch, "Stahl"))
         for j, (xs_, ys_, zt_, vs_, (lo_, hi_)) in enumerate(tr_schr):
+            if zt_ == Z_TR1: continue
             ys_ = frei(xs_, ys_, lo_, hi_)
             if ys_ is None or any(g_.buffer(DK_SCHR / 2 + 0.3).contains(Point(xs_, ys_)) for g_ in tr_lang): continue
-            sch, wz, wu = _schraube(cq, xs_, ys_, zt_, 0.0, vs_)
-            tr = tr.cut(wz); schnitte.append(("Diskantboden", wu)); n_ok += 1
+            sch, wz, wu = _schraube(cq, xs_, ys_, zt_, Z_TR0 + 0.6, vs_)
+            tr = tr.cut(cq.Solid.makeCylinder(D_KERN / 2, Z_TEIL - Z_TR0 - 0.4 + 0.5, V(xs_, ys_, Z_TR0 + 0.4))); n_ok += 1
             tr_halt = [(h_n, h_.cut(wz), a_, b_) for h_n, h_, a_, b_ in tr_halt]
             for h_ in tr_halt:
                 bb_ = h_[1].BoundingBox()
@@ -478,7 +512,7 @@ def teile(INSTR, L, RI, B, box):
             out.append((f"Register_Fuehrungstraeger_{nm}_Halterung_{h_n}", h_, "POM"))
         tasche = xy(fl.buffer(0.1), Z_TR0, 4.01)
         schnitte += [("Diskantboden", tasche), ("Bodenleder", xy(fl.buffer(0.1), 3.99, 5.01))]
-        print(f"   Fuehrungstraeger {nm}: ein POM-Teil (Platte Z {Z_TR0:g}-{Z_TR1:g} eben mit dem Diskantboden, {4.0 - Z_TR0:g} mm im Boden), Randfuehrungen angeformt (bis Z {Z_TEIL:g}), {len(tr_halt)} Halterungen aufgesetzt (Feder/Nut 1,5 mm, Federlaengen {ZAPFEN_N}, Schrauben je Halterung {list(SCHR_HALT.values())}), {n_ok} Schrauben M1,4")
+        print(f"   Fuehrungstraeger {nm}: ein POM-Teil (Platte Z {Z_TR0:g}-{Z_TR1:g} eben mit dem Diskantboden, {4.0 - Z_TR0:g} mm im Boden), Randfuehrungen angeformt (bis Z {Z_TEIL:g}), {len(tr_halt)} Halterungen aufgesetzt (Feder/Nut 1,5 mm, Federlaengen {ZAPFEN_N}, Schrauben je Halterung {list(SCHR_HALT.values())}), {n_ok} Schrauben M1,4 in Gewinde im Unterteil (Kernloch D{D_KERN:g}), {n_holz} Senkkopf-Holzschrauben D{D_HOLZ:g} in den Boden (Loch D{D_HOLZ_LOCH:g})")
 
     KIN.update(XM=XM, piv=piv, G=G, sa=sa, sb=sb, L=L)
     print(f"   Registerhebel: Welle X {XM:.1f} Z {Z_W:.1f} durch die Rueckwand, Hebel {L_HEB:.0f} mm, Rasten bei "
