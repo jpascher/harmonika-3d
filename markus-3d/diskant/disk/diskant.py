@@ -493,9 +493,9 @@ for f in dateien:
     sole = box(XW0 + B_RASTE_U if tief_links else X0, X1 if tief_links else XW1 - B_RASTE_U, Y0, Y1, zs, zs + T_SOLE)
     if SCHIEBER: sole = box(X0, X1, Y0, Y1, zs, zs + T_SOLE)
     sole = schneide(sole, oeffnungen([tr(x, y) for x, y in sl], zs - 1, zs + T_SOLE + 1))
-    if SCHIEBER:      # Tasche unten in der Sohle fuer die Registerschieber (0,5 + 0,1 Luft), ueber die ganze Laenge
+    if SCHIEBER:      # Tasche unten in der Sohle fuer die Registerschieber (T_SCH 0,6 + 0,1 Luft), ueber die ganze Laenge
         _ys = sorted({round(tr(x, y)[1], 2) for x, y in sl}); _yl, _yh = _ys[0], _ys[-1]
-        sole = sole.cut(box(XW0 - 1, XW1 + 1, _yl - 8.0, _yh + 7.0, zs - 1, zs + 0.6))
+        sole = sole.cut(box(XW0 - 1, XW1 + 1, _yl - 8.0, _yh + 7.0, zs - 1, zs + 0.7))
     teile.append((f"Stimmstock_{reihe}_{ton}_Sohle", sole, "Holz"))
     # Vorderwand an der Sohlenkante, unter der die Loecher der vorderen Kammern liegen
     yv = [min(sl, key=lambda q: abs(q[0] - xm))[1] for xm in vorn] or [sy1]

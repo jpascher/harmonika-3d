@@ -13,7 +13,7 @@ from shapely.geometry import box as sbox, Polygon
 from shapely.ops import unary_union
 from shapely.affinity import translate
 
-T_SCH = 0.5                       # Schieberstaerke (Epoxy)
+T_SCH = 0.6                       # Schieberstaerke FR4 0,6 mm inkl. Kupfer (02.12.2026, vorher 0,5)
 SW, ST = 1.05, 6.0                # Rastschlitz Breite/Tiefe (29.11.: 1,05 fuer den Passstift D1 der Leiste)
 C_GAP = 0.325                     # Luft an den Zahnanschlaegen in den Registern -MR und L-R
 TOL = 1.0                         # Fenster um die Rasten
