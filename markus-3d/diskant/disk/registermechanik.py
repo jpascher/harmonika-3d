@@ -78,6 +78,7 @@ Z_LEI = (4.65, 6.65); B_LEI = 5.6                               # Leiste (Verbin
 Z_BUND = 6.65                                                   # Bolzen D3 bis Leistenoberkante, darueber Zapfen D1
 Z_KUL = (6.75, 7.75)                                            # Kulissenblech Messing 1 mm direkt auf der Leiste (01.12.2026: auf die 2-mm-Leiste angehoben)
 R_LAGER, R_ZAPFEN, NUT_B = 1.5, 0.5, 3.1                        # Kugellager 681 (3x1x1), Nutbreite
+R_LAGER_S, R_ZAPFEN_S, H_LAGER_S = 2.5, 1.0, 2.0                # 03.12.2026 (Johann): Kulissen-/Querschieberstift im Winkelhebel mit Lager 682 (2x5x2), Stift D2
 Z_BOLZEN0 = 2.55                                                # 02.12.2026 abends: Passstift D1 (Z 2,55-7,85): unten zwei Lager im POM-Langloch/Schieberschlitz, Leiste (eingepresst), oben Lager in der Kulisse (Z 6,75-7,75)
 D_PASS, L_PASS = 1.0, 5.3                                       # 02.12.2026 abends: kein Bodenleder -> Passstift D1 x 5,3 (Z 2,55-7,85); unten zwei, oben ein Kugellager 681
 Z_LAGER_U = (2.6, 4.6)                                          # 02.12.2026 abends: zwei Lager 681 (3x1x1) uebereinander: unten im POM-Langloch, oben im 3-mm-Rastschlitz des Schiebers
@@ -89,7 +90,7 @@ Z_TEIL = Z_KUL[0] - 0.05                                        # 01.12.2026: Tr
 Z_VERST = Z_KUL[0] - 0.2                                        # 03.12.2026 (Johann): Verstaerkungsleiste auf ganzer Laenge bis 0,2 unter die Kulissen
 KUR_AB = False
 if KOPPEL:                                                       # 03.12.2026 abends (Johann): Winkelhebel flach knapp ueber den Kulissen,
-    Z_WH = (round(Z_KUL[1] + 1.25, 2), round(Z_KUL[1] + 2.75, 2))      # Lager unten (Z 11), Kurbel R34 nach oben, Schenkel 18,6/33 wie zuerst;
+    Z_WH = (round(Z_KUL[1] + 1.25, 2), round(Z_KUL[1] + 3.25, 2))      # Lager unten (Z 11), Kurbel R34 nach oben, Schenkel 18,6/33 wie zuerst;
                                                                     # Koppelstangen schraeg nach oben zur Kurbel
 if KOPPEL and os.environ.get("REG_Z_PK"):
     # 03.12.2026 (Johann): Lager des Hebels weiter Richtung Balg (Aufdoppelung innen hoeher), Kurbel zeigt nach unten,
@@ -149,16 +150,16 @@ def _schraube(cq, x, y, ztop, zbot, versenkt):
 
 
 def _stift_lager(cq, x, y, z0, z1):
-    """Senkrechter Stift von z0 bis z1: D3, im Winkelhebel (Z_WH) Zapfen D1 mit Kugellager 681 (3x1x1)."""
+    """Senkrechter Stift von z0 bis z1: D3, im Winkelhebel (Z_WH) Zapfen D2 mit Kugellager 682 (2x5x2) (03.12.2026, vorher 681)."""
     V = cq.Vector
     za, zb = Z_WH[0] - 0.3, Z_WH[1] + 0.3
     teile_ = []
     lo, hi = min(z0, z1), max(z0, z1)
     if za > lo: teile_.append(cq.Solid.makeCylinder(D_STIFT / 2, min(za, hi) - lo, V(x, y, lo)))
     if hi > zb: teile_.append(cq.Solid.makeCylinder(D_STIFT / 2, hi - max(zb, lo), V(x, y, max(zb, lo))))
-    teile_.append(cq.Solid.makeCylinder(R_ZAPFEN, min(hi, zb) - max(lo, za) + 0.02, V(x, y, max(lo, za) - 0.01)))
+    teile_.append(cq.Solid.makeCylinder(R_ZAPFEN_S, min(hi, zb) - max(lo, za) + 0.02, V(x, y, max(lo, za) - 0.01)))
     zm = (Z_WH[0] + Z_WH[1]) / 2
-    teile_.append(cq.Solid.makeCylinder(R_LAGER, 1.0, V(x, y, zm - 0.5)).cut(cq.Solid.makeCylinder(R_ZAPFEN + 0.01, 2.0, V(x, y, zm - 1.0))))
+    teile_.append(cq.Solid.makeCylinder(R_LAGER_S, H_LAGER_S, V(x, y, zm - H_LAGER_S / 2)).cut(cq.Solid.makeCylinder(R_ZAPFEN_S + 0.01, 4.0, V(x, y, zm - 2.0))))
     s_ = teile_[0]
     for t_ in teile_[1:]: s_ = s_.fuse(t_)
     return s_
@@ -348,15 +349,16 @@ def teile(INSTR, L, RI, B, box):
             # Winkelhebel (Arm 1 nach -Y zum Querschieber, Arm 2 nach -X (B) bzw. +X (A) zur Kulisse)
             d2 = -1 if nm == "B" else 1
             phmax = max(abs(phi(TH_MIN, nm)), abs(phi(TH_MAX, nm)))
-            rmin2, rmax2 = LX - 2.0, LX / math.cos(math.radians(phmax)) + 2.0
+            rmin2, rmax2 = LX - R_LAGER_S - 0.5, LX / math.cos(math.radians(phmax)) + R_LAGER_S + 0.5
+            B_ARM = R_LAGER_S + 2.0                                      # 03.12.: Armbreite fuer das Lager 682
             rmin1, rmax1 = L1 - 1.6, (L1 + 1.6 if KOPPEL else L1 / math.cos(math.radians(phmax)) + 1.6)
-            wh = unary_union([Point(*P).buffer(5.0), sbox(P[0] - 3.0, P[1] - rmax1 - 2.5, P[0] + 3.0, P[1]),
-                              sbox(min(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] - 3.0, max(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] + 3.0)])
+            wh = unary_union([Point(*P).buffer(5.0), sbox(P[0] - (3.0 if KOPPEL else B_ARM), P[1] - rmax1 - 2.5, P[0] + (3.0 if KOPPEL else B_ARM), P[1]),
+                              sbox(min(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] - B_ARM, max(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] + B_ARM)])
             wh = wh.difference(Point(*P).buffer(2.0))                  # Loch fuer die Huelse (vernietet)
             if KOPPEL: wh = wh.difference(Point(P[0], P[1] - L1).buffer(1.5))          # Gewinde M3 fuer den Kugelbolzen
-            else: wh = wh.difference(sbox(P[0] - D_STIFT / 2 - 0.05, P[1] - rmax1, P[0] + D_STIFT / 2 + 0.05, P[1] - rmin1))
-            wh = wh.difference(sbox(min(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] - D_STIFT / 2 - 0.05,
-                                    max(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] + D_STIFT / 2 + 0.05))
+            else: wh = wh.difference(sbox(P[0] - R_LAGER_S - 0.05, P[1] - rmax1 - 1.0, P[0] + R_LAGER_S + 0.05, P[1] - rmin1 + 1.0))
+            wh = wh.difference(sbox(min(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] - R_LAGER_S - 0.05,
+                                    max(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] + R_LAGER_S + 0.05))
             wh = srot(wh, phi(th0, nm), origin=P)
             s_wh = xy(wh, *Z_WH)
             if KOPPEL:                                             # Kugelbolzen M3 im kurzen Schenkel eingeschraubt (dreht mit dem Hebel)
