@@ -182,6 +182,23 @@ def _umriss_skizzen(app, s_):
         r.append((occ, linien))
     _SK[g] = r; return r
 
+def _nut_skizze(app, s_):
+    # 03.12.: Bahnen fuer die oberen Nuten (Feder der Halterungen) als Skizze auf Nutgrund-Hoehe im Unterteil
+    g = "B" if s_.name.startswith("Links") else "A"; name = "Register_Fuehrungstraeger_" + g
+    N = json.load(open(ORDNER + "pom_nuten.json", encoding="utf-8"))[name]
+    des = adsk.fusion.Design.cast(app.activeDocument.products.itemByProductType("DesignProductType"))
+    occ = next(des.rootComponent.occurrences.item(k) for k in range(des.rootComponent.occurrences.count) if des.rootComponent.occurrences.item(k).component.name == name)
+    comp = occ.component
+    vorh = [comp.sketches.item(q) for q in range(comp.sketches.count) if comp.sketches.item(q).name == "Nuten_POM"]
+    if vorh: sk = vorh[0]
+    else:
+        pi = comp.constructionPlanes.createInput(); pi.setByOffset(comp.xYConstructionPlane, adsk.core.ValueInput.createByReal(N["z"] / 10.0))
+        ebene = comp.constructionPlanes.add(pi); ebene.name = "Nutgrund_POM"
+        sk = comp.sketches.add(ebene); sk.name = "Nuten_POM"
+        for x0, y0, x1, y1 in N["bahnen"]:
+            sk.sketchCurves.sketchLines.addByTwoPoints(sk.modelToSketchSpace(adsk.core.Point3D.create(x0 / 10.0, y0 / 10.0, N["z"] / 10.0)), sk.modelToSketchSpace(adsk.core.Point3D.create(x1 / 10.0, y1 / 10.0, N["z"] / 10.0)))
+    return occ, [sk.sketchCurves.sketchLines.item(q) for q in range(sk.sketchCurves.sketchLines.count)]
+
 def _post(app):
     import time
     doc = app.activeDocument
@@ -216,6 +233,25 @@ def _post(app):
                 except: log.append("  Umriss %s: %s" % (op.name, traceback.format_exc()))
             if "Aussenkontur" in op.name:
                 for n_, e_ in (("doLeadIn", "false"), ("doLeadOut", "false")): log.append("  %s %s: %s" % (op.name, n_, _p(op.parameters, n_, e_)))
+    for s_ in cam.setups:
+        ops = [s_.operations.item(i) for i in range(s_.operations.count)]
+        t6 = next(o.tool for o in ops if o.name.startswith("T6")); t15 = next(o.tool for o in ops if o.name.startswith("T1,5"))
+        if not any("Planen" in o.name for o in ops):
+            try: _op(s_, "face", "T6 | 0 Planen Oberseite", t6, {}); log.append("  %s: Planen angelegt" % s_.name)
+            except: log.append("  Planen: " + traceback.format_exc().splitlines()[-1])
+        if not any("Nuten oben" in o.name for o in ops):
+            try:
+                occ, linien = _nut_skizze(app, s_)
+                op = _op(s_, "trace", "T1,5 | 2.5 Nuten oben (Feder)", t15, {})
+                log.append("  Trace-Parameter: " + ", ".join(q.name for q in op.parameters if any(k in q.name.lower() for k in ("curve", "contour", "chain", "axial", "stepdown", "depth"))))
+                pn = next((n_ for n_ in ("curves", "contours", "chains") if op.parameters.itemByName(n_) is not None), None)
+                bv = op.parameters.itemByName(pn).value; sels = bv.getCurveSelections(); sels.clear()
+                for l_ in linien:
+                    ch = sels.createNewChainSelection(); ch.inputGeometry = [l_.createForAssemblyContext(occ)]
+                bv.applyCurveSelections(sels)
+                for n_, e_ in (("doMultipleDepths", "true"), ("maximumStepdown", "0.4 mm"), ("axialOffset", "0 mm")): log.append("    %s: %s" % (n_, _p(op.parameters, n_, e_)))
+                log.append("  %s: Nuten oben %d Bahnen" % (s_.name, len(linien)))
+            except: log.append("  Nuten oben: " + traceback.format_exc())
     log.append("Dokument %s: Werkzeugwege berechnen ..." % doc.name)
     fut = cam.generateAllToolpaths(False); t0 = time.time()
     while not fut.isGenerationCompleted:
@@ -233,8 +269,11 @@ def _post(app):
     for s in cam.setups:
         seite = "B_links" if s.name.startswith("Links") else "A_rechts"
         gruppen = []
-        for i in range(s.operations.count):
-            op = s.operations.item(i); wz = op.name.split("|")[0].strip()
+        def _nr(o):
+            try: return float(o.name.split("|")[1].split()[0])
+            except: return 99.0
+        for op in sorted([s.operations.item(i) for i in range(s.operations.count)], key=_nr):
+            wz = op.name.split("|")[0].strip()
             if gruppen and gruppen[-1][0] == wz: gruppen[-1][1].append(op)
             else: gruppen.append((wz, [op]))
         for n, (wz, ops) in enumerate(gruppen, 1):
