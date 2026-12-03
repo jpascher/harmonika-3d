@@ -88,12 +88,15 @@ RAND_KUL = 1.45                                                 # Steg ausserhal
 Z_TEIL = Z_KUL[0] - 0.05                                        # 01.12.2026: Trennebene Unterteil / Halterungen (Unterkante Kulisse)
 Z_VERST = Z_KUL[0] - 0.2                                        # 03.12.2026 (Johann): Verstaerkungsleiste auf ganzer Laenge bis 0,2 unter die Kulissen
 KUR_AB = False
-if KOPPEL:
+if KOPPEL:                                                       # 03.12.2026 abends (Johann): Winkelhebel flach knapp ueber den Kulissen,
+    Z_WH = (round(Z_KUL[1] + 1.25, 2), round(Z_KUL[1] + 2.75, 2))      # Lager unten (Z 11), Kurbel R34 nach oben, Schenkel 18,6/33 wie zuerst;
+                                                                    # Koppelstangen schraeg nach oben zur Kurbel
+if KOPPEL and os.environ.get("REG_Z_PK"):
     # 03.12.2026 (Johann): Lager des Hebels weiter Richtung Balg (Aufdoppelung innen hoeher), Kurbel zeigt nach unten,
     # Koppelstangen knapp ueber der Verstaerkungsleiste, Winkelhebel knapp ueber Kulisse und Halterungslippe.
     # Knopf und Fuehrungsbuegel bleiben an der Daumenleiste (Radien um die Verschiebung laenger), gleicher Daumenweg.
     Z_PK0, R_KN0 = Z_PK, R_KN
-    Z_PK = float(os.environ.get("REG_Z_PK", "37.5"))
+    Z_PK = float(os.environ["REG_Z_PK"])
     _k = math.sqrt(1 + B_DK * B_DK)
     DS_PK = (Z_PK - Z_PK0) * _k
     R_G, R_KN, S_BG = R_G + DS_PK, R_KN + DS_PK, S_BG + DS_PK

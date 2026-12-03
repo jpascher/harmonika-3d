@@ -34,7 +34,7 @@ def pruefe(w):
     if a["teil"] == "diskant" and a["instrument"] in ("strasser", "register"):
         if a["laenge"] or a["breite"]: raise ValueError(f"{a['instrument']}: Gehäusemaße sind fest (Strasser 300 bzw. 320 × 185, Register 383 × 205) – Länge und Breite leer lassen")
         if a["instrument"] == "strasser": a.update(griffstock="traditionell", knoepfe="36" if a.get("knoepfe") == "36" else "33", abstand="20")
-        else: a.update(griffstock="standard", knoepfe="50", abstand="20", registerschieber="1", klappenteilung="24", register_hebel="seil")
+        else: a.update(griffstock="standard", knoepfe="50", abstand="20", registerschieber="1", klappenteilung="24", register_hebel="knick_c")
     if not a["abstand"]:                    # alte Angabe Hebelteilung 9 / 10 -> Knopfabstand 18 / 20; sonst Markus 20, Marie 19
         a["abstand"] = {"9": "18", "10": "20"}.get(a["hebel"], "") if a["hebel"] else ("19" if a["instrument"] == "marie" and a["griffstock"] != "winkel" else "20")
         if not a["abstand"]: raise ValueError(f"Hebelteilung {a['hebel']} mm gibt es nicht mehr - Knopfabstand 18, 19 oder 20 mm wählen")
