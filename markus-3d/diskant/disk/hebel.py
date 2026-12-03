@@ -1065,7 +1065,7 @@ _pm = (_a[0] + _sm * _t[0], _a[1] + _sm * _t[1])
 loch_k = [_bs(_v(*_pm, x=x_), _nv, 8.5 + 9.0, f"Schraube_Kunststoff_Dreieck_{x_:.0f}") for x_ in _cbA[0::2]]
 # 2) Holzdreieck von unten durch Verstaerkungsleiste und Boden
 _yb = 11.5
-loch_b = [_bs(cq.Vector(xs_, _yb, T_BODEN + 5.0), cq.Vector(0, 0, -1), T_BODEN + 5.0 + 9.0, f"Schraube_Boden_Dreieck_{i_+1}")
+loch_b = [_bs(cq.Vector(xs_, _yb, Z_VERST), cq.Vector(0, 0, -1), Z_VERST + 9.0, f"Schraube_Boden_Dreieck_{i_+1}")
           for i_, xs_ in enumerate((lambda q_: [v_ + KST_DX for v_ in q_])((62.0, 95.0, 135.0, 175.0, 215.0, 255.0, 295.0, 323.5)) if abs(DL) < 1e-6 else
                                     [KST_X0 + 7.0 + (KST_X1 - KST_X0 - 14.0) * j / (7 + round(DL / 40.0)) for j in range(8 + round(DL / 40.0))])]
 # 3) kurze Schrauben am unteren Ende des Kunststoffteils in den Boden, gleicher Winkel wie 1)
@@ -1117,19 +1117,20 @@ if JP and globals().get("INSTR") is not None:
                     print(f"Griffstock-Schraube {'rechts' if j_ else 'links'}: neben Kulisse {nm_} kein Griffstock-Material mehr (X {xn_:.1f}), bleibt bei {_xs[j_]:.1f}")
     for n_, (y_, d_) in _yt.items():
         for j_, x_ in enumerate(_xs):
-            GS_LOECHER.append((x_, y_, n_, _bs(cq.Vector(x_, y_, T_BODEN + 5.0), cq.Vector(0, 0, -1), T_BODEN + 5.0 + _T_GS,
+            GS_LOECHER.append((x_, y_, n_, _bs(cq.Vector(x_, y_, Z_VERST), cq.Vector(0, 0, -1), Z_VERST + _T_GS,
                                                 f"Schraube_Griffstock_{n_}_{'links' if j_ == 0 else 'rechts'}")))
     SENK_GS = []
     if globals().get("SCHIEBER"):     # 29.11. (Johann): mit Registerschiebern Senkkopf, buendig mit der Verstaerkungsleiste
-        _zt = T_BODEN + 5.0
+        _zt = Z_VERST
         _neu = []
         for n_, s_, f_ in teile:
-            if n_.startswith("Schraube_Griffstock_"):
+            if n_.startswith("Schraube_Griffstock_") or n_.startswith("Schraube_Boden_Dreieck_"):   # 03.12.: auch die Dreieck-Schrauben versenkt
                 _bb = s_.BoundingBox(); x_, y_ = (_bb.xmin + _bb.xmax) / 2, (_bb.ymin + _bb.ymax) / 2
                 _hk = (DK_BS - D_BS) / 2                                   # 90-Grad-Senkung
-                _zt = T_BODEN + 5.0
+                _zt = Z_VERST
                 for (x0_, y0_, x1_, y1_), zf_ in getattr(globals().get("REGMECH"), "VERST_TASCHEN", []):
-                    if x0_ <= x_ <= x1_ and y0_ <= y_ <= y1_: _zt = zf_       # in der abgesenkten Tasche
+                    if x0_ <= x_ <= x1_ and y0_ <= y_ <= y1_: _zt = min(_zt, zf_)       # in der abgesenkten Tasche
+                _zt -= 0.2                                                 # 03.12.2026 (Johann): Kopf 0,2 unter die Leistenoberkante versenkt
                 try:                    # 01.12.2026: Kulisse liegt jetzt hoeher auf der 2-mm-Leiste, laeuft aber ueber die Koepfe ->
                     import registermechanik as _rmk                          # Kopf immer 0,4 unter der Kulisse versenken
                     if _zt > _rmk.Z_KUL[0] - 0.4 and any(k_["kx"][0] - DK_BS / 2 - 0.3 < x_ < k_["kx"][1] + DK_BS / 2 + 0.3 for k_ in _KIN_.values()):
@@ -1329,7 +1330,7 @@ if globals().get("SENK_GS"): verst = schneide(verst, SENK_GS)
 for _vn, _vs, _vf in teile:
     if _vn.startswith("Stimmstock") and _vn.endswith("_Sohle"):
         _bb = _vs.BoundingBox()
-        if _bb.ymin < verst.BoundingBox().ymax and _bb.zmin < T_BODEN + 5.0:
+        if _bb.ymin < verst.BoundingBox().ymax and _bb.zmin < Z_VERST:
             verst = verst.cut(cq.Solid.makeBox(_bb.xlen + 1.0, 60.0, 8.0, cq.Vector(_bb.xmin - 0.5, _bb.ymin - 0.5, T_BODEN - 1.0)))
 teile.append(("Verstaerkungsleiste_innen", verst, "Holz"))
 def feder_wendel(Cx, pB, pA, d, n_soll=3.0, spanne=1.9):

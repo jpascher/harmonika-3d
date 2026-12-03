@@ -127,7 +127,11 @@ leder = schneide(leder, oeffnungen([(x + BXO, y) for x, y, r in loecher], T_BODE
 Y_VERST = 47.0
 leder = leder.cut(box(0, L, 0, Y_VERST, T_BODEN - 1, T_BODEN + 2))
 if T_LEDER > 0: teile.append(("Bodenleder", leder, "Leder"))
-verst = box(T_ZARGE, L - T_ZARGE, T_ZARGE, Y_VERST, T_BODEN, T_BODEN + 5.0)
+Z_VERST = T_BODEN + 5.0
+if SCHIEBER:                     # 03.12.2026 (Johann): Leiste auf ganzer Laenge bis 0,2 unter die Kulissen (Platz fuer Winkelhebel und Koppelstangen)
+    import registermechanik as _rmv
+    Z_VERST = _rmv.Z_VERST
+verst = box(T_ZARGE, L - T_ZARGE, T_ZARGE, Y_VERST, T_BODEN, Z_VERST)
 print("Boden: Ventilloecher", len(loecher), "Bohrungen", len(werk) - len(loecher))
 
 # ---------------- Diskantklappen (aussen auf dem Boden, unter dem Verdeck) ----------------
