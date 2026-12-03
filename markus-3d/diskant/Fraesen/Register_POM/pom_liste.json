@@ -1,0 +1,54 @@
+{
+ "material": "POM 4 mm",
+ "rohteil_dicke": 4.0,
+ "teile": [
+  {
+   "name": "Register_Fuehrungstraeger_B",
+   "step": "Register_Fuehrungstraeger_B.step",
+   "hoehe": 3.9,
+   "x": 152.7,
+   "y": 33.67,
+   "gewendet": false
+  },
+  {
+   "name": "Register_Fuehrungstraeger_B_Halterung_aussen",
+   "step": "Register_Fuehrungstraeger_B_Halterung_aussen.step",
+   "hoehe": 3.05,
+   "x": 152.5,
+   "y": 4.15,
+   "gewendet": true
+  },
+  {
+   "name": "Register_Fuehrungstraeger_B_Halterung_innen",
+   "step": "Register_Fuehrungstraeger_B_Halterung_innen.step",
+   "hoehe": 3.05,
+   "x": 60.93,
+   "y": 4.0,
+   "gewendet": true
+  },
+  {
+   "name": "Register_Fuehrungstraeger_A",
+   "step": "Register_Fuehrungstraeger_A.step",
+   "hoehe": 3.9,
+   "x": 152.7,
+   "y": 23.43,
+   "gewendet": false
+  },
+  {
+   "name": "Register_Fuehrungstraeger_A_Halterung_aussen",
+   "step": "Register_Fuehrungstraeger_A_Halterung_aussen.step",
+   "hoehe": 3.05,
+   "x": 152.5,
+   "y": 3.21,
+   "gewendet": true
+  },
+  {
+   "name": "Register_Fuehrungstraeger_A_Halterung_innen",
+   "step": "Register_Fuehrungstraeger_A_Halterung_innen.step",
+   "hoehe": 3.05,
+   "x": 63.63,
+   "y": 4.0,
+   "gewendet": true
+  }
+ ]
+}
