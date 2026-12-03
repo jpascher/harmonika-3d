@@ -88,7 +88,7 @@ if KOPPEL:
     # Koppelstangen knapp ueber der Verstaerkungsleiste, Winkelhebel knapp ueber Kulisse und Halterungslippe.
     # Knopf und Fuehrungsbuegel bleiben an der Daumenleiste (Radien um die Verschiebung laenger), gleicher Daumenweg.
     Z_PK0, R_KN0 = Z_PK, R_KN
-    Z_PK = float(os.environ.get("REG_Z_PK", "34"))
+    Z_PK = float(os.environ.get("REG_Z_PK", "37.5"))
     _k = math.sqrt(1 + B_DK * B_DK)
     DS_PK = (Z_PK - Z_PK0) * _k
     R_G, R_KN, S_BG = R_G + DS_PK, R_KN + DS_PK, S_BG + DS_PK
@@ -866,7 +866,7 @@ def _knick_aussen(teile, a_, b_):
             bb = s_.BoundingBox()
             ausk.append(cq.Solid.makeBox(bb.xlen + 1.0, 5.0, bb.zmax + 0.5 - 45.0, V(bb.xmin - 0.5, RI - 1.0, 45.0)))
     # aussen: Freiraum fuer Mutter und Wellenende; innen: flache Tasche im Boden fuer Kurbelnabe und Mutter (SW 12)
-    mu_frei = cq.Solid.makeCylinder(9.5, 40.0, P + n_in * (D_HEB[0] + 0.3), n_in * -1)   # Steckschluessel SW12 (D19) von aussen bis zur Mutter
+    mu_frei = cq.Solid.makeCylinder(8.5, 40.0, P + n_in * (D_HEB[0] + 0.3), n_in * -1)   # Steckschluessel SW12 (D17, 03.12.: bleibt unter der Balgleiste Z 46) von aussen bis zur Mutter
     ku_frei = cq.Solid.makeCylinder(7.4, 4.6, P + n_in * 5.6, n_in)
     raus = {"Rahmen_hinten": [frei_s, welle_l, mu_frei], "Diskantboden": [frei_s, ku_frei, mu_frei], "Bodenleder": [frei_s, ku_frei, mu_frei], "Rahmenleiste_vorne": ausk,
             "Register_Aufdoppelung": [mu_frei],
