@@ -1195,7 +1195,8 @@ farben = {"Einlage": cq.Color(0.12, 0.07, 0.04), "Holz": cq.Color(0.80, 0.62, 0.
           "Alu_R1": cq.Color(0.85, 0.15, 0.15), "Holz_R1": cq.Color(0.95, 0.55, 0.55),
           "Alu_R2": cq.Color(0.15, 0.35, 0.90), "Holz_R2": cq.Color(0.55, 0.70, 0.98),
           "Alu_R3": cq.Color(0.10, 0.65, 0.20), "Holz_R3": cq.Color(0.55, 0.88, 0.55),
-          "Alu_R4": cq.Color(0.95, 0.60, 0.05), "Holz_R4": cq.Color(0.99, 0.85, 0.45)}
+          "Alu_R4": cq.Color(0.95, 0.60, 0.05), "Holz_R4": cq.Color(0.99, 0.85, 0.45),
+          "Seil": cq.Color(0.10, 0.10, 0.12)}
 import os
 asm = cq.Assembly(name=(f"Diskantteil_{INSTR['name']}" if INSTR else f"Diskantteil_Markus_{VAR}"))   # Name der obersten Komponente in Fusion
 import re as _re
