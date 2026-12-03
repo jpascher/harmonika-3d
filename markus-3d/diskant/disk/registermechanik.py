@@ -624,10 +624,12 @@ def _seil_teile(cq, box, zyl, xy, RI, L, schnitte):
         rolle(x1r, y_br, Z_SF, f"Register_Umlenkrolle_{nm}_vorne_1")
         rolle(x2r, y_br, Z_SF, f"Register_Umlenkrolle_{nm}_vorne_2")
         bx0, bx1 = (RI + 0.5, x_d + 1.5) if nm == "B" else (x_d - 1.5, L - RI - 0.5)
-        br = box(bx0, bx1, y_br - 3.5, y_br + 3.5, Z_SF + 1.2, Z_SF + 2.4)
-        fx = ((RI + 0.5, kx[0] - 0.4), (kx[1] + 0.4, kx[1] + 3.2)) if nm == "B" else ((kx[1] + 0.4, L - RI - 0.5), (kx[0] - 3.2, kx[0] - 0.4))
-        for a_, b_ in fx:
-            if b_ - a_ > 0.8: br = br.fuse(box(a_, b_, y_br - 3.5, y_br + 3.5, Z_KUL[1] + 1.02, Z_SF + 1.21))
+        br = box(bx0, bx1, y_br - 3.5, y_br + 4.6, Z_SF + 1.2, Z_SF + 2.4)
+        # Fuesse: aussen auf der Halterung ueber die ganze Breite, innen nur vor der Rolle 2 (Seil und Rolle frei)
+        fx = (((RI + 0.5, kx[0] - 0.4), (y_br - 3.5, y_br + 4.6)), ((kx[1] + 0.4, kx[1] + 3.2), (y_br + RHO + 0.8, y_br + 4.6))) if nm == "B" else \
+             (((kx[1] + 0.4, L - RI - 0.5), (y_br - 3.5, y_br + 4.6)), ((kx[0] - 3.2, kx[0] - 0.4), (y_br + RHO + 0.8, y_br + 4.6)))
+        for (a_, b_), (c_, d_) in fx:
+            if b_ - a_ > 0.8: br = br.fuse(box(a_, b_, c_, d_, Z_KUL[1] + 1.02, Z_SF + 1.21))
         for x_ in (x1r, x2r):
             br = br.fuse(zyl(0.5, (x_, y_br, Z_SF - 1.0), (0, 0, 1), 2.3))
         out.append((f"Register_Seilbruecke_{nm}", br, "POM"))
