@@ -30,7 +30,7 @@ D_KERN = 1.1                                                    # 02.12.2026: Ke
 D_HOLZ, DK_HOLZ, D_HOLZ_LOCH = 2.0, 3.8, 2.0                    # 02.12.2026: Senkkopf-Holzschraube 2,0 (Unterteil -> Diskantboden), Loch mit dem 2-mm-Fraeser
 Z_HOLZ_SPITZE = 0.5                                             # Holzschraube 2,0 x 3,5: Spitze 0,5 mm ueber der Bodenunterseite (unter dem POM 2,8 mm Boden)
 SENKUNGEN = {}                                                  # Senkungen je Unterteil (fuer den Fraesexport wieder gefuellt - Senkung von Hand)
-VERST_LOECHER, SPAET, VERST_TASCHEN = [], [], []                                   # Loecher in Teilen, die erst nach hebel.py entstehen
+VERST_LOECHER, SPAET, VERST_TASCHEN, SEIL_SEITEN = [], [], [], {}                                   # Loecher in Teilen, die erst nach hebel.py entstehen
 D_WELLE, D_STIFT = 5.0, 3.0
 # Kurbel / Querschieber
 R_KUR = 19.0                                                    # Kurbelradius (Zapfen bei Z 12,5 in der Mitte)
@@ -42,7 +42,12 @@ Z_WH = (18.5, 20.0)                                             # Winkelhebel 1,
 # Rahmen aussen eingeschnitten, innen schraeg aufgedoppelt, Querschieber oben an der Rueckwand.
 #   knick_a: Winkelhebel hoch (Z 28,5), lange Kulissenstifte;  knick_b: Winkelhebel unten, lange Stifte am Querschieber
 REG_HEBEL = os.environ.get("REG_HEBEL", "zwei").strip().lower() or "zwei"
-KNICK = REG_HEBEL in ("knick_a", "knick_b", "knick_c")
+KNICK = REG_HEBEL in ("knick_a", "knick_b", "knick_c", "seil")
+SEIL = REG_HEBEL == "seil"                                       # 03.12.2026 (Johann): Seilzug - Segmentscheibe statt Kurbel, je Seite Stufenrolle 1:2,
+# Seil direkt an die Kulisse (Zug in der Kulissenmitte knapp ueber dem Blech), Seilkreis geschlossen (beide Richtungen zwangsgefuehrt)
+R_SEG, R_SR, R_BR, RHO = 33.0, 5.0, 10.5, 2.5                    # Segment, Stufenrolle klein/gross, Umlenkrollen (Seilradius)
+UEB = R_BR / R_SR
+Z_SR, Z_SF, Z_SK, D_SEIL = 8.9, 9.9, 28.0, 0.6                   # Seilhoehen: Kulisse hinten/vorne, oberer Kreis (Segment, Querseil)
 KOPPEL = REG_HEBEL == "knick_c"                                # 29.11. (Johann): wie knick_b, aber Kurbel -> Winkelhebel ueber zwei Kugelgelenkstangen
 A_DK, B_DK = 5.13, 0.1944                                       # Abdeckung (aussen): Y = A + B*z, wird in aussen() nachgemessen
 Z_PK, R_G, T_DOPP, D_KUR = 11.0, 105.0, 5.5, 6.0                # Lager (Z am Knick), Griffradius, Aufdoppelung, Kurbelabstand
@@ -214,6 +219,7 @@ def _phi_k(th, nm):
 
 def phi(th, nm="B"): return _phi_k(th, nm) if KOPPEL else _phi_q(th)
 def yd(th, s):                                                                # Kulissen-Antriebsstift Y (B: s=-1, A: s=+1)
+    if SEIL: return PY + s * UEB * R_SEG * math.radians(th)                    # Seil: linear im Winkel
     if KOPPEL: return PY + s * LX * math.tan(math.radians(_phi_k(th, "B" if s < 0 else "A")))
     return PY + s * LX * u_qs(th) / L1
 
@@ -252,7 +258,7 @@ def teile(INSTR, L, RI, B, box):
     th0 = TH0
 
     # ---- aussen (Hebel, Abstandsbuchse, Rastbogen, Welle) erst in aussen(), wenn die Griffstock-Abdeckung steht
-    VERST_LOECHER.clear(); SPAET.clear(); VERST_TASCHEN.clear()
+    VERST_LOECHER.clear(); SPAET.clear(); VERST_TASCHEN.clear(); SEIL_SEITEN.clear()
 
     # ---- Welle mit Buchse durch die Rueckwand, innen Kurbel mit Zapfen
     if not KNICK:
@@ -291,7 +297,7 @@ def teile(INSTR, L, RI, B, box):
     # ---- Querschieber (Kreuzschleife) mit Fuehrungen auf der Verstaerkungsleiste (entfaellt bei knick_c: Koppelstangen)
     u0 = u_qs(th0)
     hub_qs = u_qs(TH_MAX) - u_qs(TH_MIN)
-    if not KOPPEL:
+    if not KOPPEL and not SEIL:
         qs = box(piv["B"] - 5.0 + u0, piv["A"] + 5.0 + u0, *Y_QS, *Z_QS)
         if KNICK:
             kx = XM + u0
@@ -335,46 +341,47 @@ def teile(INSTR, L, RI, B, box):
     steil = {}
     for nm in ("B", "A"):
         s_ = sgn[nm]; P = (piv[nm], PY)
-        # Winkelhebel (Arm 1 nach -Y zum Querschieber, Arm 2 nach -X (B) bzw. +X (A) zur Kulisse)
-        d2 = -1 if nm == "B" else 1
-        phmax = max(abs(phi(TH_MIN, nm)), abs(phi(TH_MAX, nm)))
-        rmin2, rmax2 = LX - 2.0, LX / math.cos(math.radians(phmax)) + 2.0
-        rmin1, rmax1 = L1 - 1.6, (L1 + 1.6 if KOPPEL else L1 / math.cos(math.radians(phmax)) + 1.6)
-        wh = unary_union([Point(*P).buffer(5.0), sbox(P[0] - 3.0, P[1] - rmax1 - 2.5, P[0] + 3.0, P[1]),
-                          sbox(min(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] - 3.0, max(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] + 3.0)])
-        wh = wh.difference(Point(*P).buffer(2.0))                  # Loch fuer die Huelse (vernietet)
-        if KOPPEL: wh = wh.difference(Point(P[0], P[1] - L1).buffer(1.5))          # Gewinde M3 fuer den Kugelbolzen
-        else: wh = wh.difference(sbox(P[0] - D_STIFT / 2 - 0.05, P[1] - rmax1, P[0] + D_STIFT / 2 + 0.05, P[1] - rmin1))
-        wh = wh.difference(sbox(min(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] - D_STIFT / 2 - 0.05,
-                                max(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] + D_STIFT / 2 + 0.05))
-        wh = srot(wh, phi(th0, nm), origin=P)
-        s_wh = xy(wh, *Z_WH)
-        if KOPPEL:                                             # Kugelbolzen M3 im kurzen Schenkel eingeschraubt (dreht mit dem Hebel)
-            s_wh = s_wh.fuse(_kugelbolzen(cq, V(*_kug_w(nm, phi(th0, nm))), V(0, 0, 1), Z_WH[1] - Z_WH[0]))
-        # 29.11. (Johann): abgesetzte Huelse, mit dem Winkelhebel vernietet; Achse im Lagerbock eingepresst, oben Sicherungsring
-        hue = zyl(2.5, (P[0], P[1], Z_WH[0] - 0.9), (0, 0, 1), 0.91).fuse(zyl(2.0, (P[0], P[1], Z_WH[0]), (0, 0, 1), Z_WH[1] - Z_WH[0])) \
-            .fuse(zyl(2.5, (P[0], P[1], Z_WH[1] - 0.01), (0, 0, 1), 0.41)).cut(zyl(D_STIFT / 2 + 0.05, (P[0], P[1], Z_WH[0] - 2), (0, 0, 1), 5))
-        s_wh = s_wh.fuse(hue)
-        out.append((f"Register_Winkelhebel_{nm}", s_wh, "Messing"))
-        z_sr = Z_WH[1] + 0.5
-        z_ach = 9.0 if Z_WH[0] - 1.0 - Z_VERST > 3.0 else 2.0      # 03.12.: Winkelhebel tief -> Achse durch die Leiste in den Boden
-        ach = zyl(D_STIFT / 2, (P[0], P[1], z_ach), (0, 0, 1), z_sr + 0.9 - z_ach).cut(
-            zyl(D_STIFT / 2 + 0.1, (P[0], P[1], z_sr), (0, 0, 1), 0.6).cut(zyl(1.15, (P[0], P[1], z_sr - 1), (0, 0, 1), 3)))   # Nut fuer den Ring
-        out.append((f"Register_Winkelhebel_{nm}_Achse", ach, "Stahl"))
-        out.append((f"Register_Winkelhebel_{nm}_Sicherungsring", zyl(3.2, (P[0], P[1], z_sr), (0, 0, 1), 0.6).cut(zyl(1.16, (P[0], P[1], z_sr - 1), (0, 0, 1), 3)), "Stahl"))
-        if z_ach > 5.0:
-            lb = zyl(4.0, (P[0], P[1], 9.0), (0, 0, 1), Z_WH[0] - 1.0 - 9.0).fuse(zyl(7.5, (P[0], P[1], 9.0), (0, 0, 1), 1.5))
-            lb = lb.cut(zyl(D_STIFT / 2 + 0.05, (P[0], P[1], 8.0), (0, 0, 1), 40))
-            for j, dx_ in enumerate((-5.75, 5.75)):
-                sch, wz, wu = _schraube(cq, P[0] + dx_, P[1], 10.5 + HK_SCHR, 9.0 - 4.0, False)
-                lb = lb.cut(wz); VERST_LOECHER.append(wu)
-                out.append((f"Register_Schraube_Lagerbock_{nm}_{j+1}", sch, "Stahl"))
-            out.append((f"Register_Winkelhebel_{nm}_Lagerbock", lb, "POM"))
-        else:                                                       # Achse in Leiste und Boden eingepresst, POM-Anlaufscheibe
-            lb = zyl(4.0, (P[0], P[1], Z_VERST), (0, 0, 1), Z_WH[0] - 0.9 - Z_VERST).cut(zyl(D_STIFT / 2 + 0.05, (P[0], P[1], Z_VERST - 1), (0, 0, 1), 5))
-            out.append((f"Register_Winkelhebel_{nm}_Anlaufscheibe", lb, "POM"))
-            VERST_LOECHER.append(zyl(D_STIFT / 2, (P[0], P[1], 3.9), (0, 0, 1), Z_VERST - 3.9 + 0.5))
-            schnitte.append(("Diskantboden", zyl(D_STIFT / 2, (P[0], P[1], z_ach), (0, 0, 1), 4.0 - z_ach + 0.1)))
+        if not SEIL:
+            # Winkelhebel (Arm 1 nach -Y zum Querschieber, Arm 2 nach -X (B) bzw. +X (A) zur Kulisse)
+            d2 = -1 if nm == "B" else 1
+            phmax = max(abs(phi(TH_MIN, nm)), abs(phi(TH_MAX, nm)))
+            rmin2, rmax2 = LX - 2.0, LX / math.cos(math.radians(phmax)) + 2.0
+            rmin1, rmax1 = L1 - 1.6, (L1 + 1.6 if KOPPEL else L1 / math.cos(math.radians(phmax)) + 1.6)
+            wh = unary_union([Point(*P).buffer(5.0), sbox(P[0] - 3.0, P[1] - rmax1 - 2.5, P[0] + 3.0, P[1]),
+                              sbox(min(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] - 3.0, max(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] + 3.0)])
+            wh = wh.difference(Point(*P).buffer(2.0))                  # Loch fuer die Huelse (vernietet)
+            if KOPPEL: wh = wh.difference(Point(P[0], P[1] - L1).buffer(1.5))          # Gewinde M3 fuer den Kugelbolzen
+            else: wh = wh.difference(sbox(P[0] - D_STIFT / 2 - 0.05, P[1] - rmax1, P[0] + D_STIFT / 2 + 0.05, P[1] - rmin1))
+            wh = wh.difference(sbox(min(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] - D_STIFT / 2 - 0.05,
+                                    max(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] + D_STIFT / 2 + 0.05))
+            wh = srot(wh, phi(th0, nm), origin=P)
+            s_wh = xy(wh, *Z_WH)
+            if KOPPEL:                                             # Kugelbolzen M3 im kurzen Schenkel eingeschraubt (dreht mit dem Hebel)
+                s_wh = s_wh.fuse(_kugelbolzen(cq, V(*_kug_w(nm, phi(th0, nm))), V(0, 0, 1), Z_WH[1] - Z_WH[0]))
+            # 29.11. (Johann): abgesetzte Huelse, mit dem Winkelhebel vernietet; Achse im Lagerbock eingepresst, oben Sicherungsring
+            hue = zyl(2.5, (P[0], P[1], Z_WH[0] - 0.9), (0, 0, 1), 0.91).fuse(zyl(2.0, (P[0], P[1], Z_WH[0]), (0, 0, 1), Z_WH[1] - Z_WH[0])) \
+                .fuse(zyl(2.5, (P[0], P[1], Z_WH[1] - 0.01), (0, 0, 1), 0.41)).cut(zyl(D_STIFT / 2 + 0.05, (P[0], P[1], Z_WH[0] - 2), (0, 0, 1), 5))
+            s_wh = s_wh.fuse(hue)
+            out.append((f"Register_Winkelhebel_{nm}", s_wh, "Messing"))
+            z_sr = Z_WH[1] + 0.5
+            z_ach = 9.0 if Z_WH[0] - 1.0 - Z_VERST > 3.0 else 2.0      # 03.12.: Winkelhebel tief -> Achse durch die Leiste in den Boden
+            ach = zyl(D_STIFT / 2, (P[0], P[1], z_ach), (0, 0, 1), z_sr + 0.9 - z_ach).cut(
+                zyl(D_STIFT / 2 + 0.1, (P[0], P[1], z_sr), (0, 0, 1), 0.6).cut(zyl(1.15, (P[0], P[1], z_sr - 1), (0, 0, 1), 3)))   # Nut fuer den Ring
+            out.append((f"Register_Winkelhebel_{nm}_Achse", ach, "Stahl"))
+            out.append((f"Register_Winkelhebel_{nm}_Sicherungsring", zyl(3.2, (P[0], P[1], z_sr), (0, 0, 1), 0.6).cut(zyl(1.16, (P[0], P[1], z_sr - 1), (0, 0, 1), 3)), "Stahl"))
+            if z_ach > 5.0:
+                lb = zyl(4.0, (P[0], P[1], 9.0), (0, 0, 1), Z_WH[0] - 1.0 - 9.0).fuse(zyl(7.5, (P[0], P[1], 9.0), (0, 0, 1), 1.5))
+                lb = lb.cut(zyl(D_STIFT / 2 + 0.05, (P[0], P[1], 8.0), (0, 0, 1), 40))
+                for j, dx_ in enumerate((-5.75, 5.75)):
+                    sch, wz, wu = _schraube(cq, P[0] + dx_, P[1], 10.5 + HK_SCHR, 9.0 - 4.0, False)
+                    lb = lb.cut(wz); VERST_LOECHER.append(wu)
+                    out.append((f"Register_Schraube_Lagerbock_{nm}_{j+1}", sch, "Stahl"))
+                out.append((f"Register_Winkelhebel_{nm}_Lagerbock", lb, "POM"))
+            else:                                                       # Achse in Leiste und Boden eingepresst, POM-Anlaufscheibe
+                lb = zyl(4.0, (P[0], P[1], Z_VERST), (0, 0, 1), Z_WH[0] - 0.9 - Z_VERST).cut(zyl(D_STIFT / 2 + 0.05, (P[0], P[1], Z_VERST - 1), (0, 0, 1), 5))
+                out.append((f"Register_Winkelhebel_{nm}_Anlaufscheibe", lb, "POM"))
+                VERST_LOECHER.append(zyl(D_STIFT / 2, (P[0], P[1], 3.9), (0, 0, 1), Z_VERST - 3.9 + 0.5))
+                schnitte.append(("Diskantboden", zyl(D_STIFT / 2, (P[0], P[1], z_ach), (0, 0, 1), 4.0 - z_ach + 0.1)))
 
         # Leiste mit Nietbolzen (unten D3 im Schieberschlitz, oben Zapfen D1 mit Lager 681)
         if nm == "B": xs0, ys = sb + RB[0], [s["ylo"] - 2.0 for s in S]
@@ -431,9 +438,14 @@ def teile(INSTR, L, RI, B, box):
         steil[nm] = mx
         ys_all = [p_[1] for nu in nuten for p_ in nu.exterior.coords]
         yst = yd(th0, s_)
-        ky0 = min(min(ys_all) - RAND_KUL, yst - 3.0); ky1 = max(ys_all) + RAND_KUL
+        ky0 = min(min(ys_all) - RAND_KUL, yst - 3.0) if not SEIL else min(ys_all) - RAND_KUL; ky1 = max(ys_all) + RAND_KUL
         kul = sbox(kx0[0], ky0, kx0[1], ky1).difference(unary_union(nuten))
-        s_kul = xy(kul, *Z_KUL).fuse(_stift_lager(cq, xk[nm], yst, Z_KUL[1] - 0.01, Z_WH[1] + 0.6))
+        if SEIL:                                                      # Seilmitnehmer am hinteren Blechende, in der Kulissenmitte
+            s_kul = xy(kul, *Z_KUL).fuse(box(xk[nm] - 1.5, xk[nm] + 1.5, ky0, ky0 + 3.0, Z_KUL[1] - 0.01, Z_SF + 0.7))
+            dys_ = [yd(t_, s_) - yd(th0, s_) for t_ in [TH_MIN + (TH_MAX - TH_MIN) * i / 60 for i in range(61)]]
+            SEIL_SEITEN[nm] = dict(xk=xk[nm], kx=kx0, ky0=ky0, lo=ky0 + min(dys_), hi=ky0 + 3.0 + max(dys_))
+        else:
+            s_kul = xy(kul, *Z_KUL).fuse(_stift_lager(cq, xk[nm], yst, Z_KUL[1] - 0.01, Z_WH[1] + 0.6))
         out.append((f"Register_Kulisse_{nm}", s_kul, "Messing"))
         KIN[nm] = dict(ky0=ky0, ky1=ky1, kx=kx0)
         # Verstaerkungsleiste unter dem Kulissenlappen absenken (Tasche, Boden Z_KUL - 0,4)
@@ -550,6 +562,7 @@ def teile(INSTR, L, RI, B, box):
         schnitte += [("Diskantboden", tasche), ("Bodenleder", xy(fl.buffer(0.1), 3.99, 5.01))]
         print(f"   Fuehrungstraeger {nm}: ein POM-Teil (Platte Z {Z_TR0:g}-{Z_TR1:g} eben mit dem Diskantboden, {4.0 - Z_TR0:g} mm im Boden), Randfuehrungen angeformt (bis Z {Z_TEIL:g}), {len(tr_halt)} Halterungen aufgesetzt (Feder/Nut 1,5 mm, Federlaengen {ZAPFEN_N}, Schrauben je Halterung {list(SCHR_HALT.values())}), {n_ok} Schrauben M1,4 in Gewinde im Unterteil (Kernloch D{D_KERN:g}), {n_holz} Senkkopf-Holzschrauben D{D_HOLZ:g} in den Boden (Loch D{D_HOLZ_LOCH:g})")
 
+    if SEIL: out += _seil_teile(cq, box, zyl, xy, RI, L, schnitte)
     KIN.update(XM=XM, piv=piv, G=G, sa=sa, sb=sb, L=L)
     print(f"   Registerhebel: Welle X {XM:.1f} Z {Z_W:.1f} durch die Rueckwand, Hebel {L_HEB:.0f} mm, Rasten bei "
           + " / ".join(f"{t:+.1f}" for t in RASTEN) + " Grad; Kurbel R" + f"{R_KUR:g}, Querschieber-Weg {hub_qs:.1f} mm, "
@@ -558,6 +571,78 @@ def teile(INSTR, L, RI, B, box):
     print(f"   Kulisse B X {bx[0]:.1f}..{bx[1]:.1f} Y {KIN['B']['ky0']:.1f}..{KIN['B']['ky1']:.1f}; "
           f"Kulisse A X {ax[0]:.1f}..{ax[1]:.1f} Y {KIN['A']['ky0']:.1f}..{KIN['A']['ky1']:.1f} (bei Rast 1)")
     return out, schnitte
+
+
+def _seil(cq, a, b):
+    """Seil D0,6 als gerader Strang von a nach b (Tupel)."""
+    V = cq.Vector; d_ = V(*b) - V(*a)
+    return cq.Solid.makeCylinder(D_SEIL / 2, d_.Length, V(*a), d_)
+
+
+def _seil_teile(cq, box, zyl, xy, RI, L, schnitte):
+    """03.12.2026 (Johann): Seilzug. Je Seite eine Stufenrolle (senkrechte Achse, klein R_SR oben fuer den Kreis
+    Segment - Stufenrolle B - Querseil - Stufenrolle A - Segment, gross R_BR unten fuer den Kulissenkreis), eine
+    Umlenkrolle hinten (zieht die Kulisse nach hinten) und zwei Rollen auf einer Bruecke vor dem Mitnehmer (ziehen nach
+    vorne). Seile als gerade Straenge in der Lage Rast 1."""
+    V = cq.Vector
+    out = []
+    SS = SEIL_SEITEN
+    y_low = min(d["lo"] - 1.5 - 2 * RHO for d in SS.values())        # Seillinie hinten (Unterkante Umlenkrolle)
+    if y_low < RI + 1.0: print(f"   ACHTUNG Seil: hintere Seillinie Y {y_low:.1f} zu nahe an der Rueckwand")
+    y_pr, cy = y_low + RHO, y_low + R_BR
+    def rolle(x_, y_, z_, nm_, h_=1.2):
+        r_ = zyl(RHO + 0.4, (x_, y_, z_ - h_ / 2), (0, 0, 1), h_).cut(zyl(1.5, (x_, y_, z_ - 2), (0, 0, 1), 4))      # Rolle mit Lager 681 (3x1x1)
+        r_ = r_.cut(zyl(RHO + 0.5, (x_, y_, z_ - 0.25), (0, 0, 1), 0.5).cut(zyl(RHO, (x_, y_, z_ - 1), (0, 0, 1), 2)))   # Rille
+        out.append((nm_, r_, "Messing"))
+        out.append((nm_ + "_Lager", zyl(1.5, (x_, y_, z_ - 0.5), (0, 0, 1), 1.0).cut(zyl(0.51, (x_, y_, z_ - 1), (0, 0, 1), 2)), "Stahl"))
+    cxs = {}
+    for nm, d in SS.items():
+        sd = 1 if nm == "B" else -1
+        xk, kx = d["xk"], d["kx"]
+        x_d = (kx[1] + 3.0) if nm == "B" else (kx[0] - 3.0)          # Seillinie neben der Kulisse (ausserhalb Blech/Halterung)
+        cx = x_d + sd * R_BR; cxs[nm] = cx
+        y_br = d["hi"] + 1.5 + RHO                                     # Bruecke vor dem vordersten Mitnehmerweg
+        # Stufenrolle: Welle D3 von der Leiste (Lagerbuchse) bis zum Lagerwinkel an der Rueckwand
+        st = zyl(R_BR, (cx, cy, Z_SR - 0.7), (0, 0, 1), Z_SF - Z_SR + 1.4).fuse(zyl(R_SR, (cx, cy, Z_SK - 1.0), (0, 0, 1), 2.0)) \
+            .fuse(zyl(2.5, (cx, cy, Z_SF + 0.7), (0, 0, 1), Z_SK - 1.0 - Z_SF - 0.7))
+        st = st.cut(zyl(1.55, (cx, cy, 0), (0, 0, 1), 40))
+        for z_ in (Z_SR, Z_SF): st = st.cut(zyl(R_BR + 1, (cx, cy, z_ - 0.25), (0, 0, 1), 0.5).cut(zyl(R_BR - 0.4, (cx, cy, z_ - 1), (0, 0, 1), 2)))
+        out.append((f"Register_Stufenrolle_{nm}", st, "Messing"))
+        out.append((f"Register_Stufenrolle_{nm}_Welle", zyl(1.5, (cx, cy, Z_VERST - 1.5), (0, 0, 1), Z_SK + 3.0 - Z_VERST + 1.5), "Stahl"))
+        VERST_LOECHER.append(zyl(1.5, (cx, cy, 3.9), (0, 0, 1), Z_VERST))
+        out.append((f"Register_Stufenrolle_{nm}_Scheibe", zyl(3.5, (cx, cy, Z_VERST), (0, 0, 1), Z_SR - 0.7 - Z_VERST).cut(zyl(1.55, (cx, cy, 0), (0, 0, 1), 20)), "POM"))
+        lw = box(cx - 4.0, cx + 4.0, RI, cy + 4.0, Z_SK + 1.6, Z_SK + 3.0).cut(zyl(1.55, (cx, cy, 0), (0, 0, 1), 40))
+        lw = lw.fuse(box(cx - 4.0, cx + 4.0, RI, RI + 3.0, Z_SK - 6.0, Z_SK + 3.0))
+        out.append((f"Register_Stufenrolle_{nm}_Lagerwinkel", lw, "Messing"))
+        # Umlenkrolle hinten (Stift in der Leiste)
+        xpr = xk + sd * RHO
+        rolle(xpr, y_pr, Z_SR, f"Register_Umlenkrolle_{nm}_hinten")
+        out.append((f"Register_Umlenkrolle_{nm}_hinten_Stift", zyl(0.5, (xpr, y_pr, Z_VERST - 1.5), (0, 0, 1), Z_SR + 1.0 - Z_VERST + 1.5), "Stahl"))
+        VERST_LOECHER.append(zyl(0.5, (xpr, y_pr, 3.9), (0, 0, 1), Z_VERST))
+        # Bruecke mit zwei Rollen vor dem Mitnehmer (Fuesse auf den Halterungen)
+        x1r, x2r = xk + sd * RHO, x_d - sd * RHO
+        rolle(x1r, y_br, Z_SF, f"Register_Umlenkrolle_{nm}_vorne_1")
+        rolle(x2r, y_br, Z_SF, f"Register_Umlenkrolle_{nm}_vorne_2")
+        bx0, bx1 = (RI + 0.5, x_d + 1.5) if nm == "B" else (x_d - 1.5, L - RI - 0.5)
+        br = box(bx0, bx1, y_br - 3.5, y_br + 3.5, Z_SF + 1.2, Z_SF + 2.4)
+        fx = ((RI + 0.5, kx[0] - 0.4), (kx[1] + 0.4, kx[1] + 3.2)) if nm == "B" else ((kx[1] + 0.4, L - RI - 0.5), (kx[0] - 3.2, kx[0] - 0.4))
+        for a_, b_ in fx:
+            if b_ - a_ > 0.8: br = br.fuse(box(a_, b_, y_br - 3.5, y_br + 3.5, Z_KUL[1] + 1.02, Z_SF + 1.21))
+        for x_ in (x1r, x2r):
+            br = br.fuse(zyl(0.5, (x_, y_br, Z_SF - 1.0), (0, 0, 1), 2.3))
+        out.append((f"Register_Seilbruecke_{nm}", br, "POM"))
+        # Seile Kulissenkreis
+        ky0 = d["ky0"]
+        out.append((f"Register_Seil_{nm}_hinten_1", _seil(cq, (xk, ky0 - 0.01, Z_SR), (xk, y_pr, Z_SR))))
+        out.append((f"Register_Seil_{nm}_hinten_2", _seil(cq, (xpr, y_low, Z_SR), (cx, y_low, Z_SR))))
+        out.append((f"Register_Seil_{nm}_vorne_1", _seil(cq, (x_d, cy, Z_SF), (x_d, y_br, Z_SF))))
+        out.append((f"Register_Seil_{nm}_vorne_2", _seil(cq, (x2r, y_br + RHO, Z_SF), (x1r, y_br + RHO, Z_SF))))
+        out.append((f"Register_Seil_{nm}_vorne_3", _seil(cq, (xk, y_br, Z_SF), (xk, ky0 + 3.01, Z_SF))))
+        print(f"   Seilzug {nm}: Stufenrolle X {cx:.1f} Y {cy:.1f} (R{R_SR:g}/R{R_BR:g}), Umlenkrolle hinten Y {y_pr:.1f}, Bruecke Y {y_br:.1f}, "
+              f"Mitnehmer Y {d['lo']:.1f}..{d['hi']:.1f}")
+    out.append(("Register_Seil_quer", _seil(cq, (cxs["B"], cy + R_SR, Z_SK), (cxs["A"], cy + R_SR, Z_SK))))
+    KIN["seil"] = dict(cx=cxs, cy=cy)
+    return [(n_, s_, "Seil") if len(t_) == 0 else (n_, s_, t_[0]) for n_, s_, *t_ in out]
 
 
 def _lage(n_, s_, th):
@@ -603,7 +688,7 @@ def wege(INSTR, L, teile, schritt=2.0):
     ths = [TH_MIN + (TH_MAX - TH_MIN) * i / n for i in range(n + 1)]
     bew = [(n_, s_) for n_, s_, f_ in teile if _lage(n_, s_, TH0) is not None]
     namen_bew = {n_ for n_, s_ in bew}
-    feste = [(n_, s_, s_.BoundingBox()) for n_, s_, f_ in teile if n_ not in namen_bew and not n_.startswith("Registerschieber")]   # Schieber laufen mit den Bolzen
+    feste = [(n_, s_, s_.BoundingBox()) for n_, s_, f_ in teile if n_ not in namen_bew and not n_.startswith("Registerschieber") and not n_.startswith("Register_Seil_")]   # Schieber laufen mit den Bolzen; Seile laufen mit
     def trifft(a, b):
         return not (a.xmax < b.xmin or b.xmax < a.xmin or a.ymax < b.ymin or b.ymax < a.ymin or a.zmax < b.zmin or b.zmax < a.zmin)
     paare = [("Registerhebel", "Registerhebel_Bedienhebel"), ("Register_Kurbel", "Register_Querschieber"), ("Register_Querschieber", "Register_Winkelhebel_B"),
@@ -817,7 +902,12 @@ def _knick_aussen(teile, a_, b_):
     teile.append(("Register_Kurbel_Mutter", platte(drehe(mutter(), th0), D_KUR + 2.0, D_KUR + 2.0 + T_MU), "Stahl"))
     # Kurbel (zeigt nach oben, 03.12. bei knick_c nach unten) mit Stift zur Rueckwand in den Querschieber bzw. Kugelbolzen
     rk_ = -R_KUR if KUR_AB else R_KUR
-    kur = unary_union([Point(0, 0).buffer(7.0), sbox(-3.2, min(0, rk_), 3.2, max(0, rk_)), Point(0, rk_).buffer(3.2)]
+    if SEIL:                                                      # 03.12.: Segmentscheibe R_SEG (+-38 Grad) statt Kurbel
+        rk_ = R_SEG
+        sek_ = Polygon([(0, 0)] + [(R_SEG * math.sin(math.radians(a_)), R_SEG * math.cos(math.radians(a_))) for a_ in range(-38, 39, 2)]) \
+            .difference(Point(0, 0).buffer(R_SEG - 4.0))
+        kur = unary_union([Point(0, 0).buffer(7.0), sbox(-3.2, 0, 3.2, R_SEG - 3.0), sek_])
+    else: kur = unary_union([Point(0, 0).buffer(7.0), sbox(-3.2, min(0, rk_), 3.2, max(0, rk_)), Point(0, rk_).buffer(3.2)]
                       + ([Point(-E_KUG, rk_).buffer(4.0), Point(E_KUG, rk_).buffer(4.0), sbox(-E_KUG, rk_ - 4.0, E_KUG, rk_ + 4.0)] if KOPPEL else []))
     kur = drehe(kur.difference(zweiflach(M_WK / 2 + 0.02, SF_WK + 0.04)), th0)
     s_kur = platte(kur, D_KUR, D_KUR + 2.0)
@@ -834,6 +924,16 @@ def _knick_aussen(teile, a_, b_):
             teile.append((f"Register_Koppelstange_{nm}_Pfanne_Winkelhebel", _pfanne(cq, wmit, ax_ * -1, V(0, 0, 1)), "Kunststoff"))
             teile.append((f"Register_Koppelstange_{nm}_Gewindestange", cq.Solid.makeCylinder(R_STG, lg_ - 10.0, kmit + ax_ * 5.0, ax_), "Stahl"))
             print(f"   Koppelstange {nm}: M3, Laenge {lg_:.1f} mm (Kugelmitte zu Kugelmitte), Gewindestange {lg_ - 10.0:.1f} mm, Neigung {math.degrees(math.asin(abs(ax_.z))):.1f} Grad")
+    elif SEIL:                                                    # Seile vom Segment zu den kleinen Stufenrollen (Tangente in der Segmentebene)
+        sk_ = KIN["seil"]; o_ = P + n_in * (D_KUR + 1.0)
+        for nm in ("B", "A"):
+            T = V(sk_["cx"][nm], sk_["cy"] - R_SR, Z_SK)
+            tx, ts = (T - o_).dot(x_), (T - o_).dot(u_)
+            dd = math.hypot(tx, ts); be = math.atan2(ts, tx); al = math.acos(R_SEG / dd)
+            ang = max((be + al, be - al), key=lambda a_: math.sin(a_))
+            tp = o_ + x_ * (R_SEG * math.cos(ang)) + u_ * (R_SEG * math.sin(ang))
+            teile.append((f"Register_Seil_Segment_{nm}", _seil(cq, (tp.x, tp.y, tp.z), (T.x, T.y, T.z)), "Seil"))
+            print(f"   Seil Segment-{nm}: Abgang Z {tp.z:.1f}, Laenge {(T - tp).Length:.0f} mm, Neigung {math.degrees(math.asin(abs((T - tp).normalized().z))):.1f} Grad")
     else:
         laenge = (p_k.y - (Y_QS[0] + 0.2)) * k_
         s_kur = s_kur.fuse(cq.Solid.makeCylinder(D_STIFT / 2, laenge, p_k, n_in * -1))
@@ -860,7 +960,7 @@ def _knick_aussen(teile, a_, b_):
     # Balgleiste innen (Rahmenleiste_vorne, Z ab 46) oertlich ausklinken: Kurbelbogen und Deckel der Querschieberfuehrungen
     ausk = []
     xk_ = R_KUR * math.sin(math.radians(max(abs(TH_MIN), abs(TH_MAX)) + 1.0)) + 4.5 + (E_KUG + 1.0 if KOPPEL else 0.0)
-    if not KUR_AB: ausk.append(cq.Solid.makeBox(2 * xk_, 5.0, 4.0, V(XM - xk_, RI - 1.0, 45.0)))
+    if not KUR_AB and not SEIL: ausk.append(cq.Solid.makeBox(2 * xk_, 5.0, 4.0, V(XM - xk_, RI - 1.0, 45.0)))
     for nm_, s_, f_ in teile:
         if nm_.startswith("Register_Fuehrung_Querschieber_"):
             bb = s_.BoundingBox()

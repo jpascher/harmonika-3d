@@ -84,7 +84,7 @@ on:
       register_hebel:
         description: "Registerhebel: zwei (oberer Hebel + Bedienhebel mit Gabel), knick_a (ein Hebel am Knick, Winkelhebel hoch), knick_b (ein Hebel am Knick, lange Stifte), knick_c (wie knick_b, Kugelgelenkstangen statt Querschieber)"
         type: choice
-        options: [zwei, knick_a, knick_b, knick_c]
+        options: [zwei, knick_a, knick_b, knick_c, seil]
         default: zwei
       vorschau:
         description: "Vorschau (GLB + Bild) erzeugen"

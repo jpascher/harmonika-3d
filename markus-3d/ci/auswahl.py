@@ -34,7 +34,7 @@ def pruefe(w):
     if a["teil"] == "diskant" and a["instrument"] in ("strasser", "register"):
         if a["laenge"] or a["breite"]: raise ValueError(f"{a['instrument']}: Gehäusemaße sind fest (Strasser 300 bzw. 320 × 185, Register 383 × 205) – Länge und Breite leer lassen")
         if a["instrument"] == "strasser": a.update(griffstock="traditionell", knoepfe="36" if a.get("knoepfe") == "36" else "33", abstand="20")
-        else: a.update(griffstock="standard", knoepfe="50", abstand="20", registerschieber="1", klappenteilung="24", register_hebel="knick_c")
+        else: a.update(griffstock="standard", knoepfe="50", abstand="20", registerschieber="1", klappenteilung="24", register_hebel="seil")
     if not a["abstand"]:                    # alte Angabe Hebelteilung 9 / 10 -> Knopfabstand 18 / 20; sonst Markus 20, Marie 19
         a["abstand"] = {"9": "18", "10": "20"}.get(a["hebel"], "") if a["hebel"] else ("19" if a["instrument"] == "marie" and a["griffstock"] != "winkel" else "20")
         if not a["abstand"]: raise ValueError(f"Hebelteilung {a['hebel']} mm gibt es nicht mehr - Knopfabstand 18, 19 oder 20 mm wählen")
@@ -112,7 +112,7 @@ def pruefe(w):
         if a["teil"] != "diskant" or a["instrument"] not in ("markus", "register"): raise ValueError("Registerschieber gibt es nur beim Diskant Markus (3-choerig)")
         if a["instrument"] != "register": a["titel"] += ", Registerschieber" + (", nur Registermechanik" if a["nur_register"] else "")
         rh_ = (a.get("register_hebel") or "zwei").strip().lower()
-        if rh_ not in ("zwei", "knick_a", "knick_b", "knick_c"): raise ValueError(f"Registerhebel '{rh_}' unbekannt")
+        if rh_ not in ("zwei", "knick_a", "knick_b", "knick_c", "seil"): raise ValueError(f"Registerhebel '{rh_}' unbekannt")
         a["register_hebel"] = rh_
         if rh_ != "zwei" and a["instrument"] != "register": a["titel"] += f", Hebel {rh_}"
         if a.get("klappenteilung"):
