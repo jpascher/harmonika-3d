@@ -1,0 +1,8 @@
+{
+	"autodeskProduct":	"Fusion360",
+	"type":	"script",
+	"author":	"Claude",
+	"description":	{"":	"Registerschaltung POM-Teile: Setups und Operationen anlegen"},
+	"supportedOS":	"windows|mac",
+	"editEnabled":	true
+}
