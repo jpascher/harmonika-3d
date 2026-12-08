@@ -58,6 +58,7 @@ Z_PK, R_G, T_DOPP, D_KUR = 11.0, 105.0, 5.5, 6.0                # Lager (Z am Kn
 D_WK, M_WK, SF_WK, D_HUE = 8.0, 6.0, 5.0, 10.0
 SW_MU, T_MU = 12.0, 1.8
 S_BG, B_BG, T_BG = 88.0, 6.0, 1.0                               # Buegel: Abstand von der Achse, Breite, Dicke (Messing)
+B_KERBE, T_KERBE = 2.2, 0.35                                    # 08.12.: Rastnuten im Buegel (2-mm-Fraeser), Tiefe
 R_KN, D_KN, H_KN = 101.0, 7.0, 10.0                             # Knopf: Lage, Schaft-D, Hoehe ueber dem Hebel
 D_S2, DK_S2, HK_S2 = 2.0, 3.8, 1.2                              # Schrauben M2 (Buegel)
 if KNICK:
@@ -866,7 +867,7 @@ def _knick_aussen(teile, a_, b_):
     def zweiflach(r_, sf_): return Point(0, 0).buffer(r_).intersection(sbox(-sf_ / 2, -r_ - 1, sf_ / 2, r_ + 1))
     def mutter(): return Polygon([(SW_MU / math.sqrt(3) * math.cos(math.radians(30 + 60 * i)), SW_MU / math.sqrt(3) * math.sin(math.radians(30 + 60 * i))) for i in range(6)]).difference(Point(0, 0).buffer(M_WK / 2 + 0.02))
     # Hebel: Nabe am Lager (Doppel-D fuer das M6-Ende der Welle), Griff nach unten Richtung Daumenleiste
-    heb0 = unary_union([Point(0, 0).buffer(8.0), sbox(-4.5, -R_G, 4.5, 0), Point(0, -R_G).buffer(6.5)])
+    heb0 = unary_union([Point(0, 0).buffer(8.0), sbox(-4.5, -R_KN, 4.5, 0), Point(0, -R_KN).buffer(6.5)])   # 08.12. (Johann): Knopf mittig in der runden Enderweiterung
     heb = drehe(heb0.difference(zweiflach(M_WK / 2 + 0.02, SF_WK + 0.04)), th0)
     FLACH["Registerhebel"] = (heb0.difference(zweiflach(M_WK / 2 + 0.02, SF_WK + 0.04)).difference(Point(0, -R_KN).buffer(1.25)), T_HEB, "Stahl")   # Knopf M3: Kernloch D2,5
     s_heb = platte(heb, *D_HEB)
@@ -959,8 +960,13 @@ def _knick_aussen(teile, a_, b_):
     bg = platte(sbox(-xe_ - 6.0, -S_BG - B_BG / 2, xe_ + 6.0, -S_BG + B_BG / 2), db0, db1)
     for sx in (-1, 1):
         bg = bg.fuse(platte(sbox(min(sx * xe_, sx * (xe_ + 6.0)), -S_BG - B_BG / 2, max(sx * xe_, sx * (xe_ + 6.0)), -S_BG + B_BG / 2), db1 - 0.01, 0.0))
-    for a_k in RASTEN:                                            # Kerben in der Unterseite, radial zur Hebelachse
-        bg = bg.cut(platte(drehe(sbox(-0.4, -S_BG - B_BG, 0.4, -S_BG + B_BG), a_k), db1 - 0.35, db1 + 0.05))
+    tm_k = sbox(-xe_ - 6.0, -S_BG - B_BG / 2 + 0.6, xe_ + 6.0, -S_BG + B_BG / 2 - 0.6)   # 08.12.: Nuten geschlossen, 0,6 Rand an den Laengskanten
+    kerben = [drehe(sbox(-B_KERBE / 2, -S_BG - B_BG, B_KERBE / 2, -S_BG + B_BG), a_k).intersection(tm_k) for a_k in RASTEN]   # 08.12.: Nuten 2,2 breit (2-mm-Fraeser), radial
+    for k_p in kerben:                                            # Kerben in der Unterseite, radial zur Hebelachse
+        bg = bg.cut(platte(k_p, db1 - T_KERBE, db1 + 0.05))
+    bg_f = sbox(-xe_ - 6.0, -S_BG - B_BG / 2, xe_ + 6.0, -S_BG + B_BG / 2)
+    FLACH["Registerhebel_Fuehrungsbuegel"] = (bg_f.difference(unary_union([Point(sx * (xe_ + 3.0), -S_BG).buffer(D_S2 / 2 + 0.2) for sx in (-1, 1)])), T_BG, "Messing",
+                                              [(k_p, T_KERBE) for k_p in kerben])   # Rastnuten als Taschen; Fuesse = Distanzhuelsen M2
     schrauben = []
     for j, sx in enumerate((-1, 1)):
         cx_ = sx * (xe_ + 3.0); cs_ = -S_BG
