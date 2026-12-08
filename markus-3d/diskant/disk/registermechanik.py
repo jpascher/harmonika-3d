@@ -58,7 +58,7 @@ Z_PK, R_G, T_DOPP, D_KUR = 11.0, 105.0, 5.5, 6.0                # Lager (Z am Kn
 D_WK, M_WK, SF_WK, D_HUE = 8.0, 6.0, 5.0, 10.0
 SW_MU, T_MU = 12.0, 1.8
 S_BG, B_BG, T_BG = 88.0, 6.0, 1.0                               # Buegel: Abstand von der Achse, Breite, Dicke (Messing)
-B_KERBE, T_KERBE = 2.2, 0.35                                    # 08.12.: Rastnuten im Buegel (2-mm-Fraeser), Tiefe
+B_KERBE, T_KERBE = 2.0, 0.35                                    # 08.12.: Rastnuten im Buegel = 2-mm-Fraeser (eine Bahn), Tiefe; durchgehend bis ueber den Rand
 R_KN, D_KN, H_KN = 101.0, 7.0, 10.0                             # Knopf: Lage, Schaft-D, Hoehe ueber dem Hebel
 D_S2, DK_S2, HK_S2 = 2.0, 3.8, 1.2                              # Schrauben M2 (Buegel)
 if KNICK:
@@ -960,13 +960,15 @@ def _knick_aussen(teile, a_, b_):
     bg = platte(sbox(-xe_ - 6.0, -S_BG - B_BG / 2, xe_ + 6.0, -S_BG + B_BG / 2), db0, db1)
     for sx in (-1, 1):
         bg = bg.fuse(platte(sbox(min(sx * xe_, sx * (xe_ + 6.0)), -S_BG - B_BG / 2, max(sx * xe_, sx * (xe_ + 6.0)), -S_BG + B_BG / 2), db1 - 0.01, 0.0))
-    tm_k = sbox(-xe_ - 6.0, -S_BG - B_BG / 2 + 0.6, xe_ + 6.0, -S_BG + B_BG / 2 - 0.6)   # 08.12.: Nuten geschlossen, 0,6 Rand an den Laengskanten
-    kerben = [drehe(sbox(-B_KERBE / 2, -S_BG - B_BG, B_KERBE / 2, -S_BG + B_BG), a_k).intersection(tm_k) for a_k in RASTEN]   # 08.12.: Nuten 2,2 breit (2-mm-Fraeser), radial
+    # 08.12. (Johann): Nuten bis an den Rand, Fraeserbahn je um den Fraeserdurchmesser ueber beide Laengskanten hinaus
+    nut_l = [drehe(LineString([(0, -S_BG - B_BG / 2 - 8.0), (0, -S_BG + B_BG / 2 + 8.0)]), a_k)
+             .intersection(sbox(-xe_ - 6.0, -S_BG - B_BG / 2 - B_KERBE, xe_ + 6.0, -S_BG + B_BG / 2 + B_KERBE)) for a_k in RASTEN]
+    kerben = [l_.buffer(B_KERBE / 2, cap_style=2) for l_ in nut_l]
     for k_p in kerben:                                            # Kerben in der Unterseite, radial zur Hebelachse
         bg = bg.cut(platte(k_p, db1 - T_KERBE, db1 + 0.05))
     bg_f = sbox(-xe_ - 6.0, -S_BG - B_BG / 2, xe_ + 6.0, -S_BG + B_BG / 2)
     FLACH["Registerhebel_Fuehrungsbuegel"] = (bg_f.difference(unary_union([Point(sx * (xe_ + 3.0), -S_BG).buffer(D_S2 / 2 + 0.2) for sx in (-1, 1)])), T_BG, "Messing",
-                                              [(k_p, T_KERBE) for k_p in kerben])   # Rastnuten als Taschen; Fuesse = Distanzhuelsen M2
+                                              [(k_p.intersection(bg_f), T_KERBE, l_) for k_p, l_ in zip(kerben, nut_l)])   # Rastnuten (Flaeche, Tiefe, Fraeserbahn); Fuesse = Distanzhuelsen M2
     schrauben = []
     for j, sx in enumerate((-1, 1)):
         cx_ = sx * (xe_ + 3.0); cs_ = -S_BG
