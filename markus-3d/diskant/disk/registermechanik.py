@@ -30,7 +30,8 @@ D_KERN = 1.1                                                    # 02.12.2026: Ke
 D_HOLZ, DK_HOLZ, D_HOLZ_LOCH = 2.0, 3.8, 2.0                    # 02.12.2026: Senkkopf-Holzschraube 2,0 (Unterteil -> Diskantboden), Loch mit dem 2-mm-Fraeser
 Z_HOLZ_SPITZE = 0.5                                             # Holzschraube 2,0 x 3,5: Spitze 0,5 mm ueber der Bodenunterseite (unter dem POM 2,8 mm Boden)
 SENKUNGEN = {}                                                  # Senkungen je Unterteil (fuer den Fraesexport wieder gefuellt - Senkung von Hand)
-VERST_LOECHER, SPAET, VERST_TASCHEN, SEIL_SEITEN = [], [], [], {}                                   # Loecher in Teilen, die erst nach hebel.py entstehen
+VERST_LOECHER, SPAET, VERST_TASCHEN, SEIL_SEITEN = [], [], [], {}
+FLACH = {}                                                      # 03.12.2026: ebene Blechteile (Umriss mit Loechern, Dicke, Werkstoff) fuer die Fraesdaten                                   # Loecher in Teilen, die erst nach hebel.py entstehen
 D_WELLE, D_STIFT = 5.0, 3.0
 # Kurbel / Querschieber
 R_KUR = 19.0                                                    # Kurbelradius (Zapfen bei Z 12,5 in der Mitte)
@@ -262,7 +263,7 @@ def teile(INSTR, L, RI, B, box):
     th0 = TH0
 
     # ---- aussen (Hebel, Abstandsbuchse, Rastbogen, Welle) erst in aussen(), wenn die Griffstock-Abdeckung steht
-    VERST_LOECHER.clear(); SPAET.clear(); VERST_TASCHEN.clear(); SEIL_SEITEN.clear()
+    VERST_LOECHER.clear(); SPAET.clear(); VERST_TASCHEN.clear(); SEIL_SEITEN.clear(); FLACH.clear()
 
     # ---- Welle mit Buchse durch die Rueckwand, innen Kurbel mit Zapfen
     if not KNICK:
@@ -350,15 +351,16 @@ def teile(INSTR, L, RI, B, box):
             d2 = -1 if nm == "B" else 1
             phmax = max(abs(phi(TH_MIN, nm)), abs(phi(TH_MAX, nm)))
             rmin2, rmax2 = LX - R_LAGER_S - 0.5, LX / math.cos(math.radians(phmax)) + R_LAGER_S + 0.5
-            B_ARM = R_LAGER_S + 2.0                                      # 03.12.: Armbreite fuer das Lager 682
+            B_ARM = R_LAGER_S + 2.0                                      # 03.12.: Armbreite fuer das Lager 682; 08.12. (Johann): beide Arme 9 mm
             rmin1, rmax1 = L1 - 1.6, (L1 + 1.6 if KOPPEL else L1 / math.cos(math.radians(phmax)) + 1.6)
-            wh = unary_union([Point(*P).buffer(5.0), sbox(P[0] - (3.0 if KOPPEL else B_ARM), P[1] - rmax1 - 2.5, P[0] + (3.0 if KOPPEL else B_ARM), P[1]),
+            wh = unary_union([Point(*P).buffer(5.0), sbox(P[0] - B_ARM, P[1] - rmax1 - 2.5, P[0] + B_ARM, P[1]),
                               sbox(min(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] - B_ARM, max(P[0], P[0] + d2 * (rmax2 + 2.5)), P[1] + B_ARM)])
             wh = wh.difference(Point(*P).buffer(2.0))                  # Loch fuer die Huelse (vernietet)
             if KOPPEL: wh = wh.difference(Point(P[0], P[1] - L1).buffer(1.5))          # Gewinde M3 fuer den Kugelbolzen
             else: wh = wh.difference(sbox(P[0] - R_LAGER_S - 0.05, P[1] - rmax1 - 1.0, P[0] + R_LAGER_S + 0.05, P[1] - rmin1 + 1.0))
             wh = wh.difference(sbox(min(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] - R_LAGER_S - 0.05,
                                     max(P[0] + d2 * rmin2, P[0] + d2 * rmax2), P[1] + R_LAGER_S + 0.05))
+            FLACH[f"Register_Winkelhebel_{nm}"] = (wh.union(Point(P[0], P[1] - L1).buffer(1.5)).difference(Point(P[0], P[1] - L1).buffer(1.25)) if KOPPEL else wh, Z_WH[1] - Z_WH[0], "Messing")   # M3: Kernloch D2,5
             wh = srot(wh, phi(th0, nm), origin=P)
             s_wh = xy(wh, *Z_WH)
             if KOPPEL:                                             # Kugelbolzen M3 im kurzen Schenkel eingeschraubt (dreht mit dem Hebel)
@@ -398,6 +400,7 @@ def teile(INSTR, L, RI, B, box):
         ly0, ly1 = min(ly0, min(_yy) - 1.0), max(ly1, max(_yy) + 1.0)
         lei = box(xs0 - B_LEI / 2, xs0 + B_LEI / 2, ly0, ly1, *Z_LEI)
         for y_ in ys: lei = lei.cut(zyl(D_PASS / 2, (xs0, y_, Z_LEI[0] - 1), (0, 0, 1), 5))      # Passstift eingepresst
+        FLACH[f"Register_Leiste_{nm}"] = (sbox(xs0 - B_LEI / 2, ly0, xs0 + B_LEI / 2, ly1).difference(unary_union([Point(xs0, y_).buffer(D_PASS / 2) for y_ in ys])), Z_LEI[1] - Z_LEI[0], "Alu")
         out.append((f"Register_Leiste_{nm}", lei, "Alu"))
         hub = (max(RB) - min(RB)) if nm == "B" else (max(RA) - min(RA))
         xlo = (sb + min(RB)) if nm == "B" else (sa + min(RA))
@@ -451,6 +454,7 @@ def teile(INSTR, L, RI, B, box):
             SEIL_SEITEN[nm] = dict(xk=xk[nm], kx=kx0, ky0=ky0, lo=ky0 + min(dys_), hi=ky0 + 3.0 + max(dys_))
         else:
             s_kul = xy(kul, *Z_KUL).fuse(_stift_lager(cq, xk[nm], yst, Z_KUL[1] - 0.01, Z_WH[1] + 0.6))
+            FLACH[f"Register_Kulisse_{nm}"] = (kul.difference(Point(xk[nm], yst).buffer(R_ZAPFEN_S)), Z_KUL[1] - Z_KUL[0], "Messing")   # Stift D2 eingenietet
         out.append((f"Register_Kulisse_{nm}", s_kul, "Messing"))
         KIN[nm] = dict(ky0=ky0, ky1=ky1, kx=kx0)
         # Verstaerkungsleiste unter dem Kulissenlappen absenken (Tasche, Boden Z_KUL - 0,4)
@@ -864,6 +868,7 @@ def _knick_aussen(teile, a_, b_):
     # Hebel: Nabe am Lager (Doppel-D fuer das M6-Ende der Welle), Griff nach unten Richtung Daumenleiste
     heb0 = unary_union([Point(0, 0).buffer(8.0), sbox(-4.5, -R_G, 4.5, 0), Point(0, -R_G).buffer(6.5)])
     heb = drehe(heb0.difference(zweiflach(M_WK / 2 + 0.02, SF_WK + 0.04)), th0)
+    FLACH["Registerhebel"] = (heb0.difference(zweiflach(M_WK / 2 + 0.02, SF_WK + 0.04)).difference(Point(0, -R_KN).buffer(1.25)), T_HEB, "Stahl")   # Knopf M3: Kernloch D2,5
     s_heb = platte(heb, *D_HEB)
     # Federdraht-Raste (Platzhalter): Draht D0,6 in einer Nut auf der Hebeloberseite unter dem Buegel, Rastkerben radial im Buegel
     nut_f = drehe(sbox(-0.35, -S_BG - 5.0, 0.35, -S_BG + 5.0), th0)
@@ -916,6 +921,8 @@ def _knick_aussen(teile, a_, b_):
         kur = unary_union([Point(0, 0).buffer(7.0), sbox(-3.2, 0, 3.2, R_SEG - 3.0), sek_])
     else: kur = unary_union([Point(0, 0).buffer(7.0), sbox(-3.2, min(0, rk_), 3.2, max(0, rk_)), Point(0, rk_).buffer(3.2)]
                       + ([Point(-E_KUG, rk_).buffer(4.0), Point(E_KUG, rk_).buffer(4.0), sbox(-E_KUG, rk_ - 4.0, E_KUG, rk_ + 4.0)] if KOPPEL else []))
+    FLACH["Register_Kurbel"] = (kur.difference(zweiflach(M_WK / 2 + 0.02, SF_WK + 0.04)).difference(
+        unary_union([Point(-E_KUG, rk_).buffer(1.25), Point(E_KUG, rk_).buffer(1.25)]) if KOPPEL else Polygon()), 2.0, "Stahl")   # Kugelbolzen M3: Kernloch D2,5
     kur = drehe(kur.difference(zweiflach(M_WK / 2 + 0.02, SF_WK + 0.04)), th0)
     s_kur = platte(kur, D_KUR, D_KUR + 2.0)
     kx_, ks_ = drehe(Point(0, rk_), th0).coords[0]
