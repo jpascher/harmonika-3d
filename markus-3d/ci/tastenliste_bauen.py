@@ -60,6 +60,16 @@ def wert(zeilen, schluessel):
         if m: return m.group(1).strip()
     return None
 
+# 08.12.2026 (Johann): Registermodell - Reihen cis / fis / H / E (vorher B / Es / As / Des), Werte von links (hohe Toene) nach rechts;
+# L und R (Tremolo, gleiche Tonhoehe) gleich lang = "platten", M (Einzelloch, Schieber A) = Oktave, kuerzer = "platten_M"
+REGISTER_PLATTEN = {
+    (1, ""):  [29, 31, 32, 35, 37, 39, 43, 45, 47, 49, 49, 37, 37],   (1, "M"): [20, 23, 26, 27, 29, 31, 35, 37, 39, 43, 45, 29, 29],
+    (2, ""):  [43, 49, 48, 47, 43, 40, 39, 36, 34, 32, 29, 27, 26][::-1],
+    (2, "M"): [35, 43, 40, 39, 35, 32, 31, 27, 26, 26, 22, 20, 19][::-1],
+    (3, ""):  [26, 26, 29, 31, 32, 35, 37, 40, 44, 45, 48, 49],       (3, "M"): [19, 19, 21, 22, 26, 27, 29, 32, 35, 37, 40, 43],
+    (4, ""):  [29, 23, 26, 27, 29, 32, 35, 37, 40, 43, 44, 47],       (4, "M"): [20, 19, 19, 22, 22, 26, 26, 29, 32, 35, 37, 39]}
+REGISTER_TOENE = {1: "cis", 2: "fis", 3: "H", 4: "E"}
+
 def lies_platten(text):
     """'R1: 32 33; R3: 27 29; R1 M: 22 23' -> {(1, ''): [32.0, 33.0], (3, ''): [27.0, 29.0], (1, 'M'): [22.0, 23.0]}"""
     erg = {}
@@ -137,6 +147,9 @@ def baue(instrument, griffstock, knoepfe, abstand, ziel, platten="", laenge="", 
     knoepfe, a = int(knoepfe), abstand_mm(abstand)
     pruefe(instrument, griffstock, knoepfe, a)
     eigene = lies_platten(platten)
+    register = instrument == "register"
+    if register:                                              # 08.12.2026 (Johann): Stimmung cis/fis/H/E, L+R Tremolo gleich lang, M = Oktave (kuerzer)
+        eigene = {**REGISTER_PLATTEN, **eigene}               # eigene Eingabe ueberschreibt je Reihe/Chor
     if instrument == "register": instrument = "markus"       # Registerschieber setzt erzeuge_ci.py (SCHIEBER=1) dazu
     if instrument == "strasser":
         k_ = 36 if int(knoepfe) == 36 else 33                  # 30.11.2026: auch 36 Knoepfe (Gehaeuse 320)
