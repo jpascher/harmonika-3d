@@ -11,6 +11,7 @@
 #   endform    : optional Endform des Griffstocks links/rechts: "" bzw. "gerade" (wie gezeichnet) | "ital" (geschwungen nach
 #                ital.df.dxf, wie beim Winkel-Griffstock mit anderer Endform) - 30.11.2026 fuer alle Griffstoecke ausser Strasser
 #   platten    : optional eigene Stimmplattenlaengen je Reihe, z. B. "R1: 32 33 34 ...; R3: 27 29 ..."
+#                08.12.2026: je Chor eigene Laengen (3-choerig, z. B. Oktavchor): "R1 M: 22 23 ..." (L, M oder R); ohne Buchstabe alle drei
 #                (genau so viele Werte wie die Reihe Klappen hat; nicht genannte Reihen bleiben wie gezeichnet)
 # Unzulaessige Kombinationen werden sofort mit einer klaren Meldung abgelehnt (pruefe()).
 # Grundlage sind die vorhandenen, geprueften Tastenlisten in diskant/disk; neu kombiniert werden nur Kopf (Griffstock,
@@ -60,16 +61,16 @@ def wert(zeilen, schluessel):
     return None
 
 def lies_platten(text):
-    """'R1: 32 33; R3: 27 29' -> {1: [32.0, 33.0], 3: [27.0, 29.0]}"""
+    """'R1: 32 33; R3: 27 29; R1 M: 22 23' -> {(1, ''): [32.0, 33.0], (3, ''): [27.0, 29.0], (1, 'M'): [22.0, 23.0]}"""
     erg = {}
     for teil in re.split(r"[;\n]", text or ""):
         teil = teil.strip()
         if not teil: continue
-        m = re.match(r"^[Rr](?:eihe)?\s*(\d)\s*[:=]\s*(.+)$", teil)
-        if not m: raise SystemExit(f"Plattenlaengen: '{teil}' nicht verstanden - Form 'R1: 32 33 34 ...; R2: ...'")
-        try: werte = [float(v.replace(",", ".")) for v in m.group(2).split()]
+        m = re.match(r"^[Rr](?:eihe)?\s*(\d)\s*([LMRlmr]?)\s*[:=]\s*(.+)$", teil)
+        if not m: raise SystemExit(f"Plattenlaengen: '{teil}' nicht verstanden - Form 'R1: 32 33 34 ...; R2: ...' bzw. je Chor 'R1 M: ...'")
+        try: werte = [float(v.replace(",", ".")) for v in m.group(3).split()]
         except ValueError: raise SystemExit(f"Plattenlaengen Reihe {m.group(1)}: nur Zahlen in mm, getrennt durch Leerzeichen")
-        erg[int(m.group(1))] = werte
+        erg[(int(m.group(1)), m.group(2).upper())] = werte
     return erg
 
 def abstand_mm(wert_):
@@ -173,7 +174,8 @@ def baue(instrument, griffstock, knoepfe, abstand, ziel, platten="", laenge="", 
         hinweise.append(f"{instrument.capitalize()} {griffstock} mit {a} mm Knopfabstand ist neu (noch nicht angesehen) - Protokoll und Bild pruefen.")
     if eigene:                                                # eigene Plattenlaengen einsetzen
         kopf_, reihen_ = teile(zeilen)
-        for nr, werte in eigene.items():
+        for (nr, chor), werte in sorted(eigene.items()):
+            if chor and instrument not in ("markus",): raise SystemExit("Plattenlaengen je Chor (L/M/R) gibt es nur beim 3-choerigen Diskant")
             if nr not in reihen_: raise SystemExit(f"Plattenlaengen: Reihe {nr} gibt es bei {name} nicht (Reihen {', '.join(map(str, sorted(reihen_)))})")
             alt = (wert(reihen_[nr], "platten") or "").split()
             if len(werte) != len(alt):
@@ -181,9 +183,17 @@ def baue(instrument, griffstock, knoepfe, abstand, ziel, platten="", laenge="", 
                                  f"(gezeichnet: {' '.join(alt)})")
             schlecht = [v for v in werte if not PLATTE_MIN <= v <= PLATTE_MAX]
             if schlecht: raise SystemExit(f"Plattenlaengen Reihe {nr}: {schlecht} ausserhalb {PLATTE_MIN:g}-{PLATTE_MAX:g} mm")
-            reihen_[nr] = [(f"platten   = {' '.join(f'{v:g}' for v in werte)}   # eigene Eingabe" if re.match(r"^\s*platten\s*=", z) else z)
-                           for z in reihen_[nr]]
-            hinweise.append(f"Reihe {nr}: eigene Plattenlaengen {' '.join(f'{v:g}' for v in werte)}")
+            if chor:                                           # 08.12.: eigene Zeile platten_L/M/R nach der platten-Zeile
+                neu_ = []
+                for z in reihen_[nr]:
+                    if re.match(rf"^\s*platten_{chor}\s*=", z, re.I): continue
+                    neu_.append(z)
+                    if re.match(r"^\s*platten\s*=", z): neu_.append(f"platten_{chor} = {' '.join(f'{v:g}' for v in werte)}   # eigene Eingabe Chor {chor}")
+                reihen_[nr] = neu_
+            else:
+                reihen_[nr] = [(f"platten   = {' '.join(f'{v:g}' for v in werte)}   # eigene Eingabe" if re.match(r"^\s*platten\s*=", z) else z)
+                               for z in reihen_[nr]]
+            hinweise.append(f"Reihe {nr}{' Chor ' + chor if chor else ''}: eigene Plattenlaengen {' '.join(f'{v:g}' for v in werte)}")
         zeilen = kopf_ + [z for nr in sorted(reihen_) for z in reihen_[nr]]
     endform = (endform or "").strip().lower()
     if endform not in ("", "gerade", "ital"): raise SystemExit(f"Endform '{endform}' unbekannt (gerade oder ital)")

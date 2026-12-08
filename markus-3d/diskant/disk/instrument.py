@@ -25,7 +25,10 @@ Format der Tastenliste (Kommentare mit #):
     klappe_y   = 169.66         # Reihenmitte der Klappen (Zickzack +-2)
     erste      = unten          # erste Klappe unten/oben (3-choerig: Bodenlage *U4 = unten)
     kammer     = h              # Seite der ersten Kammer (3-choerig)
-    platten    = 32 33 34 ...   # eine Plattenlaenge je Klappe (von links) -> Anzahl Klappen
+    platten    = 32 33 34 ...   # eine Plattenlaenge je Klappe (von links) -> Anzahl Klappen; gilt fuer alle drei Choere
+    platten_L  = ...            # optional (3-choerig, 08.12.2026): eigene Laengen fuer einen Chor, z. B. Oktavchor kuerzer;
+    platten_M  = ...            #   L = Kammer/Loch links (kleines X), M = Mitte (Einzelloch), R = rechts; je Klappe ein Wert,
+    platten_R  = ...            #   fehlt die Zeile, gilt "platten"
     knopf_versatz = 10          # optional: Knopf samt Knopfschenkel seitlich (+X) versetzt, Hebel Z-gekroepft
     extra      = 4              # optional: erster Knopf dieser Reihe treibt die erste Klappe von Reihe 4
     knopf_ab   = 2              # optional: erster benutzter Knopfplatz (1 = erster)
@@ -74,8 +77,8 @@ def lies(pfad):
             reihe = int(m.group(1)); inst["reihen"][reihe] = {}; continue
         k, v = [s.strip() for s in z.split("=", 1)]
         ziel = inst if reihe is None else inst["reihen"][reihe]
-        if k == "platten":
-            ziel[k] = [float(x) for x in v.replace(",", " ").split()]
+        if k == "platten" or re.fullmatch(r"platten_[LMRlmr]", k):   # 08.12.: auch je Chor
+            ziel[k if k == "platten" else "platten_" + k[-1].upper()] = [float(x) for x in v.replace(",", " ").split()]
         else:
             try: ziel[k] = float(v)
             except ValueError: ziel[k] = v
@@ -112,17 +115,20 @@ def erzeuge(inst):
         unten = str(R.get("erste", "unten")) == "unten"
         seite = str(R.get("kammer", "h"))
         kl, lo, ka = [], [], []
+        chor_L = {c: R.get("platten_" + c, R["platten"]) for c in "LMR"}   # 08.12.: Plattenlaenge je Chor (Standard alle gleich)
+        for c, w in chor_L.items():
+            if len(w) != n: raise ValueError(f"Reihe {r}: platten_{c} hat {len(w)} Werte, die Reihe hat {n} Klappen")
         for i in range(n):
             x = R["klappe_x0"] + i * T
             L = R["platten"][i]
             if ch == 3:
                 lage = "unten" if (i % 2 == 0) == unten else "oben"
                 y = R["klappe_y"] + (-ZICK if lage == "unten" else ZICK)
-                kl.append({"x": x, "y": y, "lage": lage, "L": L})
+                kl.append({"x": x, "y": y, "lage": lage, "L": max(chor_L[c][i] for c in "LMR")})
                 lo += [(x + a, y + b) for a, b in loch3[lage]]
                 for j, d in enumerate((-kammer3, 0.0, kammer3)):
                     s = seite if (3 * i + j) % 2 == 0 else ("v" if seite == "h" else "h")
-                    ka.append({"x": x + d, "seite": s, "L": L, "klappe": i})
+                    ka.append({"x": x + d, "seite": s, "L": chor_L["LMR"[j]][i], "klappe": i, "chor": "LMR"[j]})
             else:
                 y = R["klappe_y"]
                 kl.append({"x": x, "y": y, "lage": "-", "L": L})

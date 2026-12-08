@@ -62,7 +62,7 @@ def pruefe(w):
     if a["teil"] == "bass" and a["breite"] and float(a["breite"]) < BMIN[a["bass_variante"]] - 0.01:
       raise ValueError(f"Gehäusebreite {a['breite']} mm: beim Bass {a['bass_variante']} geht schmäler nur bis {BMIN[a['bass_variante']]:g} mm, "
                        "ohne Stimmplatten, Kammern oder Mechanik zu beschneiden")
-    if not re.fullmatch(r"[Rr0-9:;,.\s]{0,600}", a["platten"]): raise ValueError("Stimmplattenlängen: nur R, Ziffern, Doppelpunkt, Strichpunkt, Komma, Punkt")
+    if not re.fullmatch(r"[RrLlMm0-9:;,.\s]{0,1200}", a["platten"]): raise ValueError("Stimmplattenlängen: nur R (bzw. R1 L/M/R je Chor), Ziffern, Doppelpunkt, Strichpunkt, Komma, Punkt")
     if not re.fullmatch(r"[0-9.=A-Za-z,;\s]{0,800}", a["belegung"]): raise ValueError("Belegung: nur die Kurzform '1.1=V077, 1.2=BL152, ...'")
     a["platten"] = " ".join(a["platten"].split()); a["belegung"] = " ".join(a["belegung"].split())
     sys.path.insert(0, HIER); sys.path.insert(0, os.path.join(M3D, "bass"))

@@ -76,7 +76,7 @@ body:
     id: platten
     attributes:
       label: "Diskant: Stimmplattenlängen"
-      description: Leer = wie gezeichnet. Form R1 32 33 34 ...; R2 ... (je Reihe so viele Werte wie Klappen)
+      description: "Leer = wie gezeichnet. Form R1: 32 33 34 ...; R2: ... (je Reihe so viele Werte wie Klappen, gilt für alle drei Chöre). Ein Chor eigene Längen (z. B. Oktavchor kürzer): R1 M: 22 23 ... – L = links, M = Mitte (Einzelloch), R = rechts"
       placeholder: "R1: 32 33 34 37 40 43 45 47 48 49 49 40 40"
   - type: dropdown
     id: vorschau
