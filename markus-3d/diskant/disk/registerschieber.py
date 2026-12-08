@@ -155,3 +155,39 @@ def teile(INSTR, z0, xw0, xw1, _box=None):
     f = pruefe(INSTR)
     print("   Registerschieber Pruefung:", "alle 6 Register in allen Stimmstoecken sauber, Wege frei" if not f else "FEHLER " + "; ".join(f))
     return out
+
+R_FR = 0.75                       # 08.12. (Johann): Fraeser 1,5 mm -> Freistiche in den Innenecken
+
+
+def freistiche(P, r=R_FR):
+    """Freistiche (Dogbones) in allen Innenecken, damit der 1,5-mm-Fraeser die Ecken frei schneidet und sich
+    A- und B-Schieber an den Zahnwurzeln nicht beruehren (ohne Freistiche kollidieren sie in -MR, L-R und auf den Wegen)."""
+    import math
+    from shapely.geometry import LineString
+    from shapely.geometry.polygon import orient
+    P = orient(P.simplify(0.001), 1.0); c = list(P.exterior.coords)[:-1]; n = len(c); cuts = []
+    for i in range(n):
+        p0, p1, p2 = c[i - 1], c[i], c[(i + 1) % n]
+        if (p1[0] - p0[0]) * (p2[1] - p1[1]) - (p1[1] - p0[1]) * (p2[0] - p1[0]) < -1e-9:   # Innenecke
+            u1 = (p0[0] - p1[0], p0[1] - p1[1]); u2 = (p2[0] - p1[0], p2[1] - p1[1])
+            l1, l2 = math.hypot(*u1), math.hypot(*u2); u1 = (u1[0] / l1, u1[1] / l1); u2 = (u2[0] / l2, u2[1] / l2)
+            b = (u1[0] + u2[0], u1[1] + u2[1]); lb = math.hypot(*b); b = (b[0] / lb, b[1] / lb)
+            half = math.acos(max(-1.0, min(1.0, u1[0] * u2[0] + u1[1] * u2[1]))) / 2
+            cuts.append(LineString([(p1[0] + b[0] * r, p1[1] + b[1] * r),
+                                    (p1[0] + b[0] * r / math.sin(half), p1[1] + b[1] * r / math.sin(half))]).buffer(r))
+    return P.difference(unary_union(cuts))
+
+
+def flach(INSTR):
+    """08.12.: Flachteile fuer die Fraesdaten (FR4 0,6): [(Name, Polygon mit Freistichen)] in Zeichnungslage."""
+    return [(f"Registerschieber_{nm}_{s['reihe']}", freistiche(P)) for s, Ap, Bp, sa, sb in umrisse(INSTR) for nm, P in (("A", Ap), ("B", Bp))]
+
+
+def pruefe_gefraest(INSTR, r=R_FR):
+    """Pruefung wie pruefe(), aber mit den gefraesten Umrissen (Freistiche, Innenecken mit Fraeserradius)."""
+    global umrisse
+    alt = umrisse
+    def gef(P): return freistiche(P, r).buffer(r, join_style=1).buffer(-r, join_style=1)
+    umrisse = lambda I_: [(s, gef(Ap), gef(Bp), sa, sb) for s, Ap, Bp, sa, sb in alt(I_)]
+    try: return pruefe(INSTR)
+    finally: umrisse = alt
