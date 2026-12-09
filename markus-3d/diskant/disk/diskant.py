@@ -343,14 +343,16 @@ def fraes_aufgeklappt(reihe, ton, koerper, seiten_info, yc, A, zb, phi, dx, ordn
     for lay, fl_ in bretter:
         bb = fl_.BoundingBox()
         print(f"   Fraesen {reihe} {lay}: X {bb.xmin:.1f}..{bb.xmax:.1f} Y {bb.ymin:.1f}..{bb.ymax:.1f} Z {bb.zmin:.1f}..{bb.zmax:.1f} gueltig {fl_.isValid()}")
-    keil_ = lok
-    for seite, aussen_y, innen, felder in seiten_info:
-        # Brettbereich im Stocksystem: Schicht 10 mm hinter der Aussenflaeche
-        sch = box(-50, 450, -1, 200, 0, 10.0).rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 90)
-        if innen == 1: sch = sch.mirror("XZ")
-        sch = sch.rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), -innen * phi).translate(cq.Vector(0, aussen_y, 0))
-        sch = sch.intersect(box(-50, 450, 0 if aussen_y > 0 else -60, 60 if aussen_y > 0 else 0, -50, 200))
-        keil_ = keil_.cut(sch)
+    # 09.12.2026 (Johann): Keil = Aufdoppelung unter der tieferen Stockseite Richtung Sohle (durch das Schraegstellen des Stocks),
+    # Kanzellen durchgehend, Kanzellenmasse aussen wie am Stock. Je Reihe verschieden (Neigung), bei Neigung 0 keiner.
+    # Fraeslage: Klebeflaeche (Stockunterkante) unten, Schraege (Sohlenseite) oben, auf den Nullpunkt gelegt.
+    keil_ = lok.intersect(box(-50, 450, -60, 60, -30, 0))
+    if keil_.Volume() > 1.0:
+        kf = keil_.rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 180); kb_ = kf.BoundingBox()
+        kf = kf.translate(cq.Vector(-kb_.xmin, -kb_.ymin, -kb_.zmin))
+        cq.exporters.export(kf, os.path.join(ordner, f"Keil_{reihe}_{ton}.step"))
+    else:
+        keil_ = None
     if MS > 0:
         xs_ = [fl_.BoundingBox() for _, fl_ in bretter]
         x0_, x1_ = min(b_.xmin for b_ in xs_), max(b_.xmax for b_ in xs_)
@@ -360,10 +362,11 @@ def fraes_aufgeklappt(reihe, ton, koerper, seiten_info, yc, A, zb, phi, dx, ordn
     a_ = cq.Assembly(name=f"Stimmstock_{reihe}_{ton}_fraesen")
     for lay, fl_ in bretter:
         a_.add(cq.Workplane().add(fl_), name=f"{lay}_{reihe}", color=cq.Color(0.85, 0.65, 0.45))
-    a_.add(cq.Workplane().add(keil_.translate(cq.Vector(0, 0, -80))), name=f"Keil_{reihe}", color=cq.Color(0.7, 0.5, 0.3))
+    if keil_ is not None:
+        a_.add(cq.Workplane().add(keil_.translate(cq.Vector(0, 0, -80))), name=f"Keil_{reihe}", color=cq.Color(0.7, 0.5, 0.3))
     a_.export(os.path.join(ordner, f"Stimmstock_{reihe}_{ton}_fraesen.step"))
     doc.saveas(os.path.join(ordner, f"Stimmstock_{reihe}_{ton}_fraesen.dxf"))
-    print(f"   Keil {reihe}: Volumen {keil_.Volume():.0f} mm3")
+    print(f"   Keil {reihe}: " + (f"Aufdoppelung {keil_.Volume():.0f} mm3, Hoehe aussen {keil_.BoundingBox().zlen:.2f}" if keil_ is not None else "keiner (Neigung 0)"))
 
 def kammern(m):
     """Plattenfelder nach Layer: Vorder* -> vorne, R*ck* -> hinten; Rechtecke ~15 breit, Hoehe = Plattenlaenge."""

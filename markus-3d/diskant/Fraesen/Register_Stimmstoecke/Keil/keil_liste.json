@@ -5,41 +5,34 @@
    "step": "Keil_R1_cis.step",
    "reihe": 1,
    "ton": "cis",
+   "neigung": 5.2,
    "x": 324.0,
-   "y": 47.85,
-   "dicke": 3.99,
-   "schraege_grad": 4.77
-  },
-  {
-   "name": "Keil_R2_fis",
-   "step": "Keil_R2_fis.step",
-   "reihe": 2,
-   "ton": "fis",
-   "x": 324.0,
-   "y": 47.83,
-   "dicke": 3.98,
-   "schraege_grad": 4.77
+   "y": 12.05,
+   "dicke": 1.1,
+   "schraege_grad": 5.2
   },
   {
    "name": "Keil_R3_H",
    "step": "Keil_R3_H.step",
    "reihe": 3,
    "ton": "H",
+   "neigung": -6.2,
    "x": 300.0,
-   "y": 48.05,
-   "dicke": 3.96,
-   "schraege_grad": 4.77
+   "y": 12.02,
+   "dicke": 1.31,
+   "schraege_grad": 6.2
   },
   {
    "name": "Keil_R4_E",
    "step": "Keil_R4_E.step",
    "reihe": 4,
    "ton": "E",
+   "neigung": -12.3,
    "x": 300.0,
-   "y": 48.27,
-   "dicke": 3.94,
-   "schraege_grad": 4.77
+   "y": 12.08,
+   "dicke": 2.63,
+   "schraege_grad": 12.3
   }
  ],
- "hinweis": "Keil flach auf einer Seitenflaeche, Schraege oben; Aussenkontur nicht fraesen, T2,5"
+ "hinweis": "Aufdoppelung (Keil) unter der tieferen Stockseite Richtung Sohle; Klebeflaeche unten, Schraege oben; Kanzellen durch; Aussenkontur nicht fraesen, T2,5"
 }

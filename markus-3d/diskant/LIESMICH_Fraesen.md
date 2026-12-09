@@ -10,7 +10,7 @@ Alles entsteht aus der Tastenliste (`tastenliste_marie.txt`, `tastenliste_markus
 
 ## Stimmstöcke (`Stimmstoecke\`)
 
-Je Reihe ein STEP und ein DXF des Stimmstocks in Fräslage: Vorder- und Rückseite flach aufgeklappt, Außenfläche oben (Z = 0), Kammern nach unten, Keil als eigenes Teil. Kammerbreite, -tiefe und Abstufung folgen Jakobs Regeln aus der Plattenlänge; die DXF hat je Frästiefe einen Layer. In Fusion entstehen je Stock zwei Setups (Vorder- und Rückseite) mit je zwei adaptiven Bearbeitungen nach Jakobs Vorlage, 2,5-mm-Schaftfräser; die Außenkontur wird nicht gefräst (Grenze = Außenkontur der Bodenfläche, Werkzeug außerhalb, Rohteil seitlich 0 mm).
+Je Reihe ein STEP und ein DXF des Stimmstocks in Fräslage: Vorder- und Rückseite flach aufgeklappt, Außenfläche oben (Z = 0), Kammern nach unten. Der Keil ist die Aufdoppelung unter der tieferen Stockseite Richtung Sohle, die durch das Schrägstellen des Stocks nötig wird: je Reihe verschieden (bei Neigung 0 keiner), Kanzellen durchgehend mit den Außenmaßen des Stocks, als eigene STEP-Datei `Keil_<Reihe>_<Ton>.step` in Fräslage (Klebefläche unten, Schräge oben). Kammerbreite, -tiefe und Abstufung folgen Jakobs Regeln aus der Plattenlänge; die DXF hat je Frästiefe einen Layer. In Fusion entstehen je Stock zwei Setups (Vorder- und Rückseite) mit je zwei adaptiven Bearbeitungen nach Jakobs Vorlage, 2,5-mm-Schaftfräser; die Außenkontur wird nicht gefräst (Grenze = Außenkontur der Bodenfläche, Werkzeug außerhalb, Rohteil seitlich 0 mm).
 
 ## Griffstock (`Griffstock\`)
 
@@ -36,7 +36,7 @@ Für das Diskantteil mit Registerschiebern (Markus 50, cis/fis/H/E) liegen die F
 
 `Register_Sohlen` (Modus `sohlen`) sind die vier Stimmstocksohlen, Holz 3 mm: gefräst werden nur die Öffnungen und die Außenkontur mit T15, keine Vertiefung (Johann 09.12.). `Register_Boden` (Modus `boden`) ist der Diskantboden, Holz 4 mm, Innenseite oben: T25 räumt die beiden Schieberausnehmungen aus (1,2 tief), T12 (Bohrer 1,2) bohrt die acht Sacklöcher, T15 fräst die Führungsnuten (1,45 tief), die Sacklöcher D3 (2 tief), die 150 Ventilöffnungen mit den Bohrungen und die Außenkontur. Die schräge runde Mulde und die Schräge am Griffstockrand (X ≈ 180–195) sind nicht 2,5D und werden von Hand nachgearbeitet. Die STEP-Dateien für Boden und Sohlen erzeugt `fusion_POM_Fraesen/sohlen_boden_export.py` aus dem Modell-STEP, die für Bleche und Schieber `bleche_export.py` und `schieber_export.py`.
 
-Die Stimmstöcke selbst werden wie oben beschrieben aufgeklappt gefräst; ein Versuch, sie als ganzen Stock schräg im Schraubstock zu fräsen, wurde am 09.12. verworfen.
+Die Stimmstöcke selbst werden wie oben beschrieben aufgeklappt gefräst (Modus `stimmstock_cam`, je Stock und Seite ein Setup nach Jakobs Vorlage, T2,5, Außenkontur nicht); ein Versuch, sie als ganzen Stock schräg im Schraubstock zu fräsen, wurde am 09.12. verworfen. Die Keile (Aufdoppelungen) rechnet der Modus `keil` allein oder `stimmstock_cam` mit: 3D adaptiv schruppen, Schräge parallel schlichten, Kanzellen durch, T2,5. Beim Registermodell haben cis (1,1 mm außen), H (1,3 mm) und E (2,6 mm) einen Keil, fis steht waagrecht und braucht keinen.
 
 ## Bekannte offene Punkte
 
