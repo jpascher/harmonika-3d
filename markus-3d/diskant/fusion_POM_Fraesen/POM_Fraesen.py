@@ -525,7 +525,97 @@ def _st_neu(app, ui):
                     cc = op.parameters.itemByName("machiningBoundarySel").value; sels = cc.getCurveSelections(); sels.clear()
                     ch = sels.createNewChainSelection(); ch.inputGeometry = rand; cc.applyCurveSelections(sels)
                 except: log.append("  %s %s Op %d: %s" % (kurz, seite, k + 1, traceback.format_exc().splitlines()[-1]))
+    # 09.12. 13:57 (Johann): Keil mitberechnen - flach auf einer Seitenflaeche, Schraege oben, Aussenkontur nicht fraesen, T2,5
+    kl_ = os.path.join(BL_ORDNER, "Keil", "keil_liste.json")
+    if os.path.exists(kl_):
+        KL = json.load(open(kl_, encoding="utf-8"))
+        ui.workspaces.itemById("FusionSolidEnvironment").activate(); adsk.doEvents()
+        keile = []
+        for i, T in enumerate(KL["teile"]):
+            occ = root.occurrences.addNewComponent(adsk.core.Matrix3D.create()); occ.component.name = T["name"]
+            im.importToTarget(im.createSTEPImportOptions(os.path.join(BL_ORDNER, "Keil", T["step"])), occ.component)
+            m = adsk.core.Matrix3D.create(); m.translation = adsk.core.Vector3D.create(45.0, -7.0 * i, 0); occ.transform2 = m
+            if des.designType == adsk.fusion.DesignTypes.ParametricDesignType and des.snapshots.hasPendingSnapshot: des.snapshots.add()
+            keile.append((T, occ))
+        ui.workspaces.itemById("CAMEnvironment").activate(); adsk.doEvents()
+        for T, occ in keile:
+            bodies = [b for b, cn, on in _alle(occ)]
+            si = cam.setups.createInput(adsk.cam.OperationTypes.MillingOperation); si.models = bodies
+            si.name = "Keil %s" % T["name"].replace("Keil_", ""); s = cam.setups.add(si)
+            for n, e in spar.items(): _p(s.parameters, n, e)
+            for n, e in (("job_stockMode", "'default'"), ("job_stockOffsetMode", "'simple'"), ("job_stockOffsetSides", "0 mm"),
+                         ("job_stockOffsetTop", "0 mm"), ("job_stockOffsetBottom", "0 mm")): _p(s.parameters, n, e)
+            _nullpunkt(s, bodies)
+            k = T["name"].replace("Keil_", "") + "_Keil"
+            try:
+                op = _op(s, "adaptive", "%s | 1 Schruppen 3D adaptiv (0,2 Aufmass)" % k, t25,
+                         {"maximumStepdown": "1.5 mm", "useStockToLeave": "true", "stockToLeave": "0.2 mm"})
+                for n, e in feeds.items(): _p(op.parameters, n, e)
+            except: log.append("  %s Schruppen: %s" % (k, traceback.format_exc().splitlines()[-1]))
+            try:
+                op = _op(s, "parallel", "%s | 2 Schraege schlichten (parallel, 0,3 Zeilen)" % k, t25,
+                         {"stepover": "0.3 mm", "useStockToLeave": "false"})
+                for n, e in feeds.items(): _p(op.parameters, n, e)
+            except: log.append("  %s Schlichten: %s" % (k, traceback.format_exc().splitlines()[-1]))
+            log.append("%s: %.0f x %.1f, %.2f dick, Schraege %.2f Grad" % (s.name, T["x"], T["y"], T["dicke"], T["schraege_grad"]))
     log.append("Stimmstoecke: %d Setups angelegt" % cam.setups.count)
+    return doc
+
+def _keil_neu(app, ui):
+    # 09.12.2026 14:00 (Johann): nur die Keile als eigenes Dokument (falls die Stimmstoecke schon ohne Keil gerechnet sind)
+    df = None
+    for j in range(app.data.dataProjects.count):
+        df = _suche(app.data.dataProjects.item(j).rootFolder, VORBILD)
+        if df: break
+    vdoc = app.documents.open(df, True); adsk.doEvents()
+    vcam = adsk.cam.CAM.cast(vdoc.products.itemByProductType("CAMProductType")); vs = vcam.setups.item(0)
+    spar = {n: vs.parameters.itemByName(n).expression for n in SETUP_PAR}
+    o0 = vs.allOperations.item(0); wj = o0.tool.toJson()
+    feeds = {n: o0.parameters.itemByName(n).expression for n in ("tool_spindleSpeed", "tool_feedCutting", "tool_feedPlunge", "tool_feedEntry", "tool_feedExit", "tool_feedRamp")}
+    vdoc.close(False); adsk.doEvents()
+    doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType); doc.activate(); adsk.doEvents()
+    des = adsk.fusion.Design.cast(doc.products.itemByProductType("DesignProductType")); root = des.rootComponent; im = app.importManager
+    ui.workspaces.itemById("CAMEnvironment").activate(); adsk.doEvents()
+    cam = adsk.cam.CAM.cast(doc.products.itemByProductType("CAMProductType"))
+    t25 = _werkzeug(wj, WZ["2.5"])
+    def _alle(o):
+        r_ = [(b, o.component.name, o.name) for b in o.bRepBodies]
+        for c in o.childOccurrences: r_ += _alle(c)
+        return r_
+    # 09.12. 13:57 (Johann): Keil mitberechnen - flach auf einer Seitenflaeche, Schraege oben, Aussenkontur nicht fraesen, T2,5
+    kl_ = os.path.join(BL_ORDNER, "Keil", "keil_liste.json")
+    if os.path.exists(kl_):
+        KL = json.load(open(kl_, encoding="utf-8"))
+        ui.workspaces.itemById("FusionSolidEnvironment").activate(); adsk.doEvents()
+        keile = []
+        for i, T in enumerate(KL["teile"]):
+            occ = root.occurrences.addNewComponent(adsk.core.Matrix3D.create()); occ.component.name = T["name"]
+            im.importToTarget(im.createSTEPImportOptions(os.path.join(BL_ORDNER, "Keil", T["step"])), occ.component)
+            m = adsk.core.Matrix3D.create(); m.translation = adsk.core.Vector3D.create(45.0, -7.0 * i, 0); occ.transform2 = m
+            if des.designType == adsk.fusion.DesignTypes.ParametricDesignType and des.snapshots.hasPendingSnapshot: des.snapshots.add()
+            keile.append((T, occ))
+        ui.workspaces.itemById("CAMEnvironment").activate(); adsk.doEvents()
+        for T, occ in keile:
+            bodies = [b for b, cn, on in _alle(occ)]
+            si = cam.setups.createInput(adsk.cam.OperationTypes.MillingOperation); si.models = bodies
+            si.name = "Keil %s" % T["name"].replace("Keil_", ""); s = cam.setups.add(si)
+            for n, e in spar.items(): _p(s.parameters, n, e)
+            for n, e in (("job_stockMode", "'default'"), ("job_stockOffsetMode", "'simple'"), ("job_stockOffsetSides", "0 mm"),
+                         ("job_stockOffsetTop", "0 mm"), ("job_stockOffsetBottom", "0 mm")): _p(s.parameters, n, e)
+            _nullpunkt(s, bodies)
+            k = T["name"].replace("Keil_", "") + "_Keil"
+            try:
+                op = _op(s, "adaptive", "%s | 1 Schruppen 3D adaptiv (0,2 Aufmass)" % k, t25,
+                         {"maximumStepdown": "1.5 mm", "useStockToLeave": "true", "stockToLeave": "0.2 mm"})
+                for n, e in feeds.items(): _p(op.parameters, n, e)
+            except: log.append("  %s Schruppen: %s" % (k, traceback.format_exc().splitlines()[-1]))
+            try:
+                op = _op(s, "parallel", "%s | 2 Schraege schlichten (parallel, 0,3 Zeilen)" % k, t25,
+                         {"stepover": "0.3 mm", "useStockToLeave": "false"})
+                for n, e in feeds.items(): _p(op.parameters, n, e)
+            except: log.append("  %s Schlichten: %s" % (k, traceback.format_exc().splitlines()[-1]))
+            log.append("%s: %.0f x %.1f, %.2f dick, Schraege %.2f Grad" % (s.name, T["x"], T["y"], T["dicke"], T["schraege_grad"]))
+    log.append("Keile: %d Setups angelegt" % cam.setups.count)
     return doc
 
 def _boden_neu(app, ui):
@@ -714,6 +804,11 @@ def run(context):
             BL_DOC = "Stimmstoecke_Register_Fraesen_09-12"; BL_BESCHR = "Stimmstoecke cis/fis/H/E aufgeklappt, je Seite ein Setup wie Jakob, T2,5, Aussenkontur nicht gefraest"
             doc = _st_neu(app, ui); _bl_post(app, doc)
             open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Stimmstoecke fertig: " + LOG); return
+        if modus == "keil":   # 09.12. 14:00 (Johann): Keile allein (flach, Schraege oben, T2,5, Aussenkontur nicht)
+            BL_ORDNER = "C:\\ACAD-DWG\\0-Markus-3D\\Registerschieber\\Stimmstoecke_09-12\\"; BL_WZ = "2.5"
+            BL_DOC = "Keile_Register_Fraesen_09-12"; BL_BESCHR = "Keile der Stimmstoecke cis/fis/H/E, flach, Schraege oben, T2,5"
+            doc = _keil_neu(app, ui); _bl_post(app, doc)
+            open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Keile fertig: " + LOG); return
         if modus == "aufraeumen":   # 09.12. 13:10 (Johann): aeltere Fraesdokumente weg, damit Fusion (max. 10 bearbeitbar) wieder speichern laesst
             alle = []
             def _alle(fo, pr, t=0):

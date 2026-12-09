@@ -1,0 +1,45 @@
+{
+ "teile": [
+  {
+   "name": "Keil_R1_cis",
+   "step": "Keil_R1_cis.step",
+   "reihe": 1,
+   "ton": "cis",
+   "x": 324.0,
+   "y": 47.85,
+   "dicke": 3.99,
+   "schraege_grad": 4.77
+  },
+  {
+   "name": "Keil_R2_fis",
+   "step": "Keil_R2_fis.step",
+   "reihe": 2,
+   "ton": "fis",
+   "x": 324.0,
+   "y": 47.83,
+   "dicke": 3.98,
+   "schraege_grad": 4.77
+  },
+  {
+   "name": "Keil_R3_H",
+   "step": "Keil_R3_H.step",
+   "reihe": 3,
+   "ton": "H",
+   "x": 300.0,
+   "y": 48.05,
+   "dicke": 3.96,
+   "schraege_grad": 4.77
+  },
+  {
+   "name": "Keil_R4_E",
+   "step": "Keil_R4_E.step",
+   "reihe": 4,
+   "ton": "E",
+   "x": 300.0,
+   "y": 48.27,
+   "dicke": 3.94,
+   "schraege_grad": 4.77
+  }
+ ],
+ "hinweis": "Keil flach auf einer Seitenflaeche, Schraege oben; Aussenkontur nicht fraesen, T2,5"
+}
