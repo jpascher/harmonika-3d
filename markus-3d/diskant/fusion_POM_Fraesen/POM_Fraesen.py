@@ -325,6 +325,7 @@ def _info(app):
 BL_ORDNER = "C:\\ACAD-DWG\\0-Markus-3D\\Fraesen\\Register_Bleche\\"
 BL_WZ, BL_DOC = "2", "Register_Bleche_Fraesen_03-12"   # 08.12.: Modus schieber setzt 1,5-mm-Fraeser und eigenes Dokument
 BL_BESCHR = "Blechteile Registermechanik (Kulissen, Winkelhebel, Leisten, Hebel, Kurbel, Fuehrungsbuegel), alles T2"
+BL_MAXZEIT = 1800                                   # 09.12.: Stimmstoecke (adaptiv) duerfen laenger rechnen
 BL_ABSTAND, BL_RAND = 6.0, 3.0                     # Teil-Abstand (2 Fraeser + 2 mm Steg), Rohteilrand
 BL_DATEN = {"Holz": dict(n=12000, f=600, fz=150, ap=1.5), "FR4": dict(n=12000, f=300, fz=60, ap=0.3), "Messing": dict(n=12000, f=200, fz=60, ap=0.3), "Alu": dict(n=12000, f=250, fz=80, ap=0.4),
             "Stahl": dict(n=8000, f=60, fz=20, ap=0.1)}
@@ -448,53 +449,82 @@ def _bl_neu(app, ui):
     return doc
 
 def _st_neu(app, ui):
-    # 09.12.2026 (Johann): Stimmstoecke als ganzer Stock (Rohteil schon auf Keil), je Seite ein Setup im verstellbaren Schraubstock;
-    # die Teile kommen schon so gedreht, dass die bearbeitete Seitenflaeche oben waagrecht liegt; Taschen (Abstufungen + Kammern) mit T2,5
-    L = json.load(open(BL_ORDNER + "stimmstock_liste.json", encoding="utf-8"))
-    spar, wj = _jakob(app)
+    # 09.12.2026 13:42 (Johann): Stimmstoecke wie bisher aufgeklappt (Vorder-/Rueckseite flach, Aussenflaeche oben),
+    # Aussenkontur NICHT fraesen, 2,5-mm-Fraeser. Arbeitsgaenge und Schnittdaten wie Jakobs Vorlage (je Seite 2x adaptiv,
+    # Grenze = Aussenkontur der Bodenflaeche, Werkzeug ausserhalb, Rohteil seitlich 0). Je Stock und Seite ein Setup und eine NC-Datei.
+    import glob as _gl
+    TON = {"1": "cis", "2": "fis", "3": "H", "4": "E"}
+    df = None
+    for j in range(app.data.dataProjects.count):
+        df = _suche(app.data.dataProjects.item(j).rootFolder, VORBILD)
+        if df: break
+    vdoc = app.documents.open(df, True); adsk.doEvents()
+    vcam = adsk.cam.CAM.cast(vdoc.products.itemByProductType("CAMProductType")); vs = vcam.setups.item(0)
+    spar = {n: vs.parameters.itemByName(n).expression for n in SETUP_PAR}
+    SKIP = ("stock", "surface", "connectionMove", "milling_connection", "machiningBoundary", "restMaterial", "view_",
+            "tool_", "holder_", "operation_", "boundary", "useSilhouette", "silhouette", "minimumSilhouette")
+    opar = []
+    for i in range(vs.allOperations.count):
+        o = vs.allOperations.item(i); d = {}
+        for k in range(o.parameters.count):
+            q = o.parameters.item(k)
+            if q.name.startswith(SKIP): continue
+            try:
+                if q.isEditable: d[q.name] = q.expression
+            except: pass
+        opar.append((o.strategy, d))
+    o0 = vs.allOperations.item(0); wj = o0.tool.toJson()
+    feeds = {n: o0.parameters.itemByName(n).expression for n in ("tool_spindleSpeed", "tool_feedCutting", "tool_feedPlunge", "tool_feedEntry", "tool_feedExit", "tool_feedRamp")}
+    vdoc.close(False); adsk.doEvents()
+    log.append("Vorlage %s: %s" % (VORBILD, ", ".join(st_ for st_, d_ in opar)))
     doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType); doc.activate(); adsk.doEvents()
     des = adsk.fusion.Design.cast(doc.products.itemByProductType("DesignProductType")); root = des.rootComponent; im = app.importManager
-    teile = []; y = 0.0
-    for T in L["teile"]:
-        occ = root.occurrences.addNewComponent(adsk.core.Matrix3D.create()); occ.component.name = T["name"]
-        im.importToTarget(im.createSTEPImportOptions(BL_ORDNER + T["step"]), occ.component)
-        m = adsk.core.Matrix3D.create(); m.translation = adsk.core.Vector3D.create(0, y / 10.0, 0); occ.transform2 = m
+    teile = []
+    for i, pf in enumerate(sorted(_gl.glob(BL_ORDNER + "Stimmstock_*_fraesen.step"))):
+        r = os.path.basename(pf).split("_")[1][0]; kurz = "R%s_%s" % (r, TON.get(r, r))
+        occ = root.occurrences.addNewComponent(adsk.core.Matrix3D.create()); occ.component.name = "Stimmstock_" + kurz
+        im.importToTarget(im.createSTEPImportOptions(pf), occ.component)
+        m = adsk.core.Matrix3D.create(); m.translation = adsk.core.Vector3D.create(0, -12.0 * i, 0); occ.transform2 = m
         if des.designType == adsk.fusion.DesignTypes.ParametricDesignType and des.snapshots.hasPendingSnapshot: des.snapshots.add()
-        y += T["y"] + 20.0; teile.append((T, occ))
+        teile.append((kurz, occ)); log.append("geladen: %s -> %s" % (os.path.basename(pf), kurz))
     app.activeViewport.fit()
     ui.workspaces.itemById("CAMEnvironment").activate(); adsk.doEvents()
     cam = adsk.cam.CAM.cast(doc.products.itemByProductType("CAMProductType"))
     t25 = _werkzeug(wj, WZ["2.5"])
-    for T, occ in teile:
-        bodies = []
-        def _sb(o):
-            for b in o.bRepBodies: bodies.append(b)
-            for c in o.childOccurrences: _sb(c)
-        _sb(occ); body = bodies[0]
-        si = cam.setups.createInput(adsk.cam.OperationTypes.MillingOperation); si.models = bodies
-        si.name = "Platte %s_Schraubstock_%.1fGrad" % (T["name"], T["schraubstock_grad"])
-        s = cam.setups.add(si)
-        for n, e in spar.items(): _p(s.parameters, n, e)
-        _p(s.parameters, "job_stockMode", "'default'"); _p(s.parameters, "job_stockOffsetSides", "0 mm")
-        _p(s.parameters, "job_stockOffsetBottom", "0 mm"); _p(s.parameters, "job_stockOffsetTop", "0 mm")
-        _nullpunkt(s, bodies)
-        log.append("%s: Reihe %d %s, Seite %s, Schraubstock %.1f Grad, %d Taschenboeden, Tiefen %s" % (s.name, T["reihe"], T["ton"], T["seite"],
-                   T["schraubstock_grad"], T["boeden"], " ".join("%g" % t for t in T["tiefen"])))
-        try:
-            def _oben(f):   # Flaeche zeigt nach oben (Aussennormale ueber den Evaluator, nicht die Ebenennormale)
-                if not adsk.core.Plane.cast(f.geometry): return False
-                ok, nv = f.evaluator.getNormalAtPoint(f.pointOnFace)
-                return ok and nv.z > 0.999
-            ob = [f for f in body.faces if _oben(f)]
-            zt = max(f.pointOnFace.z for f in ob)
-            bf = [f for f in ob if f.pointOnFace.z < zt - 0.005]
-            # 3D-adaptiv ueber den ganzen Koerper: keine Flaechenauswahl noetig, offene Stufen werden sauber ausgeraeumt,
-            # Flachbereichserkennung setzt die Ebenen exakt auf die Boeden (kein Aufmass)
-            op = _op(s, "adaptive", "Taschen | Abstufungen und Kammern %d Boeden (3D adaptiv)" % len(bf), t25,
-                     {"maximumStepdown": "%g mm" % BL_DATEN["Holz"]["ap"], "flatAreaDetection": "true",
-                      "useStockToLeave": "false"})
-            _bl_daten(op, "Holz", 0)
-        except: log.append("  %s Taschen: %s" % (T["name"], traceback.format_exc().splitlines()[-1]))
+    def _alle(o):
+        r_ = [(b, o.component.name, o.name) for b in o.bRepBodies]
+        for c in o.childOccurrences: r_ += _alle(c)
+        return r_
+    for kurz, occ in teile:
+        koerper = {}
+        for b, cn, on in _alle(occ):
+            for nm in (b.name, cn, on):
+                if nm.startswith("Vorderseite"): koerper.setdefault("Vorderseite", b)
+                if nm.startswith("Rueckseite"): koerper.setdefault("Rueckseite", b)
+        for seite in ("Vorderseite", "Rueckseite"):
+            b = koerper.get(seite)
+            if b is None: log.append("%s: %s fehlt" % (kurz, seite)); continue
+            si = cam.setups.createInput(adsk.cam.OperationTypes.MillingOperation); si.models = [b]
+            si.name = "Stimmstock %s %s" % (kurz, seite); s = cam.setups.add(si)
+            for n, e in spar.items(): _p(s.parameters, n, e)
+            for n, e in (("job_stockMode", "'default'"), ("job_stockOffsetMode", "'simple'"), ("job_stockOffsetSides", "0 mm"),
+                         ("job_programName", "'%s-%s'" % (kurz, seite))): _p(s.parameters, n, e)
+            try:
+                _p(s.parameters, "wcs_origin_mode", "'point'")
+                s.parameters.itemByName("wcs_origin_point").value.value = [occ.component.originConstructionPoint.createForAssemblyContext(occ)]
+            except:
+                _p(s.parameters, "wcs_origin_mode", "'modelOrigin'"); log.append("  %s: Nullpunkt = Modellursprung" % s.name)
+            boden = _boden(b)
+            rand = [boden.loops.item(i).edges.item(0) for i in range(boden.loops.count) if boden.loops.item(i).isOuter]
+            for k, (strat, par) in enumerate(opar):
+                try:
+                    op = _op(s, strat, "%s_%s | Ausraeumen %d" % (kurz, seite, k + 1), t25, {})
+                    for n, e in par.items(): _p(op.parameters, n, e)
+                    for n, e in feeds.items(): _p(op.parameters, n, e)
+                    _p(op.parameters, "boundaryMode", "'selection'"); _p(op.parameters, "boundaryContainment", "'outside'"); _p(op.parameters, "boundaryOffset", "0 mm")
+                    cc = op.parameters.itemByName("machiningBoundarySel").value; sels = cc.getCurveSelections(); sels.clear()
+                    ch = sels.createNewChainSelection(); ch.inputGeometry = rand; cc.applyCurveSelections(sels)
+                except: log.append("  %s %s Op %d: %s" % (kurz, seite, k + 1, traceback.format_exc().splitlines()[-1]))
     log.append("Stimmstoecke: %d Setups angelegt" % cam.setups.count)
     return doc
 
@@ -617,7 +647,7 @@ def _bl_post(app, doc):
     fut = cam.generateAllToolpaths(False); t0 = time.time()
     while not fut.isGenerationCompleted:
         adsk.doEvents(); time.sleep(0.5)
-        if time.time() - t0 > 1800: log.append("ABBRUCH: Berechnung > 30 min"); return
+        if time.time() - t0 > BL_MAXZEIT: log.append("ABBRUCH: Berechnung > %d min" % (BL_MAXZEIT // 60)); return
     log.append("berechnet in %.0f s" % (time.time() - t0))
     for s in cam.setups:
         for i in range(s.allOperations.count):
@@ -677,10 +707,11 @@ def run(context):
         modus = open(ORDNER + "modus.txt", encoding="utf-8").read().strip() if os.path.exists(ORDNER + "modus.txt") else ""
         if modus == "info":
             _info(app); open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Info fertig: " + LOG); return
-        if modus == "stimmstock_cam":   # 09.12. (Johann): Stimmstoecke ganz, schraeg im Schraubstock, T2,5
+        if modus == "stimmstock_cam":   # 09.12. 13:42 (Johann): Stimmstoecke aufgeklappt wie Jakob, T2,5, Aussenkontur nicht fraesen
             global BL_ORDNER, BL_WZ, BL_DOC, BL_BESCHR
-            BL_ORDNER = "C:\\ACAD-DWG\\0-Markus-3D\\Registerschieber\\Stimmstoecke_09-12\\Fraesen\\"; BL_WZ = "2.5"
-            BL_DOC = "Stimmstoecke_Register_Fraesen_09-12"; BL_BESCHR = "Stimmstoecke cis/fis/H/E, je Seite ein Setup im Schraubstock (Winkel im Setupnamen), T2,5"
+            global BL_MAXZEIT
+            BL_ORDNER = "C:\\ACAD-DWG\\0-Markus-3D\\Registerschieber\\Stimmstoecke_09-12\\"; BL_WZ = "2.5"; BL_MAXZEIT = 7200
+            BL_DOC = "Stimmstoecke_Register_Fraesen_09-12"; BL_BESCHR = "Stimmstoecke cis/fis/H/E aufgeklappt, je Seite ein Setup wie Jakob, T2,5, Aussenkontur nicht gefraest"
             doc = _st_neu(app, ui); _bl_post(app, doc)
             open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Stimmstoecke fertig: " + LOG); return
         if modus == "aufraeumen":   # 09.12. 13:10 (Johann): aeltere Fraesdokumente weg, damit Fusion (max. 10 bearbeitbar) wieder speichern laesst
