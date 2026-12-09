@@ -28,6 +28,16 @@ Je Reihe eine DXF, da alle Holzteile einer Reihe gleich sind; die Stückzahl ste
 
 `Kunststoffteil_<Name>_fraesen.step` ist das Frästeil in Fräslage (Lagerseite oben, Z = 0): die Abschrägungen bleiben als Rohblock stehen und werden nicht gefräst, gefräst werden nur Nuten, Taschen, Durchbrüche, Schraubenlöcher und Rastmarken. `…_fertig_in_Fraeslage.step` ist das Fertigteil in derselben Lage zum Vergleich. Die DXF zeigt die Taschen je Tiefe auf eigenen Layern (`Tasche_n_bis_T…`) und die Längsbohrungen Ø2 unter den Lagernuten als Bahnen für den Kugelkopffräser Ø2 mit dünnem Hals (`Kugelfraeser_D2_Laengsbahn_T<Achstiefe>`, über die ganze Länge, 3 mm Ein-/Ausfahren an den Stirnseiten). Die Rastmarken für die Federschenkel liegen in Flucht mit jedem Hebel an der hinteren Kante der Auflagefläche, 2 mm lang, 0,5 mm tief, 0,8 mm breit; die Federschenkel werden in der Praxis bis dorthin verlängert (im Modell nicht).
 
+## Registermodell: fertige Fräsdateien (`Fraesen\Register_…`) — Stand 09.12.2026
+
+Für das Diskantteil mit Registerschiebern (Markus 50, cis/fis/H/E) liegen die Fräsdateien für Mach3 schon fertig im Repo, je Teil und Werkzeug eine `.tap`-Datei im Unterordner `NC`. Erzeugt werden sie mit dem Fusion-Skript `fusion_POM_Fraesen/POM_Fraesen.py`; welcher Teil gerechnet wird, bestimmt das Wort in `C:\ACAD-DWG\0-Markus-3D\Fraesen\Register_POM\modus.txt`. Der Nullpunkt liegt immer rechts vorne oben am Rohteil, die X-Wege sind also negativ. Haltestege gibt es nirgends.
+
+`Register_POM` sind die beiden POM-Führungsträger (Modus leer/`neu`). `Register_Bleche` (Modus `bleche`) sind Kulissen, Winkelhebel, Leisten, Hebel, Kurbel und der Führungsbügel aus Messing, Alu und Stahl, alles mit dem 2-mm-Fräser (T2), die D1-Löcher der Leisten mit dem 0,95-mm-Bohrer (T95), die Rastnuten im Bügel als durchgehende Nuten auf der Unterseite. `Register_Schieber` (Modus `schieber`) sind die acht Registerschieber aus FR4 0,6 mm mit dem 1,5-mm-Schaftfräser (T15), die Innenecken mit Freistichen.
+
+`Register_Sohlen` (Modus `sohlen`) sind die vier Stimmstocksohlen, Holz 3 mm: gefräst werden nur die Öffnungen und die Außenkontur mit T15, keine Vertiefung (Johann 09.12.). `Register_Boden` (Modus `boden`) ist der Diskantboden, Holz 4 mm, Innenseite oben: T25 räumt die beiden Schieberausnehmungen aus (1,2 tief), T12 (Bohrer 1,2) bohrt die acht Sacklöcher, T15 fräst die Führungsnuten (1,45 tief), die Sacklöcher D3 (2 tief), die 150 Ventilöffnungen mit den Bohrungen und die Außenkontur. Die schräge runde Mulde und die Schräge am Griffstockrand (X ≈ 180–195) sind nicht 2,5D und werden von Hand nachgearbeitet. Die STEP-Dateien für Boden und Sohlen erzeugt `fusion_POM_Fraesen/sohlen_boden_export.py` aus dem Modell-STEP, die für Bleche und Schieber `bleche_export.py` und `schieber_export.py`.
+
+Die Stimmstöcke selbst werden wie oben beschrieben aufgeklappt gefräst; ein Versuch, sie als ganzen Stock schräg im Schraubstock zu fräsen, wurde am 09.12. verworfen.
+
 ## Bekannte offene Punkte
 
 Von den 50 Rastmarken schneiden 39 ins Kunststoffteil, 11 treffen an ihrer Stelle kein Material (liegen in einer vorhandenen Öffnung); bitte im Modell prüfen. Die Auflagefläche der Federschenkel liegt etwa 5 mm unter der Lagerseite.

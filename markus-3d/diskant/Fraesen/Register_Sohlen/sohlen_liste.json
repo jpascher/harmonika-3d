@@ -1,0 +1,46 @@
+{
+ "teile": [
+  {
+   "name": "Sohle_R1_cis",
+   "step": "Sohle_R1_cis.step",
+   "reihe": 1,
+   "ton": "cis",
+   "x": 324.0,
+   "y": 35.0,
+   "dicke": 3.0,
+   "durchbrueche": 39
+  },
+  {
+   "name": "Sohle_R2_fis",
+   "step": "Sohle_R2_fis.step",
+   "reihe": 2,
+   "ton": "fis",
+   "x": 324.0,
+   "y": 35.0,
+   "dicke": 3.0,
+   "durchbrueche": 39
+  },
+  {
+   "name": "Sohle_R3_H",
+   "step": "Sohle_R3_H.step",
+   "reihe": 3,
+   "ton": "H",
+   "x": 300.0,
+   "y": 35.0,
+   "dicke": 3.0,
+   "durchbrueche": 36
+  },
+  {
+   "name": "Sohle_R4_E",
+   "step": "Sohle_R4_E.step",
+   "reihe": 4,
+   "ton": "E",
+   "x": 300.0,
+   "y": 35.0,
+   "dicke": 3.0,
+   "durchbrueche": 36
+  }
+ ],
+ "material": "Holz",
+ "hinweis": "Sohle 3 mm: nur Durchbrueche und Aussenkontur fraesen (Johann 09.12.)"
+}

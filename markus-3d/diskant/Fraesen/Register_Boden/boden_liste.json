@@ -1,0 +1,22 @@
+{
+ "teil": "Diskantboden_Register_fraesen",
+ "step": "Diskantboden_Register_fraesen.step",
+ "material": "Holz",
+ "dicke": 4.0,
+ "x": 374.3,
+ "y": 196.0,
+ "oben": "Innenseite (Taschen von oben)",
+ "taschen_max_tiefe": 2.21,
+ "durchbrueche": {
+  "ventiloeffnungen_8x9_8": 150,
+  "bohrungen_D3": 4,
+  "bohrungen_D2_4": 4
+ },
+ "taschen": {
+  "schieberausnehmungen_1_2_tief": 2,
+  "fuehrungsnuten_3mm_1_45_tief": 8,
+  "sackloch_D3_2_tief": 2,
+  "ausnehmung_D14_8_2_21_tief": 1
+ },
+ "sackloecher_D1_2_bis_0_5_ueber_unterseite": 8
+}

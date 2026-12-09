@@ -1,0 +1,76 @@
+{
+ "teile": [
+  {
+   "name": "Registerschieber_A_1",
+   "step": "Registerschieber_A_1.step",
+   "dicke": 0.6,
+   "material": "FR4",
+   "x": 328.3,
+   "y": 27.4,
+   "innenkonturen": 0
+  },
+  {
+   "name": "Registerschieber_B_1",
+   "step": "Registerschieber_B_1.step",
+   "dicke": 0.6,
+   "material": "FR4",
+   "x": 333.57,
+   "y": 23.25,
+   "innenkonturen": 0
+  },
+  {
+   "name": "Registerschieber_A_2",
+   "step": "Registerschieber_A_2.step",
+   "dicke": 0.6,
+   "material": "FR4",
+   "x": 328.3,
+   "y": 27.4,
+   "innenkonturen": 0
+  },
+  {
+   "name": "Registerschieber_B_2",
+   "step": "Registerschieber_B_2.step",
+   "dicke": 0.6,
+   "material": "FR4",
+   "x": 333.57,
+   "y": 23.25,
+   "innenkonturen": 0
+  },
+  {
+   "name": "Registerschieber_A_3",
+   "step": "Registerschieber_A_3.step",
+   "dicke": 0.6,
+   "material": "FR4",
+   "x": 316.8,
+   "y": 27.4,
+   "innenkonturen": 0
+  },
+  {
+   "name": "Registerschieber_B_3",
+   "step": "Registerschieber_B_3.step",
+   "dicke": 0.6,
+   "material": "FR4",
+   "x": 321.07,
+   "y": 23.25,
+   "innenkonturen": 0
+  },
+  {
+   "name": "Registerschieber_A_4",
+   "step": "Registerschieber_A_4.step",
+   "dicke": 0.6,
+   "material": "FR4",
+   "x": 316.8,
+   "y": 27.4,
+   "innenkonturen": 0
+  },
+  {
+   "name": "Registerschieber_B_4",
+   "step": "Registerschieber_B_4.step",
+   "dicke": 0.6,
+   "material": "FR4",
+   "x": 321.07,
+   "y": 23.25,
+   "innenkonturen": 0
+  }
+ ]
+}

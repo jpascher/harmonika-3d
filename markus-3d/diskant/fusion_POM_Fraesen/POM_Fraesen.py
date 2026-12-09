@@ -13,7 +13,11 @@ SETUP_PAR = ["job_stockMode", "job_stockOffsetMode", "job_stockOffsetSides", "jo
 WZ = {"6": dict(d=6.0, lcf=25.0, body=28.0, oal=60.0, nr=6, txt="6 mm Schaftfraeser"),
       "1.5": dict(d=1.5, lcf=6.0, body=8.0, oal=38.0, nr=15, txt="1,5 mm Schaftfraeser (POM)"),
       "1.1": dict(d=1.1, lcf=6.0, body=8.0, oal=38.0, nr=11, txt="1,1 mm Bohrer (Kernloch M1,4)"),
-      "2": dict(d=2.0, lcf=8.0, body=10.0, oal=38.0, nr=2, txt="2 mm Schaftfraeser")}
+      "2": dict(d=2.0, lcf=8.0, body=10.0, oal=38.0, nr=2, txt="2 mm Schaftfraeser"),
+      "1.5s": dict(d=1.5, lcf=6.0, body=8.0, oal=38.0, nr=15, txt="1,5 mm Schaftfraeser"),
+      "2.5": dict(d=2.5, lcf=17.0, body=20.0, oal=50.0, nr=25, txt="2,5 mm Schaftfraeser, 17 mm lang (Stimmstoecke)"),
+      "1.2": dict(d=1.2, lcf=8.0, body=10.0, oal=38.0, nr=12, txt="1,2 mm Bohrer (Boden Sackloecher)"),   # 09.12.
+      "0.95": dict(d=0.95, lcf=6.0, body=8.0, oal=38.0, nr=95, txt="0,95 mm Bohrer (Leisten D1)")}   # 08.12. (Johann)
 ABSTAND = 5.0      # 02.12.: Abstand zwischen den Teilen = 2-mm-Fraeser + 1 mm Reststeg + 2-mm-Fraeser
 RAND = 2.0          # 02.12.: Rohteil = Teil + Fraeserdurchmesser (2 mm) je Seite
 log = []
@@ -315,6 +319,350 @@ def _info(app):
     except: log.append("postLib: " + traceback.format_exc().splitlines()[-1])
     vdoc.close(False)
 
+# ---------------- 03.12.2026 abends (Johann): Blechteile der Registermechanik, alles mit dem 2-mm-Schaftfraeser ----------------
+# Je Werkstoff/Dicke eine Grundplatte (ein Setup, Nullpunkt Rohteil rechts vorne oben), darauf die Teile untereinander;
+# jedes Teil hat seine eigenen Arbeitsgaenge und eine eigene NC-Datei (Teile einzeln fraesbar).
+BL_ORDNER = "C:\\ACAD-DWG\\0-Markus-3D\\Fraesen\\Register_Bleche\\"
+BL_WZ, BL_DOC = "2", "Register_Bleche_Fraesen_03-12"   # 08.12.: Modus schieber setzt 1,5-mm-Fraeser und eigenes Dokument
+BL_BESCHR = "Blechteile Registermechanik (Kulissen, Winkelhebel, Leisten, Hebel, Kurbel, Fuehrungsbuegel), alles T2"
+BL_ABSTAND, BL_RAND = 6.0, 3.0                     # Teil-Abstand (2 Fraeser + 2 mm Steg), Rohteilrand
+BL_DATEN = {"Holz": dict(n=12000, f=600, fz=150, ap=1.5), "FR4": dict(n=12000, f=300, fz=60, ap=0.3), "Messing": dict(n=12000, f=200, fz=60, ap=0.3), "Alu": dict(n=12000, f=250, fz=80, ap=0.4),
+            "Stahl": dict(n=8000, f=60, fz=20, ap=0.1)}
+
+def _bl_kurz(n):
+    return n.replace("Register_", "").replace("Registerhebel", "Hebel")
+
+def _bl_daten(op, mat, dicke):
+    d = BL_DATEN[mat]
+    for n_, e_ in (("tool_spindleSpeed", "%d rpm" % d["n"]), ("tool_feedCutting", "%d mm/min" % d["f"]), ("tool_feedEntry", "%d mm/min" % d["f"]),
+                   ("tool_feedExit", "%d mm/min" % d["f"]), ("tool_feedPlunge", "%d mm/min" % d["fz"]), ("tool_feedRamp", "%d mm/min" % d["fz"])):
+        _p(op.parameters, n_, e_)
+
+def _bl_flaeche(body, oben):
+    best = None
+    for f in body.faces:
+        pl = adsk.core.Plane.cast(f.geometry)
+        if pl is None or abs(pl.normal.z) < 0.99: continue
+        z = f.pointOnFace.z
+        if best is None or (z > best[0] + 1e-4 if oben else z < best[0] - 1e-4): best = (z, f)
+    return best[1] if best else None
+
+def _bl_kontur(s, name, tool, body, innen, mat, dicke):
+    op = _op(s, "contour2d", name, tool, {"doMultipleDepths": "true", "maximumStepdown": "%g mm" % BL_DATEN[mat]["ap"], "bottomHeight_offset": "-0.2 mm",
+                                            "doLeadIn": "false", "doLeadOut": "false"})
+    _bl_daten(op, mat, dicke)
+    cc = op.parameters.itemByName("contours").value; sels = cc.getCurveSelections(); sels.clear()
+    f0 = _bl_flaeche(body, False)
+    fc = sels.createNewFaceContourSelection(); fc.inputGeometry = [f0]
+    try:
+        fc.loopType = adsk.cam.LoopTypes.OnlyInsideLoops if innen else adsk.cam.LoopTypes.OnlyOutsideLoops
+        fc.sideType = adsk.cam.SideTypes.AlwaysInsideSideType if innen else adsk.cam.SideTypes.AlwaysOutsideSideType
+    except: log.append("  %s: Loop/Seite: %s" % (name, traceback.format_exc().splitlines()[-1]))
+    cc.applyCurveSelections(sels)
+    if False and not innen:   # 08.12. (Johann): Haltestege entfallen bei den Blechteilen
+        for n_, e_ in (("group_tabs", "true"), ("tabShape", "'rectangular'"), ("tabWidth", "2 mm"), ("tabHeight", "%g mm" % (0.4 if dicke < 1.5 else 0.6)),
+                       ("tabPositioning", "'distance'"), ("tabDistance", "30 mm")):
+            _p(op.parameters, n_, e_)
+    return op
+
+def _bl_neu(app, ui):
+    L = json.load(open(BL_ORDNER + "bleche_liste.json", encoding="utf-8"))
+    spar, wj = _jakob(app)
+    doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType); doc.activate(); adsk.doEvents()
+    des = adsk.fusion.Design.cast(doc.products.itemByProductType("DesignProductType")); root = des.rootComponent; im = app.importManager
+    platten = {}
+    for T in L["teile"]: platten.setdefault("%s %g mm" % (T["material"], T["dicke"]), []).append(T)
+    x0 = 0.0; teile = {}
+    for pn, TT in platten.items():
+        y = 0.0
+        for T in TT:
+            occ = root.occurrences.addNewComponent(adsk.core.Matrix3D.create()); occ.component.name = T["name"]
+            im.importToTarget(im.createSTEPImportOptions(BL_ORDNER + T["step"]), occ.component)
+            m = adsk.core.Matrix3D.create(); m.translation = adsk.core.Vector3D.create(x0 / 10.0, y / 10.0, 0); occ.transform2 = m
+            if des.designType == adsk.fusion.DesignTypes.ParametricDesignType and des.snapshots.hasPendingSnapshot: des.snapshots.add()
+            if T.get("nuten"):   # 08.12.: Fraeserbahnen der Rastnuten als Skizzenlinien (Teilkoordinaten, Z = Unterseite)
+                sk = occ.component.sketches.add(occ.component.xYConstructionPlane); sk.name = "Rastnuten"
+                T["_linien"] = [sk.sketchCurves.sketchLines.addByTwoPoints(adsk.core.Point3D.create(a / 10.0, b / 10.0, 0), adsk.core.Point3D.create(c / 10.0, d / 10.0, 0))
+                                for a, b, c, d in T["nuten"]]
+            y += T["y"] + BL_ABSTAND; teile.setdefault(pn, []).append((T, occ))
+        x0 += max(T["x"] for T in TT) + 40.0
+    app.activeViewport.fit()
+    ui.workspaces.itemById("CAMEnvironment").activate(); adsk.doEvents()
+    cam = adsk.cam.CAM.cast(doc.products.itemByProductType("CAMProductType"))
+    t2 = _werkzeug(wj, WZ[BL_WZ]); t095 = _werkzeug(wj, WZ["0.95"])
+    for pn, TO in teile.items():
+        koerper = []
+        def _sammle(o):
+            for b in o.bRepBodies: koerper.append(b)
+            for c in o.childOccurrences: _sammle(c)
+        for T, occ in TO: _sammle(occ)
+        si = cam.setups.createInput(adsk.cam.OperationTypes.MillingOperation); si.models = koerper; si.name = "Platte %s" % pn
+        s = cam.setups.add(si)
+        for n, e in spar.items(): _p(s.parameters, n, e)
+        _p(s.parameters, "job_stockMode", "'default'"); _p(s.parameters, "job_stockOffsetSides", "%g mm" % BL_RAND)
+        _p(s.parameters, "job_stockOffsetBottom", "0 mm"); _p(s.parameters, "job_stockOffsetTop", "0 mm")
+        _nullpunkt(s, koerper)
+        log.append("%s: %s" % (s.name, ", ".join("%s (%.1f x %.1f)" % (_bl_kurz(T["name"]), T["x"], T["y"]) for T, o in TO)))
+        for T, occ in TO:
+            k = _bl_kurz(T["name"]); mat = T["material"]; dk = T["dicke"]
+            bodies = []
+            def _sb(o):
+                for b in o.bRepBodies: bodies.append(b)
+                for c in o.childOccurrences: _sb(c)
+            _sb(occ); body = bodies[0]
+            lo2 = _loecher(bodies, 2.0)
+            if lo2:
+                try:
+                    op = _op(s, "drill", "%s | 1 Bohren D2 (%d)" % (k, len(lo2)), t2, {"drillTipThroughBottom": "true", "breakThroughDepth": "0.3 mm"})
+                    _bl_daten(op, mat, dk); op.parameters.itemByName("holeFaces").value.value = lo2
+                except: log.append("  %s Bohren: %s" % (k, traceback.format_exc().splitlines()[-1]))
+            lo1 = _loecher(bodies, 1.0)
+            if lo1:
+                try:
+                    # 08.12. (Johann): eigener Arbeitsgang mit 0,95-mm-Bohrer, durch, mit Spanbruch
+                    op = _op(s, "drill", "%s | 2 Bohren D0,95 (%d)" % (k, len(lo1)), t095, {"drillTipThroughBottom": "true", "breakThroughDepth": "0.3 mm",
+                             "cycleType": "'deep-drilling'", "incrementalDepth": "0.5 mm"})
+                    _bl_daten(op, mat, dk)
+                    for n_, e_ in (("tool_spindleSpeed", "10000 rpm"), ("tool_feedPlunge", "40 mm/min")): _p(op.parameters, n_, e_)
+                    op.parameters.itemByName("holeFaces").value.value = lo1
+                except: log.append("  %s Bohren D0,95: %s" % (k, traceback.format_exc().splitlines()[-1]))
+            if T.get("_linien"):   # 08.12. (Johann): Rastnuten durchgehend, Fraeserbahn je 2 mm ueber den Rand -> Trace auf der Mittellinie
+                try:
+                    op = _op(s, "trace", "%s | 2b Rastnuten (%d) %.2f tief" % (k, len(T["_linien"]), T.get("taschen_tiefe", 0)), t2, {})
+                    _bl_daten(op, mat, dk)
+                    pn_ = [op.parameters.item(i).name for i in range(op.parameters.count)]
+                    log.append("  Trace-Parameter: " + ", ".join(n_ for n_ in pn_ if any(w in n_.lower() for w in ("curve", "contour", "offset", "chain", "depth", "height"))))
+                    cp = op.parameters.itemByName("curves") or op.parameters.itemByName("contours")
+                    sels = cp.value.getCurveSelections(); sels.clear()
+                    for l_ in T["_linien"]:
+                        ch = sels.createNewChainSelection(); ch.inputGeometry = [l_]
+                    cp.value.applyCurveSelections(sels)
+                    if not _p(op.parameters, "axialOffset", "%g mm" % (dk - T.get("taschen_tiefe", 0))): log.append("  Rastnuten: axialOffset nicht gesetzt")
+                except: log.append("  %s Rastnuten: %s" % (k, traceback.format_exc().splitlines()[-1]))
+            if T.get("innenkonturen", 1):   # 08.12.: Teile ohne fraesbare Innenkontur (Leisten: nur D1 anbohren) ohne leeren Arbeitsgang
+              try: _bl_kontur(s, "%s | 3 Innenkonturen" % k, t2, body, True, mat, dk)
+              except: log.append("  %s Innen: %s" % (k, traceback.format_exc().splitlines()[-1]))
+            try: _bl_kontur(s, "%s | 4 Aussenkontur" % k, t2, body, False, mat, dk)
+            except: log.append("  %s Aussen: %s" % (k, traceback.format_exc().splitlines()[-1]))
+    log.append("Bleche: %d Platten angelegt" % cam.setups.count)
+    return doc
+
+def _st_neu(app, ui):
+    # 09.12.2026 (Johann): Stimmstoecke als ganzer Stock (Rohteil schon auf Keil), je Seite ein Setup im verstellbaren Schraubstock;
+    # die Teile kommen schon so gedreht, dass die bearbeitete Seitenflaeche oben waagrecht liegt; Taschen (Abstufungen + Kammern) mit T2,5
+    L = json.load(open(BL_ORDNER + "stimmstock_liste.json", encoding="utf-8"))
+    spar, wj = _jakob(app)
+    doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType); doc.activate(); adsk.doEvents()
+    des = adsk.fusion.Design.cast(doc.products.itemByProductType("DesignProductType")); root = des.rootComponent; im = app.importManager
+    teile = []; y = 0.0
+    for T in L["teile"]:
+        occ = root.occurrences.addNewComponent(adsk.core.Matrix3D.create()); occ.component.name = T["name"]
+        im.importToTarget(im.createSTEPImportOptions(BL_ORDNER + T["step"]), occ.component)
+        m = adsk.core.Matrix3D.create(); m.translation = adsk.core.Vector3D.create(0, y / 10.0, 0); occ.transform2 = m
+        if des.designType == adsk.fusion.DesignTypes.ParametricDesignType and des.snapshots.hasPendingSnapshot: des.snapshots.add()
+        y += T["y"] + 20.0; teile.append((T, occ))
+    app.activeViewport.fit()
+    ui.workspaces.itemById("CAMEnvironment").activate(); adsk.doEvents()
+    cam = adsk.cam.CAM.cast(doc.products.itemByProductType("CAMProductType"))
+    t25 = _werkzeug(wj, WZ["2.5"])
+    for T, occ in teile:
+        bodies = []
+        def _sb(o):
+            for b in o.bRepBodies: bodies.append(b)
+            for c in o.childOccurrences: _sb(c)
+        _sb(occ); body = bodies[0]
+        si = cam.setups.createInput(adsk.cam.OperationTypes.MillingOperation); si.models = bodies
+        si.name = "Platte %s_Schraubstock_%.1fGrad" % (T["name"], T["schraubstock_grad"])
+        s = cam.setups.add(si)
+        for n, e in spar.items(): _p(s.parameters, n, e)
+        _p(s.parameters, "job_stockMode", "'default'"); _p(s.parameters, "job_stockOffsetSides", "0 mm")
+        _p(s.parameters, "job_stockOffsetBottom", "0 mm"); _p(s.parameters, "job_stockOffsetTop", "0 mm")
+        _nullpunkt(s, bodies)
+        log.append("%s: Reihe %d %s, Seite %s, Schraubstock %.1f Grad, %d Taschenboeden, Tiefen %s" % (s.name, T["reihe"], T["ton"], T["seite"],
+                   T["schraubstock_grad"], T["boeden"], " ".join("%g" % t for t in T["tiefen"])))
+        try:
+            def _oben(f):   # Flaeche zeigt nach oben (Aussennormale ueber den Evaluator, nicht die Ebenennormale)
+                if not adsk.core.Plane.cast(f.geometry): return False
+                ok, nv = f.evaluator.getNormalAtPoint(f.pointOnFace)
+                return ok and nv.z > 0.999
+            ob = [f for f in body.faces if _oben(f)]
+            zt = max(f.pointOnFace.z for f in ob)
+            bf = [f for f in ob if f.pointOnFace.z < zt - 0.005]
+            # 3D-adaptiv ueber den ganzen Koerper: keine Flaechenauswahl noetig, offene Stufen werden sauber ausgeraeumt,
+            # Flachbereichserkennung setzt die Ebenen exakt auf die Boeden (kein Aufmass)
+            op = _op(s, "adaptive", "Taschen | Abstufungen und Kammern %d Boeden (3D adaptiv)" % len(bf), t25,
+                     {"maximumStepdown": "%g mm" % BL_DATEN["Holz"]["ap"], "flatAreaDetection": "true",
+                      "useStockToLeave": "false"})
+            _bl_daten(op, "Holz", 0)
+        except: log.append("  %s Taschen: %s" % (T["name"], traceback.format_exc().splitlines()[-1]))
+    log.append("Stimmstoecke: %d Setups angelegt" % cam.setups.count)
+    return doc
+
+def _boden_neu(app, ui):
+    # 09.12.2026 (Johann): Diskantboden des Registermodells, 4 mm Holz, Innenseite oben (Taschen von oben), ein Setup
+    L = json.load(open(BL_ORDNER + "boden_liste.json", encoding="utf-8"))
+    spar, wj = _jakob(app)
+    doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType); doc.activate(); adsk.doEvents()
+    des = adsk.fusion.Design.cast(doc.products.itemByProductType("DesignProductType")); root = des.rootComponent; im = app.importManager
+    occ = root.occurrences.addNewComponent(adsk.core.Matrix3D.create()); occ.component.name = L["teil"]
+    im.importToTarget(im.createSTEPImportOptions(BL_ORDNER + L["step"]), occ.component)
+    if des.designType == adsk.fusion.DesignTypes.ParametricDesignType and des.snapshots.hasPendingSnapshot: des.snapshots.add()
+    app.activeViewport.fit()
+    ui.workspaces.itemById("CAMEnvironment").activate(); adsk.doEvents()
+    cam = adsk.cam.CAM.cast(doc.products.itemByProductType("CAMProductType"))
+    t25 = _werkzeug(wj, WZ["2.5"]); t15 = _werkzeug(wj, WZ["1.5s"]); t12 = _werkzeug(wj, WZ["1.2"])
+    bodies = []
+    def _sb(o):
+        for b in o.bRepBodies: bodies.append(b)
+        for c in o.childOccurrences: _sb(c)
+    _sb(occ); body = bodies[0]
+    si = cam.setups.createInput(adsk.cam.OperationTypes.MillingOperation); si.models = bodies
+    si.name = "Platte Diskantboden Holz 4 mm"
+    s = cam.setups.add(si)
+    for n, e in spar.items(): _p(s.parameters, n, e)
+    _p(s.parameters, "job_stockMode", "'default'"); _p(s.parameters, "job_stockOffsetSides", "%g mm" % BL_RAND)
+    _p(s.parameters, "job_stockOffsetBottom", "0 mm"); _p(s.parameters, "job_stockOffsetTop", "0 mm")
+    _nullpunkt(s, bodies)
+    log.append("%s: %.1f x %.1f, Taschen bis %.2f tief" % (s.name, L["x"], L["y"], L["taschen_max_tiefe"]))
+    k = "Boden"
+    # 1: Taschen von oben als 2D-Taschen, je Tiefe ein Arbeitsgang (09.12. Mittag: 3D adaptiv rechnet viel zu lange)
+    def _oben(f):
+        if not adsk.core.Plane.cast(f.geometry): return False
+        ok, nv = f.evaluator.getNormalAtPoint(f.pointOnFace)
+        return ok and nv.z > 0.999
+    ob = [f for f in body.faces if _oben(f)]; zt = max(f.pointOnFace.z for f in ob)
+    tiefen = {}
+    for f in ob:
+        t_ = round((zt - f.pointOnFace.z) * 10.0, 2)     # cm -> mm
+        if t_ > 0.05 and f.area > 0.02: tiefen.setdefault(t_, []).append(f)   # Boeden der D1,2-Sackloecher (1,1 mm2) macht der Bohrer
+    for t_, ff in sorted(tiefen.items()):
+        # schmal (Nuten 3 mm, Sackloch D3) -> 1,5er; nur die grossen Ausnehmungen mit dem 2,5er
+        kl = min(min(f.boundingBox.maxPoint.x - f.boundingBox.minPoint.x, f.boundingBox.maxPoint.y - f.boundingBox.minPoint.y) for f in ff) * 10.0 < 5.0
+        par = {"doMultipleDepths": "true", "maximumStepdown": "%g mm" % BL_DATEN["Holz"]["ap"],
+               "useStockToLeave": "false", "radialStockToLeave": "0 mm", "axialStockToLeave": "0 mm"}   # 09.12.: sonst 0,5 mm Aufmass am Boden
+        if kl: par["rampType"] = "'plunge'"                                                        # D3 zu klein fuer die Helix
+        try:
+            op = _op(s, "pocket2d", "%s | 1 Tasche %.2f tief (%d)" % (k, t_, len(ff)), t15 if kl else t25, par)
+            if t_ == sorted(tiefen)[0]:
+                log.append("  Taschen-Parameter: " + ", ".join("%s=%s" % (op.parameters.item(i).name, op.parameters.item(i).expression) for i in range(op.parameters.count)
+                                                              if any(w in op.parameters.item(i).name.lower() for w in ("stock", "ramp", "bottom"))))
+            _bl_daten(op, "Holz", 4.0)
+            cc = op.parameters.itemByName("pockets").value; sels = cc.getCurveSelections(); sels.clear()
+            for f in ff:
+                ps = sels.createNewPocketSelection(); ps.inputGeometry = [f]
+            cc.applyCurveSelections(sels)
+        except: log.append("  Tasche %.2f: %s" % (t_, traceback.format_exc().splitlines()[-1]))
+    lo12 = _loecher(bodies, 1.2)
+    if lo12:
+        try:   # 2: Sackloecher D1,2 (bis 0,5 ueber der Unterseite)
+            op = _op(s, "drill", "%s | 2 Bohren D1,2 Sackloch (%d)" % (k, len(lo12)), t12, {"cycleType": "'deep-drilling'", "incrementalDepth": "0.5 mm"})
+            _bl_daten(op, "Holz", 4.0)
+            for n_, e_ in (("tool_spindleSpeed", "10000 rpm"), ("tool_feedPlunge", "60 mm/min")): _p(op.parameters, n_, e_)
+            op.parameters.itemByName("holeFaces").value.value = lo12
+        except: log.append("  Bohren D1,2: " + traceback.format_exc().splitlines()[-1])
+    try: _bl_kontur(s, "%s | 4 Durchbrueche (Ventiloeffnungen, Bohrungen)" % k, t15, body, True, "Holz", 4.0)
+    except: log.append("  Durchbrueche: " + traceback.format_exc().splitlines()[-1])
+    try: _bl_kontur(s, "%s | 5 Aussenkontur" % k, t15, body, False, "Holz", 4.0)
+    except: log.append("  Aussen: " + traceback.format_exc().splitlines()[-1])
+    return doc
+
+def _sohlen_neu(app, ui):
+    # 09.12.2026 (Johann): Stimmstocksohlen des Registermodells, Holz 3 mm, alle vier in einem Setup, nur Oeffnungen und Aussenkontur
+    L = json.load(open(BL_ORDNER + "sohlen_liste.json", encoding="utf-8"))
+    spar, wj = _jakob(app)
+    doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType); doc.activate(); adsk.doEvents()
+    des = adsk.fusion.Design.cast(doc.products.itemByProductType("DesignProductType")); root = des.rootComponent; im = app.importManager
+    teile = []; y = 0.0
+    for T in L["teile"]:
+        occ = root.occurrences.addNewComponent(adsk.core.Matrix3D.create()); occ.component.name = T["name"]
+        im.importToTarget(im.createSTEPImportOptions(BL_ORDNER + T["step"]), occ.component)
+        m = adsk.core.Matrix3D.create(); m.translation = adsk.core.Vector3D.create(0, y / 10.0, 0); occ.transform2 = m
+        if des.designType == adsk.fusion.DesignTypes.ParametricDesignType and des.snapshots.hasPendingSnapshot: des.snapshots.add()
+        y += T["y"] + BL_ABSTAND; teile.append((T, occ))
+    app.activeViewport.fit()
+    ui.workspaces.itemById("CAMEnvironment").activate(); adsk.doEvents()
+    cam = adsk.cam.CAM.cast(doc.products.itemByProductType("CAMProductType"))
+    t15 = _werkzeug(wj, WZ["1.5s"])
+    koerper = []
+    def _sb(o, lst):
+        for b in o.bRepBodies: lst.append(b)
+        for c in o.childOccurrences: _sb(c, lst)
+    for T, occ in teile: _sb(occ, koerper)
+    si = cam.setups.createInput(adsk.cam.OperationTypes.MillingOperation); si.models = koerper; si.name = "Platte Sohlen Holz 3 mm"
+    s = cam.setups.add(si)
+    for n, e in spar.items(): _p(s.parameters, n, e)
+    _p(s.parameters, "job_stockMode", "'default'"); _p(s.parameters, "job_stockOffsetSides", "%g mm" % BL_RAND)
+    _p(s.parameters, "job_stockOffsetBottom", "0 mm"); _p(s.parameters, "job_stockOffsetTop", "0 mm")
+    _nullpunkt(s, koerper)
+    log.append("%s: %s" % (s.name, ", ".join("%s (%.0f x %.0f, %d Durchbrueche)" % (T["name"], T["x"], T["y"], T["durchbrueche"]) for T, o in teile)))
+    for T, occ in teile:
+        k = T["name"]; bodies = []; _sb(occ, bodies); body = bodies[0]
+        # 09.12. 12:04 (Johann): bei den Sohlen nur Oeffnungen und Aussenkontur, keine Vertiefung
+        try: _bl_kontur(s, "%s | 1 Durchbrueche" % k, t15, body, True, "Holz", T["dicke"])
+        except: log.append("  %s Durchbrueche: %s" % (k, traceback.format_exc().splitlines()[-1]))
+        try: _bl_kontur(s, "%s | 2 Aussenkontur" % k, t15, body, False, "Holz", T["dicke"])
+        except: log.append("  %s Aussen: %s" % (k, traceback.format_exc().splitlines()[-1]))
+    try:   # Johann 09.12.: die Schraeglage-Fraesdaten der ganzen Stimmstoecke sind unbrauchbar -> Fusion-Dokument loeschen
+        for d_ in [app.documents.item(i) for i in range(app.documents.count)]:
+            if d_ != doc and d_.name.startswith("Stimmstoecke_Register_Fraesen_09-12"): d_.close(False)
+        for j in range(app.data.dataProjects.count):
+            df = _suche(app.data.dataProjects.item(j).rootFolder, "Stimmstoecke_Register_Fraesen_09-12")
+            if df: df.deleteMe(); log.append("geloescht: Stimmstoecke_Register_Fraesen_09-12")
+    except: log.append("Loeschen Stimmstock-Dokument: " + traceback.format_exc().splitlines()[-1])
+    return doc
+
+def _bl_post(app, doc):
+    import time
+    cam = adsk.cam.CAM.cast(doc.products.itemByProductType("CAMProductType"))
+    fut = cam.generateAllToolpaths(False); t0 = time.time()
+    while not fut.isGenerationCompleted:
+        adsk.doEvents(); time.sleep(0.5)
+        if time.time() - t0 > 1800: log.append("ABBRUCH: Berechnung > 30 min"); return
+    log.append("berechnet in %.0f s" % (time.time() - t0))
+    for s in cam.setups:
+        for i in range(s.allOperations.count):
+            op = s.allOperations.item(i)
+            st = "FEHLER" if op.hasError else ("Warnung" if op.hasWarning else "ok")
+            log.append("  %s / %s: %s %s" % (s.name, op.name, st, (op.error if op.hasError else (op.warning if op.hasWarning else "")) or ""))
+    nc = BL_ORDNER + "NC"
+    if not os.path.isdir(nc): os.makedirs(nc)
+    cps = os.path.join(cam.genericPostFolder, POST + ".cps")
+    for s in cam.setups:
+        pl = s.name.replace("Platte ", "").replace(" ", "").replace(",", "-")
+        teile = {}
+        for i in range(s.operations.count):
+            op = s.operations.item(i)
+            try: tn = int(op.tool.parameters.itemByName("tool_number").value.value)
+            except: tn = 2
+            teile.setdefault((op.name.split("|")[0].strip(), tn), []).append(op)   # 08.12.: je Teil und Werkzeug eine NC-Datei
+        for (k, tn), ops in teile.items():
+            name = "%s_%s_T%d" % (pl, k, tn)
+            try:
+                pin = adsk.cam.PostProcessInput.create(name, cps, nc, adsk.cam.PostOutputUnitOptions.MillimetersOutput); pin.isOpenInEditor = False
+                try:
+                    pp = adsk.core.NamedValues.create(); pp.add("safePositionMethod", adsk.core.ValueInput.createByString("clearanceHeight")); pin.postProperties = pp
+                except: pass
+                coll = adsk.core.ObjectCollection.create()
+                for o in ops: coll.add(o)
+                cam.postProcess(coll, pin)
+            except: log.append("NC %s: %s" % (name, traceback.format_exc().splitlines()[-1]))
+            log.append("NC %s.tap: %s  [%s]" % (name, "GESCHRIEBEN" if os.path.exists(os.path.join(nc, name + ".tap")) else "NICHT DA", ", ".join(o.name for o in ops)))
+    try:
+        df = None
+        for j in range(app.data.dataProjects.count):
+            df = _suche(app.data.dataProjects.item(j).rootFolder, "Register_POM_Fraesen_v7_POM4mm")
+            if df: break
+        fo = df.parentFolder if df else app.data.activeProject.rootFolder
+        for d_ in [app.documents.item(i) for i in range(app.documents.count)]:   # fehlerhaften ersten Versuch (08.12. frueh) schliessen und loeschen
+            if d_ != doc and d_.name.startswith(BL_DOC): d_.close(False)
+        alt = _suche(fo, BL_DOC)
+        if alt:
+            try: alt.deleteMe(); log.append("alter Versuch geloescht")
+            except: log.append("alter Versuch nicht geloescht: " + traceback.format_exc().splitlines()[-1])
+        doc.saveAs(BL_DOC, fo, BL_BESCHR, "")
+        log.append("gespeichert: %s in %s" % (BL_DOC, fo.name))
+    except: log.append("Speichern: " + traceback.format_exc().splitlines()[-1])
+
 def _gruppe(name):
     return "B" if name.startswith("Register_Fuehrungstraeger_B") else "A"
 
@@ -329,6 +677,86 @@ def run(context):
         modus = open(ORDNER + "modus.txt", encoding="utf-8").read().strip() if os.path.exists(ORDNER + "modus.txt") else ""
         if modus == "info":
             _info(app); open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Info fertig: " + LOG); return
+        if modus == "stimmstock_cam":   # 09.12. (Johann): Stimmstoecke ganz, schraeg im Schraubstock, T2,5
+            global BL_ORDNER, BL_WZ, BL_DOC, BL_BESCHR
+            BL_ORDNER = "C:\\ACAD-DWG\\0-Markus-3D\\Registerschieber\\Stimmstoecke_09-12\\Fraesen\\"; BL_WZ = "2.5"
+            BL_DOC = "Stimmstoecke_Register_Fraesen_09-12"; BL_BESCHR = "Stimmstoecke cis/fis/H/E, je Seite ein Setup im Schraubstock (Winkel im Setupnamen), T2,5"
+            doc = _st_neu(app, ui); _bl_post(app, doc)
+            open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Stimmstoecke fertig: " + LOG); return
+        if modus == "aufraeumen":   # 09.12. 13:10 (Johann): aeltere Fraesdokumente weg, damit Fusion (max. 10 bearbeitbar) wieder speichern laesst
+            alle = []
+            def _alle(fo, pr, t=0):
+                for i in range(fo.dataFiles.count): alle.append((fo.dataFiles.item(i), pr, fo.name))
+                if t < 4:
+                    for i in range(fo.dataFolders.count): _alle(fo.dataFolders.item(i), pr, t + 1)
+            for j in range(app.data.dataProjects.count):
+                pr = app.data.dataProjects.item(j); _alle(pr.rootFolder, pr.name)
+            weg = []
+            for df, pr, fo in alle:   # Schraeglage-Stimmstoecke: alle Kopien (Johann: unbrauchbar)
+                if df.name.startswith("Stimmstoecke_Register_Fraesen_09-12"): weg.append((df, pr, fo))
+            for nm in ("Diskantboden_Register_Fraesen_09-12", "Sohlen_Register_Fraesen_09-12"):   # nur die neueste Fassung bleibt
+                kopien = sorted([x for x in alle if x[0].name == nm], key=lambda x: x[0].dateModified, reverse=True)
+                weg += kopien[1:]
+            offen = [app.documents.item(i) for i in range(app.documents.count)]
+            for df, pr, fo in weg:
+                try:
+                    for d_ in offen:
+                        try:
+                            if d_.dataFile and d_.dataFile.id == df.id: d_.close(False)
+                        except: pass
+                    df.deleteMe(); log.append("geloescht: %s (%s/%s)" % (df.name, pr, fo))
+                except: log.append("NICHT geloescht %s: %s" % (df.name, traceback.format_exc().splitlines()[-1]))
+            for df, pr, fo in alle:
+                if df not in [w[0] for w in weg]: log.append("bleibt: %s (%s/%s)" % (df.name, pr, fo))
+            open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Aufraeumen fertig: " + LOG); return
+        if modus == "sohlen":   # 09.12. (Johann): Stimmstocksohlen Registermodell, Holz 3 mm, Schieberkanal oben
+            BL_ORDNER = "C:\\ACAD-DWG\\0-Markus-3D\\Registerschieber\\Sohlen_09-12\\"
+            BL_DOC = "Sohlen_Register_Fraesen_09-12"; BL_BESCHR = "Stimmstocksohlen cis/fis/H/E, Holz 3 mm: T15 Durchbrueche und Aussenkontur"
+            doc = _sohlen_neu(app, ui); _bl_post(app, doc)
+            open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Sohlen fertig: " + LOG); return
+        if modus == "boden":   # 09.12. (Johann): Diskantboden Registermodell, Holz 4 mm, Innenseite oben
+            BL_ORDNER = "C:\\ACAD-DWG\\0-Markus-3D\\Registerschieber\\Boden_09-12\\"
+            BL_DOC = "Diskantboden_Register_Fraesen_09-12"; BL_BESCHR = "Diskantboden Registermodell, Holz 4 mm, Innenseite oben: T25/T15 Taschen, T12 Sackloecher, T15 Durchbrueche und Aussenkontur"
+            doc = _boden_neu(app, ui); _bl_post(app, doc)
+            open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Boden fertig: " + LOG); return
+        if modus == "schieber":   # 08.12. (Johann): Registerschieber FR4 0,6 mit dem 1,5-mm-Schaftfraeser, ohne Haltestege
+            BL_ORDNER = "C:\\ACAD-DWG\\0-Markus-3D\\Fraesen\\Register_Schieber\\"; BL_WZ = "1.5s"
+            BL_DOC = "Register_Schieber_Fraesen_08-12"; BL_BESCHR = "Registerschieber A/B, FR4 0,6 mm, 1,5-mm-Schaftfraeser, ohne Haltestege"
+            doc = _bl_neu(app, ui); _bl_post(app, doc)
+            open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Schieber fertig: " + LOG); return
+        if modus == "bleche":   # 03.12.: Blechteile der Registermechanik, alles mit T2, je Teil eine NC-Datei
+            doc = _bl_neu(app, ui); _bl_post(app, doc)
+            open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Bleche fertig: " + LOG); return
+        if modus == "speichern":   # 03.12. abends: aktives Dokument (Registermechanik 682) neben dem POM-Fraesdokument speichern
+            doc = app.activeDocument; df = None
+            for j in range(app.data.dataProjects.count):
+                df = _suche(app.data.dataProjects.item(j).rootFolder, "Register_POM_Fraesen_v7_POM4mm")
+                if df: break
+            fo = df.parentFolder if df else app.data.activeProject.rootFolder
+            ok = doc.saveAs("Registermechanik_682_03-12", fo, "Registermechanik knick_c: Umlenkhebel flach Z 9-11 (18,6/33), Lager 682, Lager Z 11", "")
+            adsk.doEvents()
+            log.append("gespeichert: %s in %s (%s)" % (doc.name, fo.name, ok)); open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); return
+        if modus == "stimmstoecke":   # 09.12.: neue Stimmstoecke (Registermodell, Oktavchor kuerzer) als ein Dokument laden
+            import glob as _gl
+            od = "C:\\ACAD-DWG\\0-Markus-3D\\Registerschieber\\Stimmstoecke_09-12\\"
+            doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType); doc.activate(); adsk.doEvents()
+            des = adsk.fusion.Design.cast(doc.products.itemByProductType("DesignProductType")); root = des.rootComponent; im = app.importManager
+            y = 0.0
+            for pf in sorted(_gl.glob(od + "*.step")):
+                occ = root.occurrences.addNewComponent(adsk.core.Matrix3D.create()); occ.component.name = os.path.basename(pf)[:-5]
+                im.importToTarget(im.createSTEPImportOptions(pf), occ.component)
+                m = adsk.core.Matrix3D.create(); m.translation = adsk.core.Vector3D.create(0, y / 10.0, 0); occ.transform2 = m
+                if des.designType == adsk.fusion.DesignTypes.ParametricDesignType and des.snapshots.hasPendingSnapshot: des.snapshots.add()
+                y += 130.0; log.append("geladen: " + pf)
+            try: app.activeViewport.fit()
+            except: pass
+            open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); return
+        if modus == "laden":   # 03.12.: aktuelles Register-Modell (CI-Lauf 02.12. 19:30) als neues Dokument laden
+            pf = "C:\\ACAD-DWG\\0-Markus-3D\\Registerschieber\\Registermechanik_682_03-12.step"
+            app.importManager.importToNewDocument(app.importManager.createSTEPImportOptions(pf)); adsk.doEvents()
+            try: app.activeViewport.fit()
+            except: pass
+            log.append("geladen: " + pf); open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); return
         if modus == "loeschen":   # 03.12.: alte POM-Fraesdokumente schliessen und loeschen (auf Johanns Wunsch)
             weg = ["Register_POM_Fraesen_Schieber06", "Register_POM_Fraesen_v2", "Register_POM_Fraesen_v3", "Register_POM_Fraesen_v4", "Register_POM_Fraesen_v5", "Register_POM_Fraesen_v6"]
             for d_ in [app.documents.item(i) for i in range(app.documents.count)]:
