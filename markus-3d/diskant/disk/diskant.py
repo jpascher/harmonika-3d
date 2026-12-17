@@ -963,7 +963,7 @@ for n_w, b_ in _wb:
     _wand_l[n_w] = cq.Solid.makeCylinder(1.3, abs(xi - xa) + 1.0, cq.Vector(xa - ri * 0.5, ym_, _Z_SCHR), cq.Vector(ri, 0, 0))
     teile.append((f"Verdeckstuetze_{s_n}", stz, "Holz"))
     teile.append((f"Verdeck_Raendelschraube_{s_n}", _raendel_x(xa, ym_, _Z_SCHR, ri, 8.0, 3.0, 2.4, _l_schr), "Schraube"))
-teile = [(n_, schneide(s_, _boden_l) if n_ == "Diskantboden" else (s_.cut(_wand_l[n_]) if n_ in _wand_l else s_), f_) for n_, s_, f_ in teile]
+teile = [(n_, schneide(s_, _boden_l) if n_ in ("Diskantboden", "Register_Fuehrungstraeger_A") else (s_.cut(_wand_l[n_]) if n_ in _wand_l else s_), f_) for n_, s_, f_ in teile]   # 17.12.: Stuetzenschrauben auch durch die POM-Platte
 print("Verdeckstuetzen (X, Y Mitte):", STUETZEN, "Schraube seitlich bei Z", _Z_SCHR)
 
 # ---- Verdeck-Front: in der Mitte fehlte eine Blume -> Rosette aus Blume1.dxf in die Luecke (durchgebrochen wie die anderen)

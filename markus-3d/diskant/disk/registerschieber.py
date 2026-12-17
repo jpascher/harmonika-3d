@@ -208,7 +208,7 @@ STEG_2 = 1.0                      # feste Fuehrung zwischen den beiden Schiebern
 RAND_2 = 1.5                      # Streifen ueber die Lochreihe hinaus (aussen)
 FENSTER_2 = 0.2                   # Fenster je Seite groesser als das Loch
 LASCHE_2 = 1.5                    # Material hinter dem Rastschlitz
-HUB_RESERVE_2 = 0.4               # Hub ueber dem kleinsten noetigen (Rasttoleranz; 17.12. 0,8 -> 0,4 fuer FREI_2)
+HUB_RESERVE_2 = 0.8               # Hub ueber dem kleinsten noetigen (Rasttoleranz; 17.12. abends wieder 0,8 -> Hub 9,5, Spiel der Zugstangen)
 FREI_2 = FREI + 0.5               # 17.12.: Kulisse (Nut + 1 mm Steg) und M-Leiste in Stellung auf 0,5 mm vor dem Stockende
 
 

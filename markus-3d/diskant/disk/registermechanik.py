@@ -688,8 +688,8 @@ def _lage(n_, s_, th):
         return s_.translate(k1 - k0)
     if ZWEI:
         import registermechanik_zwei as _z, sys as _sys
-        dx_ = _z.versatz(_sys.modules[__name__], n_, th)
-        if dx_ is not None: return s_.translate(V(dx_, 0, 0))
+        l_ = _z.lage(_sys.modules[__name__], n_, s_, th)
+        if l_ is not None: return l_
     for nm in ("B", "A"):
         if n_ == f"Register_Winkelhebel_{nm}":
             P = KIN["piv"][nm]; return s_.rotate(V(P, PY, 0), V(P, PY, 1), phi(th, nm) - phi(th0, nm))
@@ -724,6 +724,9 @@ def wege(INSTR, L, teile, schritt=2.0):
         zl_ = sorted(n_ for n_ in namen_bew if n_.startswith("Register_Zwei_Leiste_"))
         paare += [("Register_Kulisse_A", n_) for n_ in zl_]
         paare += [(a_, b_) for a_ in zl_ if a_.startswith("Register_Zwei_Leiste_M") for b_ in zl_ if b_.startswith("Register_Zwei_Leiste_R")]
+        zw_ = sorted(n_ for n_ in namen_bew if n_.startswith("Register_Zwei_Welle_"))     # Wellen/Zapfen/Arme gegeneinander und gegen die Stangen
+        paare += [(a_, b_) for a_ in zw_ if a_.startswith("Register_Zwei_Welle_R") for b_ in zw_ if b_.startswith("Register_Zwei_Welle_M")]
+        paare += [(a_, b_) for a_ in zw_ for b_ in zl_]
     koll = {}
     for th in ths:
         lage = {n_: _lage(n_, s_, th) for n_, s_ in bew}
