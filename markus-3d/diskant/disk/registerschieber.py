@@ -239,24 +239,32 @@ def loecher_zwei(G, s):
     return out
 
 
+STEG_2 = 1.0                      # 17.12. (Johann): feste Fuehrung zwischen den beiden Schiebern, 1 mm breit
+RAND_2 = 1.5                      # Streifen ueber die Lochreihe hinaus (aussen)
+FENSTER_2 = 0.2                   # Fenster je Seite groesser als das Loch
+
+
 def umrisse_zwei(INSTR):
-    """[(Stock, Schieber oben (R), Schieber unten (M))] in Stellung zu."""
-    G = mass_zwei(INSTR); h2, d, hub = G["h"] / 2, G["d"], G["hub"]
+    """17.12. (Johann): Standardschieber = Streifen mit Fenstern, einer je Lochreihe, dazwischen 1 mm feste Fuehrung.
+    [(Stock, Streifen oben (R), Streifen unten (M))] in Stellung zu (Zeichnungslage); auf = um G['hub'] nach +X.
+    Fenster: ueber jedem geschalteten Loch um den Hub nach -X versetzt (deckt sich erst in Stellung auf),
+    ueber dem L-Loch so lang, dass es in beiden Stellungen ganz offen ist."""
+    G = mass_zwei(INSTR); hub, f = G["hub"], FENSTER_2
     erg = []
     for s in stoecke(INSTR):
         ym = (s["ylo"] + s["yhi"]) / 2
-        P = {}
+        H = loecher_zwei(G, s); P = {}
         for band, y in (("hi", s["yhi"]), ("lo", s["ylo"])):
-            if band == "hi": yi, ya = ym + 0.6, y + 4.9 + UEB_2; yr = (ya, ya + RUECKEN_2)
-            else: ya, yi = y - 4.9 - UEB_2, ym - 0.6; yr = (ya - RUECKEN_2, ya)
-            zaehne = []
-            for x, er in s["tri"]:
-                if er == band: x0, x1 = x - h2 - UEB_2, x + h2 + UEB_2               # Einzelloch
-                else: x0, x1 = x + d - h2 - (d - h2), x + d + h2 + UEB_2               # rechtes Paarloch, links bis Stegmitte
-                zaehne.append(sbox(x0, min(yi, ya), x1, max(yi, ya)))
-            xs0 = min(z.bounds[0] for z in zaehne); xs1 = max(z.bounds[2] for z in zaehne) + hub
-            ruecken = sbox(xs0, yr[0], xs1, yr[1])
-            P[band] = unary_union(zaehne + [ruecken])
+            y0, y1 = (ym + STEG_2 / 2, y + 4.9 + RAND_2) if band == "hi" else (y - 4.9 - RAND_2, ym - STEG_2 / 2)
+            hs = [(c, sch, p_) for i, c, r, sch, p_ in H if r == band]
+            xa = min(p_.bounds[0] for c, sch, p_ in hs) - hub - 3.0
+            xb = max(p_.bounds[2] for c, sch, p_ in hs) + 3.0
+            fen = []
+            for c, sch, p_ in hs:
+                bx0, by0, bx1, by1 = p_.bounds
+                if sch: fen.append(sbox(bx0 - hub - f, by0 - f, bx1 - hub + f, by1 + f))
+                else:   fen.append(sbox(bx0 - hub - f, by0 - f, bx1 + f, by1 + f))
+            P[band] = sbox(xa, y0, xb, y1).difference(unary_union(fen))
         erg.append((s, P["hi"], P["lo"]))
     return erg
 
@@ -287,12 +295,14 @@ def teile_zwei(INSTR, z0, xw0, xw1, _box=None):
     import cadquery as cq
     out = []; G = mass_zwei(INSTR)
     print(f"   Registerschieber (zwei je Stock): Tripelteilung {G['p']:g}, Oeffnungen {G['h']:g} x 9,8, "
-          f"Hub {G['hub']:g} (moeglich {G['hub_min']:g}..{G['hub_max']:g}); oben schaltet R, unten M, L immer offen")
+          f"Hub {G['hub']:g} (moeglich {G['hub_min']:g}..{G['hub_max']:g}); Streifen mit Fenstern, 1 mm Fuehrung dazwischen; oben schaltet R, unten M, L immer offen")
     for s, Ph, Pl in umrisse_zwei(INSTR):
         for nm, P in (("R", Ph), ("M", Pl)):
             P = P.simplify(0.001)
-            assert isinstance(P, Polygon) and not P.interiors, f"Registerschieber {nm}: Umriss nicht einfach"
-            sol = cq.Workplane("XY").polyline(list(P.exterior.coords)[:-1]).close().extrude(T_SCH).translate((0, 0, z0)).val()
+            assert isinstance(P, Polygon), f"Registerschieber {nm}: Umriss nicht zusammenhaengend"
+            def _w(c_): return cq.Wire.makePolygon([cq.Vector(x_, y_, 0) for x_, y_ in list(c_.coords)[:-1]], close=True)
+            fl_ = cq.Face.makeFromWires(_w(P.exterior), [_w(r_) for r_ in P.interiors])
+            sol = cq.Solid.extrudeLinear(fl_, cq.Vector(0, 0, T_SCH)).translate(cq.Vector(0, 0, z0))
             out.append((f"Registerschieber_{nm}_{s['reihe']}.reihe", sol))
     f = pruefe_zwei(INSTR)
     print("   Registerschieber Pruefung:", "alle 4 Register in allen Stimmstoecken sauber" if not f else "FEHLER " + "; ".join(f))
