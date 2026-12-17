@@ -8,7 +8,8 @@
 #
 # Loesung: zwei Ebenen.
 #   M-Leiste UEBER den Streifen (wie die bisherige Leiste, Z_LEI), 4 Passstifte nach unten in die M-Schlitze,
-#     oben mit Lager 681 in der Kulisse -> die M-Stifte sind selbst die Kulissenfolger (4 Nuten, 35 mm auseinander).
+#     17.12. nachmittags (Johann): Buegel starr mit den Schiebern -> je Buegel nur EIN Antriebsstift in der Kulisse,
+#     die Kulisse hat nur 2 Nuten (M-Stift ueber der Luecke Reihe 3/2 auf dem Schlitz-X, R-Stift in der Luecke Reihe 4/3 13,6 mm weiter -X).
 #     M (untere Stockhaelfte) statt R, weil die Kulisse vorne sonst um den ganzen Weg ueber den Rahmen hinausreicht.
 #   R-Leiste UNTER den Streifen, in einer Gasse der POM-Grundplatte (Z 2,8-4,0), 4 Stifte nach oben in die R-Schlitze
 #     (enden unter der M-Leiste). Ein Arm in der Luecke zwischen Reihe 4 und Reihe 3 nach -X, dort EIN Antriebsstift
@@ -59,16 +60,17 @@ def geometrie(INSTR):
     yR = [s["yhi"] + 4.9 + rs.RAND_2 - rs.ST / 2 for s in S]        # Mitte des R-Schlitzes (von der Aussenkante)
     yM = [s["ylo"] - 4.9 - rs.RAND_2 + rs.ST / 2 for s in S]
     # Luecke zwischen Reihe 4 (unten in Y) und Reihe 3 fuer den M-Antriebsstift
-    s3, s4 = sorted(S, key=lambda s: s["ylo"])[:2]
-    y_gap = ((s4["yhi"] + 4.9 + rs.RAND_2) + (s3["ylo"] - 4.9 - rs.RAND_2)) / 2
-    return dict(G=G, hub=hub, xs=xs, S=S, yR=yR, yM=yM, yMa=y_gap, xMa=xs - DX_M)
+    s_ = sorted(S, key=lambda s: s["ylo"])
+    def luecke(a, b): return ((a["yhi"] + 4.9 + rs.RAND_2) + (b["ylo"] - 4.9 - rs.RAND_2)) / 2
+    # R-Antrieb in der Luecke Reihe 4/3, M-Antrieb in der Luecke Reihe 3/2 (Nuten in Y getrennt, breiter Steg)
+    return dict(G=G, hub=hub, xs=xs, S=S, yR=yR, yM=yM, yMa=luecke(s_[0], s_[1]), xMa=xs - DX_M, yMm=luecke(s_[1], s_[2]))
 
 
 def kinematik(INSTR, n=600):
     """Bahnen der Folger in Kulissenkoordinaten (Kulisse bewegt sich +Y um w), Nuten, Pruefungen."""
     g = geometrie(INSTR); hub, xs = g["hub"], g["xs"]
     ws = [-UEBER + (T_RAST + 2 * UEBER) * i / n for i in range(n + 1)]
-    folger = [("M", xs, y) for y in g["yM"]] + [("R", g["xMa"], g["yMa"])]
+    folger = [("M", xs, g["yMm"]), ("R", g["xMa"], g["yMa"])]
     bahnen, steil = [], 0.0
     for art, x0, y0 in folger:
         pts = []
@@ -191,7 +193,7 @@ def teile3d(rm, INSTR, L, RI, B, box):
     # ---- Nuten aus der Bewegung (Kulissenlage bei Rast 1 = Modelllage)
     n_ = 500
     ths = [rm.TH_MIN + (rm.TH_MAX - rm.TH_MIN) * i / n_ for i in range(n_ + 1)]
-    folger = [("M", xs, y) for y in g["yM"]] + [("R", g["xMa"], g["yMa"])]
+    folger = [("M", xs, g["yMm"]), ("R", g["xMa"], g["yMa"])]
     nuten, steil = [], 0.0
     for art, x0, y0 in folger:
         pts = []
@@ -242,15 +244,17 @@ def teile3d(rm, INSTR, L, RI, B, box):
     rm.VERST_LOECHER.append(zyl(rm.D_STIFT / 2, (P[0], P[1], 3.9), (0, 0, 1), rm.Z_VERST - 3.9 + 0.5))
     schnitte.append(("Diskantboden", zyl(rm.D_STIFT / 2, (P[0], P[1], 2.0), (0, 0, 1), 4.0 - 2.0 + 0.1)))
 
-    # ---- M-Leiste (oben, Alu 2) mit 4 Passstiften D1: unten Huelse D3 im M-Schlitz, oben Lager 681 in der Kulisse
+    # ---- M-Leiste (oben, Alu 2) starr mit den M-Schiebern: 4 Passstifte D1 mit Huelse D3 im M-Schlitz, ein Antriebsstift mit Lager 681 in der Kulisse
     ly = (min(g["yM"]) - 4.5, max(g["yM"]) + 4.5)
-    lei_m = sbox(xs - B_LEI / 2, ly[0], xs + B_LEI / 2, ly[1]).difference(unary_union([Point(xs, y).buffer(rm.D_PASS / 2) for y in g["yM"]]))
+    lei_m = sbox(xs - B_LEI / 2, ly[0], xs + B_LEI / 2, ly[1]).difference(unary_union([Point(xs, y).buffer(rm.D_PASS / 2) for y in g["yM"] + [g["yMm"]]]))
     rm.FLACH["Register_Zwei_Leiste_M"] = (lei_m, rm.Z_LEI[1] - rm.Z_LEI[0], "Alu")
     out.append(("Register_Zwei_Leiste_M", xy(lei_m, *rm.Z_LEI), "Alu"))
     for i, y in enumerate(g["yM"]):
-        out.append((f"Register_Zwei_Leiste_M_Stift_{i+1}", zyl(rm.D_PASS / 2, (xs, y, Z_HUELSE[0]), (0, 0, 1), rm.Z_KUL[1] + 0.1 - Z_HUELSE[0]), "Stahl"))
+        out.append((f"Register_Zwei_Leiste_M_Stift_{i+1}", zyl(rm.D_PASS / 2, (xs, y, Z_HUELSE[0]), (0, 0, 1), rm.Z_LEI[1] - Z_HUELSE[0]), "Stahl"))
         out.append((f"Register_Zwei_Leiste_M_Huelse_{i+1}", zyl(1.5, (xs, y, Z_HUELSE[0]), (0, 0, 1), Z_HUELSE[1] - Z_HUELSE[0]).cut(zyl(rm.D_PASS / 2 + 0.01, (xs, y, 0), (0, 0, 1), 9)), "Messing"))
-        out.append((f"Register_Zwei_Leiste_M_Lager_{i+1}", zyl(rm.R_LAGER, (xs, y, rm.Z_KUL[0]), (0, 0, 1), 1.0).cut(zyl(rm.R_ZAPFEN + 0.01, (xs, y, 0), (0, 0, 1), 9)), "Stahl"))
+    ym_ = g["yMm"]                                       # Antriebsstift der M-Leiste (ueber der Luecke Reihe 3/2)
+    out.append(("Register_Zwei_Leiste_M_Antrieb", zyl(rm.D_PASS / 2, (xs, ym_, rm.Z_LEI[0]), (0, 0, 1), rm.Z_KUL[1] + 0.1 - rm.Z_LEI[0]), "Stahl"))
+    out.append(("Register_Zwei_Leiste_M_Antrieb_Lager", zyl(rm.R_LAGER, (xs, ym_, rm.Z_KUL[0]), (0, 0, 1), 1.0).cut(zyl(rm.R_ZAPFEN + 0.01, (xs, ym_, 0), (0, 0, 1), 9)), "Stahl"))
 
     # ---- R-Leiste (unten, Messing 1,1) mit 4 Stiften D3 in den R-Schlitzen und Arm zum Antriebsstift (Lager 681 in der Kulisse)
     lyr = (min(g["yR"]) - 4.0, max(g["yR"]) + 4.0)
@@ -300,7 +304,8 @@ def teile3d(rm, INSTR, L, RI, B, box):
     # hinten eine POM-Schiene mit Lippe am linken Rand auf der Verstaerkungsleiste (dort keine Stoecke) -> Fuehrung in X
     zl = (rm.Z_KUL[1] + 0.1, rm.Z_KUL[1] + 1.0)
     wa = (kx1 + LUFT, L - RI)
-    win = box(*wa, RI + 0.5, yv - 0.5, rm.Z_VERST, zl[1]).fuse(box(kx1 - 0.8, wa[1], RI + 0.5, yv - 0.5, *zl))
+    yw1 = min(ky1 + w_max + 1.0, yv - 0.5)
+    win = box(*wa, RI + 0.5, yw1, rm.Z_VERST, zl[1]).fuse(box(kx1 - 0.8, wa[1], RI + 0.5, yw1, *zl))
     out.append(("Register_Kulissenfuehrung_aussen", win, "Messing"))
     yz = (RI + 0.5, 47.3)
     sch_ = box(kx0 - 3.0, kx0 - LUFT, *yz, rm.Z_VERST, zl[1]).fuse(box(kx0 - 3.0, kx0 + 0.8, *yz, *zl))
@@ -311,5 +316,5 @@ def teile3d(rm, INSTR, L, RI, B, box):
     print(f"   Registermechanik zwei: Hebel mit {len(FOLGE2)} Rasten " + " / ".join(f"{t:+.1f}" for t in rm.RASTEN) + " Grad ("
           + ", ".join(NAMEN2[f] for f in FOLGE2) + f"); Winkelhebel A Drehpunkt X {piv:.1f}, Arm {rm.L1:g}/{lx:.2f}, Kulissenweg Rast 1-4 {T_RAST:g} mm "
           f"(gesamt {w_max - w_min:.1f}); Kulisse X {kx0:.1f}..{kx1:.1f}, Lappen ab X {na.bounds[0] - RAND_LAPPEN:.1f}, Y {zy0:.1f}..{ky1:.1f} bei Rast 1; "
-          f"Nut max {steil:.0f} Grad, Steg min {steg:.1f} mm; M-Leiste oben (4 Folger), R-Leiste unten mit Antriebsstift X {xa:.1f} Y {ya:.1f}")
+          f"Nut max {steil:.0f} Grad, Steg min {steg:.1f} mm; M- und R-Leiste starr mit den Schiebern, je ein Antriebsstift (2 Nuten), R-Leiste unten mit Antriebsstift X {xa:.1f} Y {ya:.1f}")
     return out, schnitte
