@@ -196,14 +196,19 @@ def pruefe_gefraest(INSTR, r=R_FR):
 # ---------------------------------------------------------------------------------------------------------------
 # 17.12.2026 (Johann): Variante "zwei" - zwei einfache Schieber je Stimmstock, einer je Lochreihe (Stockhaelfte).
 # Lochbild und Tripel bleiben wie gehabt; nur die Zuordnung der Choere zu den Loechern wechselt von Tripel zu Tripel:
-#   L sitzt immer im linken Paarloch und bleibt immer offen; das rechte Paarloch und das Einzelloch tragen R bzw. M,
+#   L sitzt immer im rechten Paarloch und bleibt immer offen; das linke Paarloch und das Einzelloch tragen R bzw. M,
 #   abwechselnd so, dass in der oberen Reihe ("hi") nur R und in der unteren Reihe ("lo") nur M geschaltet wird.
-#   Klappe unten (Einzelloch oben):  Mitte = R, rechts = M      Klappe oben (Einzelloch unten): Mitte = M, rechts = R
-# Jeder Schieber ist ein Kamm mit einem Zahn je Tripel in seiner Reihe und hat nur zwei Rasten (zu / auf, Hub HUB_2).
+#   Klappe unten (Einzelloch oben):  links = M, Mitte = R      Klappe oben (Einzelloch unten): links = R, Mitte = M
+# Schieber = Streifen mit Fenstern (Standardschieber), zwei Rasten (zu / auf, auf = um den Hub nach -X), dazwischen
+# eine feste Fuehrung von 1 mm. Betaetigung nur an einem Ende: am Ende mit den langen (hohen) Stimmplatten, grosses X;
+# beide Streifen haben dort eine Lasche mit Rastschlitz auf gleichem X (Kulisse mit 8 Nuten, Rastfolge L, L+R, L+R+M, L+M).
 # Register: L, L+R, L+M, L+R+M ("Oktave allein" entfaellt; R allein = L allein, M+R = L+M klingen gleich).
-UEB_2 = 1.0                       # Ueberdeckung des Zahns ueber das Loch (X und Y)
-RUECKEN_2 = 1.5                   # Kammruecken ausserhalb der Lochreihe
-LUFT_2 = 0.3                      # Mindestabstand Zahn - fremdes Loch
+LUFT_2 = 0.3                      # Mindestabstand Fensterkante - fremdes Loch
+STEG_2 = 1.0                      # feste Fuehrung zwischen den beiden Schiebern, 1 mm breit
+RAND_2 = 1.5                      # Streifen ueber die Lochreihe hinaus (aussen)
+FENSTER_2 = 0.2                   # Fenster je Seite groesser als das Loch
+LASCHE_2 = 1.5                    # Material hinter dem Rastschlitz
+HUB_RESERVE_2 = 0.8               # Hub ueber dem kleinsten noetigen (Rasttoleranz)
 
 
 def art(INSTR):
@@ -212,17 +217,16 @@ def art(INSTR):
 
 def chor_zwei(lage):
     """Chor je Kammer (links, Mitte, rechts) des Tripels in der Variante zwei."""
-    return ("L", "R", "M") if lage == "unten" else ("L", "M", "R")
+    return ("M", "R", "L") if lage == "unten" else ("R", "M", "L")
 
 
 def mass_zwei(INSTR):
-    G = mass(INSTR); p, h, d = G["p"], G["h"], G["d"]
-    # Zahn ueber dem rechten Paarloch darf links das L-Loch nicht beruehren: links nur bis zur Stegmitte
-    lo_min = d + h / 2 + LUFT_2                              # Hub, bis der Zahn das geschaltete Loch frei gibt
-    hi_max = p - d - h / 2 - h / 2 - UEB_2 - LUFT_2           # Hub, bis der Zahn das naechste Loch der Reihe erreicht
-    hub = round((lo_min + hi_max) / 2, 2)
-    G.update(hub=hub, hub_min=round(lo_min, 2), hub_max=round(hi_max, 2), R2=(0.0, hub),
-             REGISTER2={"L": (0.0, 0.0), "LR": (hub, 0.0), "LM": (0.0, hub), "LRM": (hub, hub)})
+    G = mass(INSTR); p, h, d, f = G["p"], G["h"], G["d"], FENSTER_2
+    lo_min = h + 2 * f + LUFT_2                           # Fenster neben dem eigenen Loch (Stellung zu)
+    hi_max = p - d - h - f - LUFT_2                       # Fenster vor dem naechsten geschalteten Loch der Reihe
+    hub = round(min(lo_min + HUB_RESERVE_2, (lo_min + hi_max) / 2), 2)     # kurzer Hub spart Gehaeuselaenge (380)
+    G.update(hub=hub, hub_min=round(lo_min, 2), hub_max=round(hi_max, 2), R2=(0.0, -hub),
+             REGISTER2={"L": (0.0, 0.0), "LR": (-hub, 0.0), "LM": (0.0, -hub), "LRM": (-hub, -hub)})
     return G
 
 
@@ -232,24 +236,26 @@ def loecher_zwei(G, s):
     for i, (x, er) in enumerate(s["tri"]):
         pr = "lo" if er == "hi" else "hi"
         ye = s["yhi"] if er == "hi" else s["ylo"]; yp = s["yhi"] if pr == "hi" else s["ylo"]
-        c_m = "R" if er == "hi" else "M"; c_r = "R" if pr == "hi" else "M"
-        out += [(i, "L", pr, False, sbox(-d + x - h2, yp - 4.9, -d + x + h2, yp + 4.9)),
+        c_m = "R" if er == "hi" else "M"; c_l = "R" if pr == "hi" else "M"
+        out += [(i, c_l, pr, True, sbox(-d + x - h2, yp - 4.9, -d + x + h2, yp + 4.9)),
                 (i, c_m, er, True, sbox(x - h2, ye - 4.9, x + h2, ye + 4.9)),
-                (i, c_r, pr, True, sbox(d + x - h2, yp - 4.9, d + x + h2, yp + 4.9))]
+                (i, "L", pr, False, sbox(d + x - h2, yp - 4.9, d + x + h2, yp + 4.9))]
     return out
 
 
-STEG_2 = 1.0                      # 17.12. (Johann): feste Fuehrung zwischen den beiden Schiebern, 1 mm breit
-RAND_2 = 1.5                      # Streifen ueber die Lochreihe hinaus (aussen)
-FENSTER_2 = 0.2                   # Fenster je Seite groesser als das Loch
+def schlitz_zwei(INSTR):
+    """Rastschlitzmitte (Stellung zu) fuer alle Stoecke gleich: in Stellung auf noch FREI hinter dem laengsten Stock."""
+    G = mass_zwei(INSTR)
+    return max(s["tri"][-1][0] for s in stoecke(INSTR)) + G["stock_ende"] + FREI + G["hub"]
 
 
 def umrisse_zwei(INSTR):
-    """17.12. (Johann): Standardschieber = Streifen mit Fenstern, einer je Lochreihe, dazwischen 1 mm feste Fuehrung.
-    [(Stock, Streifen oben (R), Streifen unten (M))] in Stellung zu (Zeichnungslage); auf = um G['hub'] nach +X.
-    Fenster: ueber jedem geschalteten Loch um den Hub nach -X versetzt (deckt sich erst in Stellung auf),
-    ueber dem L-Loch so lang, dass es in beiden Stellungen ganz offen ist."""
-    G = mass_zwei(INSTR); hub, f = G["hub"], FENSTER_2
+    """Standardschieber = Streifen mit Fenstern, einer je Lochreihe, dazwischen 1 mm feste Fuehrung.
+    [(Stock, Streifen oben (R), Streifen unten (M), Schlitzmitte X)] in Stellung zu; auf = um G['hub'] nach -X.
+    Fenster: ueber jedem geschalteten Loch um den Hub nach +X versetzt (deckt sich erst in Stellung auf),
+    ueber dem L-Loch nach +X um den Hub verlaengert (in beiden Stellungen ganz offen).
+    Am grossen X eine Lasche bis hinter den Rastschlitz (Breite SW, Tiefe ST von der Aussenkante)."""
+    G = mass_zwei(INSTR); hub, f = G["hub"], FENSTER_2; xs = schlitz_zwei(INSTR)
     erg = []
     for s in stoecke(INSTR):
         ym = (s["ylo"] + s["yhi"]) / 2
@@ -257,22 +263,23 @@ def umrisse_zwei(INSTR):
         for band, y in (("hi", s["yhi"]), ("lo", s["ylo"])):
             y0, y1 = (ym + STEG_2 / 2, y + 4.9 + RAND_2) if band == "hi" else (y - 4.9 - RAND_2, ym - STEG_2 / 2)
             hs = [(c, sch, p_) for i, c, r, sch, p_ in H if r == band]
-            xa = min(p_.bounds[0] for c, sch, p_ in hs) - hub - 3.0
-            xb = max(p_.bounds[2] for c, sch, p_ in hs) + 3.0
+            xa = min(p_.bounds[0] for c, sch, p_ in hs) - 3.0
+            xb = xs + SW / 2 + LASCHE_2
             fen = []
             for c, sch, p_ in hs:
                 bx0, by0, bx1, by1 = p_.bounds
-                if sch: fen.append(sbox(bx0 - hub - f, by0 - f, bx1 - hub + f, by1 + f))
-                else:   fen.append(sbox(bx0 - hub - f, by0 - f, bx1 + f, by1 + f))
-            P[band] = sbox(xa, y0, xb, y1).difference(unary_union(fen))
-        erg.append((s, P["hi"], P["lo"]))
+                if sch: fen.append(sbox(bx0 + hub - f, by0 - f, bx1 + hub + f, by1 + f))
+                else:   fen.append(sbox(bx0 - f, by0 - f, bx1 + hub + f, by1 + f))
+            sl = sbox(xs - SW / 2, y1 - ST, xs + SW / 2, y1 + 1) if band == "hi" else sbox(xs - SW / 2, y0 - 1, xs + SW / 2, y0 + ST)
+            P[band] = sbox(xa, y0, xb, y1).difference(unary_union(fen + [sl]))
+        erg.append((s, P["hi"], P["lo"], xs))
     return erg
 
 
 def pruefe_zwei(INSTR):
     """Alle 4 Register in jedem Stimmstock: geschaltete Loecher ganz zu bzw. ganz offen, L immer ganz offen."""
     fehler = []; G = mass_zwei(INSTR)
-    for s, Ph, Pl in umrisse_zwei(INSTR):
+    for s, Ph, Pl, xs in umrisse_zwei(INSTR):
         H = loecher_zwei(G, s)
         for name, (a, b) in G["REGISTER2"].items():
             U = unary_union([translate(Ph, a, 0), translate(Pl, b, 0)])
@@ -285,18 +292,21 @@ def pruefe_zwei(INSTR):
 
 
 def bedarf_zwei(INSTR):
-    G = mass_zwei(INSTR); xs0, xs1 = [], []
-    for s, Ph, Pl in umrisse_zwei(INSTR):
-        for P in (Ph, Pl): xs0.append(P.bounds[0] - TOL); xs1.append(P.bounds[2] + G["hub"] + TOL)
-    return min(xs0), max(xs1)
+    """Ueberstrichener Bereich in X: Stimmstoecke (beide Enden) bzw. Streifen, am grossen X Lasche samt Kulissennut."""
+    import registermechanik as _rm
+    G = mass_zwei(INSTR); xs = schlitz_zwei(INSTR)
+    x0 = min(min(s["tri"][0][0] for s in stoecke(INSTR)) - G["stock_ende"],
+             min(min(P.bounds[0] for P in (Ph, Pl)) for s, Ph, Pl, x_ in umrisse_zwei(INSTR)))
+    x1 = max(xs + SW / 2 + LASCHE_2, xs + _rm.R_LAGER + _rm.RAND_KUL)
+    return x0 - TOL, x1 + TOL
 
 
 def teile_zwei(INSTR, z0, xw0, xw1, _box=None):
     import cadquery as cq
     out = []; G = mass_zwei(INSTR)
     print(f"   Registerschieber (zwei je Stock): Tripelteilung {G['p']:g}, Oeffnungen {G['h']:g} x 9,8, "
-          f"Hub {G['hub']:g} (moeglich {G['hub_min']:g}..{G['hub_max']:g}); Streifen mit Fenstern, 1 mm Fuehrung dazwischen; oben schaltet R, unten M, L immer offen")
-    for s, Ph, Pl in umrisse_zwei(INSTR):
+          f"Hub {G['hub']:g} nach -X (moeglich {G['hub_min']:g}..{G['hub_max']:g}); Streifen mit Fenstern, 1 mm Fuehrung dazwischen; oben schaltet R, unten M, L immer offen; Rastschlitze bei X {schlitz_zwei(INSTR):.1f}")
+    for s, Ph, Pl, xs in umrisse_zwei(INSTR):
         for nm, P in (("R", Ph), ("M", Pl)):
             P = P.simplify(0.001)
             assert isinstance(P, Polygon), f"Registerschieber {nm}: Umriss nicht zusammenhaengend"
@@ -310,4 +320,4 @@ def teile_zwei(INSTR, z0, xw0, xw1, _box=None):
 
 
 def flach_zwei(INSTR):
-    return [(f"Registerschieber_{nm}_{s['reihe']}", freistiche(P)) for s, Ph, Pl in umrisse_zwei(INSTR) for nm, P in (("R", Ph), ("M", Pl))]
+    return [(f"Registerschieber_{nm}_{s['reihe']}", freistiche(P)) for s, Ph, Pl, xs in umrisse_zwei(INSTR) for nm, P in (("R", Ph), ("M", Pl))]
