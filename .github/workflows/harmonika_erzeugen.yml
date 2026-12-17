@@ -90,6 +90,10 @@ on:
         description: "Vorschau (GLB + Bild) erzeugen"
         type: boolean
         default: true
+      neu_rechnen:
+        description: "Immer neu rechnen, auch wenn genau diese Ausfuehrung schon vorliegt (z. B. nach Aenderungen am Generator)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -185,9 +189,12 @@ jobs:
           PLATTEN: ${{ steps.p.outputs.platten }}
           BELEGUNG: ${{ steps.p.outputs.belegung }}
           SCHIEBER: ${{ steps.p.outputs.schieber }}
+          NEU: ${{ inputs.neu_rechnen }}
         run: |
           schon=""
-          if [ -n "$SCHIEBER" ] && [ -z "$SAMMEL" ]; then
+          if [ "$NEU" = "true" ]; then
+            echo "Neu rechnen erzwungen"
+          elif [ -n "$SCHIEBER" ] && [ -z "$SAMMEL" ]; then
             echo "Registerschieber (in Entwicklung): immer neu rechnen"
           elif [ -n "$SAMMEL" ] && gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$(gh api repos/$GITHUB_REPOSITORY/releases/tags/modelle --jq .id)/assets?per_page=100" --jq '.[].name' | grep -qx "${SAMMEL}_step.zip"; then
             schon="${{ github.server_url }}/${{ github.repository }}/releases/download/modelle/${SAMMEL}_step.zip"
