@@ -113,6 +113,11 @@ def main():
             _suf = "_Registerschieber" + (f"_T{_kt.replace('.', ',')}" if _kt else "")
             _t = _re.sub(r"^(name\s*=\s*)(\S+)", lambda m: m.group(1) + m.group(2) + _suf, _t, count=1, flags=_re.M)
             if _kt: _t = _re.sub(r"^klappenteilung\s*=.*$", f"klappenteilung = {_kt}", _t, count=1, flags=_re.M)
+            _ra = os.environ.get("REGISTER_ART", "").strip()       # 17.12.2026: Registervariante zwei (4 Register, einseitige Mechanik)
+            if _ra:
+                if _re.search(r"^register_art\s*=", _t, flags=_re.M): _t = _re.sub(r"^register_art\s*=.*$", f"register_art = {_ra}", _t, count=1, flags=_re.M)
+                else: _t = _re.sub(r"^(klappenteilung\s*=.*)$", lambda m: m.group(1) + f"\nregister_art = {_ra}", _t, count=1, flags=_re.M)
+                if _ra == "zwei": _t = _re.sub(r"^(name\s*=\s*\S+)", lambda m: m.group(1) + "_zwei", _t, count=1, flags=_re.M)
             liste = os.path.join(aus, "tastenliste_registerschieber.txt"); open(liste, "w", encoding="utf-8").write(_t)
         roh = os.path.join(aus, "diskant_roh")
         nur_reg = os.environ.get("NUR_REGISTER") == "1"     # 29.11.2026 (Johann): nur Registermechanik zum Ansehen

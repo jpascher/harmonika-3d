@@ -11,7 +11,7 @@ LISTEN = {"teil": ["bass", "diskant"], "bass_variante": ["markus", "marie38", "e
           "griffstock": ["standard", "traditionell", "kugellager", "kolben", "kolben12", "winkel", "winkel_ital"],
           "knoepfe": ["50", "44", "46", "48", "52", "54", "33", "36"], "abstand": ["20", "19", "18"]}
 STANDARD = {"teil": "bass", "bass_variante": "markus", "teilung": "standard", "laenge": "", "breite": "", "instrument": "markus",
-            "griffstock": "standard", "knoepfe": "50", "abstand": "", "hebel": "", "platten": "", "belegung": "", "vorschau": "ja", "registerschieber": "", "klappenteilung": "", "nur_register": "", "register_hebel": "", "endform": ""}
+            "griffstock": "standard", "knoepfe": "50", "abstand": "", "hebel": "", "platten": "", "belegung": "", "vorschau": "ja", "registerschieber": "", "klappenteilung": "", "nur_register": "", "register_hebel": "", "register_art": "", "endform": ""}
 # Feldtitel im Issue-Formular (.github/ISSUE_TEMPLATE/modell_anfrage.yml) -> Feld
 TITEL = {"Teil": "teil", "Bass: Bassteil": "bass_variante", "Bass: Knopfteilung": "teilung",
          "Bass: Gehäuselänge (nur Markus-Bass, mm)": "laenge", "Gehäuselänge (mm)": "laenge", "Gehäusebreite (mm)": "breite", "Bass: Belegung (nur v340)": "belegung", "Bass: Belegung (nicht beim Markus-Bass)": "belegung", "Bass: Belegung": "belegung",
@@ -115,6 +115,13 @@ def pruefe(w):
         if rh_ not in ("zwei", "knick_a", "knick_b", "knick_c", "seil"): raise ValueError(f"Registerhebel '{rh_}' unbekannt")
         a["register_hebel"] = rh_
         if rh_ != "zwei" and a["instrument"] != "register": a["titel"] += f", Hebel {rh_}"
+        ra_ = (a.get("register_art") or "doppel").strip().lower()       # 17.12.2026 (Johann): doppel (6 Register) oder zwei (4 Register, einseitig)
+        if ra_ not in ("doppel", "zwei"): raise ValueError(f"Registerart '{ra_}' unbekannt (doppel, zwei)")
+        a["register_art"] = ra_
+        if ra_ == "zwei":
+            a["register_hebel"] = "knick_c"                      # einseitige Mechanik nur mit dem Knick-Hebel (Koppelstange)
+            if not a.get("klappenteilung") or a["instrument"] == "register": a["klappenteilung"] = "26.25"   # urspruengliche Teilung passt ins 380er Gehaeuse
+            a["titel"] += ", Register zwei (4 Register)"
         if a.get("klappenteilung"):
             try: kt_ = float(a["klappenteilung"].replace(",", "."))
             except ValueError: raise ValueError(f"Klappenteilung '{a['klappenteilung']}' ist keine Zahl")
@@ -122,7 +129,7 @@ def pruefe(w):
             a["klappenteilung"] = f"{kt_:g}"
             if a["instrument"] != "register": a["titel"] += f", Klappenteilung {kt_:g}"
     else:
-        a["klappenteilung"] = ""
+        a["klappenteilung"] = ""; a["register_art"] = ""
     # 28.11.2026: Name im Sammel-Release "modelle", falls genau diese Ausfuehrung dort schon liegt (dann nicht neu rechnen)
     a["sammel"] = ""
     if a["teil"] == "diskant" and a.get("endform"):
@@ -130,7 +137,7 @@ def pruefe(w):
     elif a["teil"] == "diskant" and a["instrument"] == "strasser":
         a["sammel"] = "" if a["platten"] else f"Diskant_Strasser_traditionell_{a['knoepfe']}K_20mm"
     elif a["teil"] == "diskant" and a["instrument"] == "register":
-        a["sammel"] = "" if a["platten"] else "Diskant_Markus_standard_50K_20mm_Register"
+        a["sammel"] = "" if a["platten"] or a.get("register_art") == "zwei" else "Diskant_Markus_standard_50K_20mm_Register"
     elif a["teil"] == "diskant" and not (a["platten"] or a["laenge"] or a["breite"] or a["schieber"]):
         a["sammel"] = f'Diskant_{a["instrument"].capitalize()}_{a["griffstock"]}_{a["knoepfe"]}K_{a["abstand"]}mm'
     elif a["teil"] == "bass" and not (a["belegung"] or a["breite"]):
@@ -151,7 +158,7 @@ def main():
         grund = " ".join(str(e).split())
         print("Auswahl ungueltig:", grund)
         out.write("ok=nein\n"); out.write(f"grund={grund}\n"); return
-    for k in ("teil", "variante", "teilung", "laenge", "breite", "vorschau", "platten", "belegung", "titel", "sammel", "schieber", "klappenteilung", "nur_register", "register_hebel", "endform"):
+    for k in ("teil", "variante", "teilung", "laenge", "breite", "vorschau", "platten", "belegung", "titel", "sammel", "schieber", "klappenteilung", "nur_register", "register_hebel", "register_art", "endform"):
         out.write(f"{k}={a[k]}\n")
     out.write("ok=ja\n")
     print("Auswahl:", json.dumps({k: a[k] for k in ("teil", "variante", "teilung", "laenge", "breite", "vorschau", "platten", "belegung")}, ensure_ascii=False))

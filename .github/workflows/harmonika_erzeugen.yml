@@ -86,6 +86,11 @@ on:
         type: choice
         options: [zwei, knick_a, knick_b, knick_c, seil]
         default: zwei
+      register_art:
+        description: "Registerschieber: doppel (6 Register, Mechanik an beiden Enden) oder zwei (4 Register, zwei Streifen je Stock, Mechanik nur am Ende mit den langen Platten; Klappenteilung 26,25)"
+        type: choice
+        options: [doppel, zwei]
+        default: doppel
       vorschau:
         description: "Vorschau (GLB + Bild) erzeugen"
         type: boolean
@@ -125,6 +130,7 @@ jobs:
       klappenteilung: ${{ steps.p.outputs.klappenteilung }}
       nur_register: ${{ steps.p.outputs.nur_register }}
       register_hebel: ${{ steps.p.outputs.register_hebel }}
+      register_art: ${{ steps.p.outputs.register_art }}
       endform: ${{ steps.p.outputs.endform }}
       titel: ${{ steps.p.outputs.titel }}
       schon: ${{ steps.s.outputs.schon }}
@@ -177,6 +183,7 @@ jobs:
           IN_KLAPPENTEILUNG: ${{ inputs.klappenteilung }}
           IN_NUR_REGISTER: ${{ inputs.nur_register }}
           IN_REGISTER_HEBEL: ${{ inputs.register_hebel }}
+          IN_REGISTER_ART: ${{ inputs.register_art }}
           IN_ENDFORM: ${{ inputs.endform }}
         run: python3 markus-3d/ci/auswahl.py
       - name: Schon gerechnet?
@@ -267,6 +274,7 @@ jobs:
           KLAPPENTEILUNG: ${{ needs.auswahl.outputs.klappenteilung }}
           NUR_REGISTER: ${{ needs.auswahl.outputs.nur_register }}
           REG_HEBEL: ${{ needs.auswahl.outputs.register_hebel }}
+          REGISTER_ART: ${{ needs.auswahl.outputs.register_art }}
           ENDFORM: ${{ needs.auswahl.outputs.endform }}
         run: xvfb-run -a python3 markus-3d/ci/erzeuge_ci.py "$TEIL" "$VARIANTE" "$TEILUNG" "$LAENGE" ergebnis "$VORSCHAU"
       - name: Protokoll bei Fehler sichern
