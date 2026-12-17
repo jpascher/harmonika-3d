@@ -93,6 +93,8 @@ def erzeuge(inst):
     out = {"name": inst.get("name", ""), "choerig": ch, "reihen": {}, "knopfabstand": float(inst["knopfabstand"])}
     out["klappenteilung"] = float(T)
     loch3, kammer3 = LOCH_3, KAMMER_3 * float(T) / 26.25          # Kammerteilung im Tripel = Teilung / 3
+    out["register_art"] = str(inst.get("register_art", "doppel"))   # 17.12.: doppel (6 Register) oder zwei (4 Register)
+    zwei = _os.environ.get("SCHIEBER") == "1" and ch == 3 and out["register_art"] == "zwei"
     if _os.environ.get("SCHIEBER") == "1" and ch == 3:
         import registerschieber as _rs
         _h, _d = _rs.lochmass(float(T))
@@ -126,9 +128,13 @@ def erzeuge(inst):
                 y = R["klappe_y"] + (-ZICK if lage == "unten" else ZICK)
                 kl.append({"x": x, "y": y, "lage": lage, "L": max(chor_L[c][i] for c in "LMR")})
                 lo += [(x + a, y + b) for a, b in loch3[lage]]
+                choere = "LMR"
+                if zwei:                                                  # 17.12.: Variante zwei - Zuordnung wechselt je Tripel
+                    import registerschieber as _rs
+                    choere = "".join(_rs.chor_zwei(lage))
                 for j, d in enumerate((-kammer3, 0.0, kammer3)):
                     s = seite if (3 * i + j) % 2 == 0 else ("v" if seite == "h" else "h")
-                    ka.append({"x": x + d, "seite": s, "L": chor_L["LMR"[j]][i], "klappe": i, "chor": "LMR"[j]})
+                    ka.append({"x": x + d, "seite": s, "L": chor_L[choere[j]][i], "klappe": i, "chor": choere[j]})
             else:
                 y = R["klappe_y"]
                 kl.append({"x": x, "y": y, "lage": "-", "L": L})
@@ -200,7 +206,7 @@ def erzeuge(inst):
     if _os.environ.get("SCHIEBER") == "1" and ch == 3:
         import registerschieber as _rs
         RI_, LUFT_ = 4.5, 0.5                     # Rahmen-Innenkante ab Bodenkante (D_RAHMEN 5,5 - 1)
-        _x0, _x1 = _rs.bedarf(out)
+        _x0, _x1 = _rs.bedarf_zwei(out) if _rs.art(out) == "zwei" else _rs.bedarf(out)
         _d = RI_ + LUFT_ - _x0
         for R in out["reihen"].values():
             for k in R["klappen"]: k["x"] += _d

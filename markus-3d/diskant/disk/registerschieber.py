@@ -191,3 +191,113 @@ def pruefe_gefraest(INSTR, r=R_FR):
     umrisse = lambda I_: [(s, gef(Ap), gef(Bp), sa, sb) for s, Ap, Bp, sa, sb in alt(I_)]
     try: return pruefe(INSTR)
     finally: umrisse = alt
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# 17.12.2026 (Johann): Variante "zwei" - zwei einfache Schieber je Stimmstock, einer je Lochreihe (Stockhaelfte).
+# Lochbild und Tripel bleiben wie gehabt; nur die Zuordnung der Choere zu den Loechern wechselt von Tripel zu Tripel:
+#   L sitzt immer im linken Paarloch und bleibt immer offen; das rechte Paarloch und das Einzelloch tragen R bzw. M,
+#   abwechselnd so, dass in der oberen Reihe ("hi") nur R und in der unteren Reihe ("lo") nur M geschaltet wird.
+#   Klappe unten (Einzelloch oben):  Mitte = R, rechts = M      Klappe oben (Einzelloch unten): Mitte = M, rechts = R
+# Jeder Schieber ist ein Kamm mit einem Zahn je Tripel in seiner Reihe und hat nur zwei Rasten (zu / auf, Hub HUB_2).
+# Register: L, L+R, L+M, L+R+M ("Oktave allein" entfaellt; R allein = L allein, M+R = L+M klingen gleich).
+UEB_2 = 1.0                       # Ueberdeckung des Zahns ueber das Loch (X und Y)
+RUECKEN_2 = 1.5                   # Kammruecken ausserhalb der Lochreihe
+LUFT_2 = 0.3                      # Mindestabstand Zahn - fremdes Loch
+
+
+def art(INSTR):
+    return str(INSTR.get("register_art", "doppel"))
+
+
+def chor_zwei(lage):
+    """Chor je Kammer (links, Mitte, rechts) des Tripels in der Variante zwei."""
+    return ("L", "R", "M") if lage == "unten" else ("L", "M", "R")
+
+
+def mass_zwei(INSTR):
+    G = mass(INSTR); p, h, d = G["p"], G["h"], G["d"]
+    # Zahn ueber dem rechten Paarloch darf links das L-Loch nicht beruehren: links nur bis zur Stegmitte
+    lo_min = d + h / 2 + LUFT_2                              # Hub, bis der Zahn das geschaltete Loch frei gibt
+    hi_max = p - d - h / 2 - h / 2 - UEB_2 - LUFT_2           # Hub, bis der Zahn das naechste Loch der Reihe erreicht
+    hub = round((lo_min + hi_max) / 2, 2)
+    G.update(hub=hub, hub_min=round(lo_min, 2), hub_max=round(hi_max, 2), R2=(0.0, hub),
+             REGISTER2={"L": (0.0, 0.0), "LR": (hub, 0.0), "LM": (0.0, hub), "LRM": (hub, hub)})
+    return G
+
+
+def loecher_zwei(G, s):
+    """[(Tripel, Chor, Reihe, schaltbar, Polygon)] in Zeichnungslage."""
+    out, h2, d = [], G["h"] / 2, G["d"]
+    for i, (x, er) in enumerate(s["tri"]):
+        pr = "lo" if er == "hi" else "hi"
+        ye = s["yhi"] if er == "hi" else s["ylo"]; yp = s["yhi"] if pr == "hi" else s["ylo"]
+        c_m = "R" if er == "hi" else "M"; c_r = "R" if pr == "hi" else "M"
+        out += [(i, "L", pr, False, sbox(-d + x - h2, yp - 4.9, -d + x + h2, yp + 4.9)),
+                (i, c_m, er, True, sbox(x - h2, ye - 4.9, x + h2, ye + 4.9)),
+                (i, c_r, pr, True, sbox(d + x - h2, yp - 4.9, d + x + h2, yp + 4.9))]
+    return out
+
+
+def umrisse_zwei(INSTR):
+    """[(Stock, Schieber oben (R), Schieber unten (M))] in Stellung zu."""
+    G = mass_zwei(INSTR); h2, d, hub = G["h"] / 2, G["d"], G["hub"]
+    erg = []
+    for s in stoecke(INSTR):
+        ym = (s["ylo"] + s["yhi"]) / 2
+        P = {}
+        for band, y in (("hi", s["yhi"]), ("lo", s["ylo"])):
+            if band == "hi": yi, ya = ym + 0.6, y + 4.9 + UEB_2; yr = (ya, ya + RUECKEN_2)
+            else: ya, yi = y - 4.9 - UEB_2, ym - 0.6; yr = (ya - RUECKEN_2, ya)
+            zaehne = []
+            for x, er in s["tri"]:
+                if er == band: x0, x1 = x - h2 - UEB_2, x + h2 + UEB_2               # Einzelloch
+                else: x0, x1 = x + d - h2 - (d - h2), x + d + h2 + UEB_2               # rechtes Paarloch, links bis Stegmitte
+                zaehne.append(sbox(x0, min(yi, ya), x1, max(yi, ya)))
+            xs0 = min(z.bounds[0] for z in zaehne); xs1 = max(z.bounds[2] for z in zaehne) + hub
+            ruecken = sbox(xs0, yr[0], xs1, yr[1])
+            P[band] = unary_union(zaehne + [ruecken])
+        erg.append((s, P["hi"], P["lo"]))
+    return erg
+
+
+def pruefe_zwei(INSTR):
+    """Alle 4 Register in jedem Stimmstock: geschaltete Loecher ganz zu bzw. ganz offen, L immer ganz offen."""
+    fehler = []; G = mass_zwei(INSTR)
+    for s, Ph, Pl in umrisse_zwei(INSTR):
+        H = loecher_zwei(G, s)
+        for name, (a, b) in G["REGISTER2"].items():
+            U = unary_union([translate(Ph, a, 0), translate(Pl, b, 0)])
+            for i, c, reihe, schalt, poly in H:
+                f = poly.intersection(U).area / poly.area
+                soll_zu = schalt and c not in name
+                if (soll_zu and f < 0.999) or (not soll_zu and f > 0.001):
+                    fehler.append(f"Reihe {s['reihe']} Register {name} Tripel {i + 1} Chor {c}: {f:.2f} bedeckt")
+    return fehler
+
+
+def bedarf_zwei(INSTR):
+    G = mass_zwei(INSTR); xs0, xs1 = [], []
+    for s, Ph, Pl in umrisse_zwei(INSTR):
+        for P in (Ph, Pl): xs0.append(P.bounds[0] - TOL); xs1.append(P.bounds[2] + G["hub"] + TOL)
+    return min(xs0), max(xs1)
+
+
+def teile_zwei(INSTR, z0, xw0, xw1, _box=None):
+    import cadquery as cq
+    out = []; G = mass_zwei(INSTR)
+    print(f"   Registerschieber (zwei je Stock): Tripelteilung {G['p']:g}, Oeffnungen {G['h']:g} x 9,8, "
+          f"Hub {G['hub']:g} (moeglich {G['hub_min']:g}..{G['hub_max']:g}); oben schaltet R, unten M, L immer offen")
+    for s, Ph, Pl in umrisse_zwei(INSTR):
+        for nm, P in (("R", Ph), ("M", Pl)):
+            P = P.simplify(0.001)
+            assert isinstance(P, Polygon) and not P.interiors, f"Registerschieber {nm}: Umriss nicht einfach"
+            sol = cq.Workplane("XY").polyline(list(P.exterior.coords)[:-1]).close().extrude(T_SCH).translate((0, 0, z0)).val()
+            out.append((f"Registerschieber_{nm}_{s['reihe']}.reihe", sol))
+    f = pruefe_zwei(INSTR)
+    print("   Registerschieber Pruefung:", "alle 4 Register in allen Stimmstoecken sauber" if not f else "FEHLER " + "; ".join(f))
+    return out
+
+
+def flach_zwei(INSTR):
+    return [(f"Registerschieber_{nm}_{s['reihe']}", freistiche(P)) for s, Ph, Pl in umrisse_zwei(INSTR) for nm, P in (("R", Ph), ("M", Pl))]

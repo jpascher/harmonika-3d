@@ -655,7 +655,14 @@ for reihe, yc_, A_, zb_, zt, xe, tl in ([] if SCHIEBER else STOCK_INFO):
         teile.append((f"Schraube_Schieber_{reihe}_{i+1}", neig(schraube(welt(u), yt, zt + T_SB, 12.0, 5.5)), "Schraube"))
     teile.append((f"Rastschraube_{reihe}", neig(schraube(xs_, yt, zt + T_SB + 0.2, zt + T_SB + 0.2 - zl + 12, 6.0)), "Schraube"))
 print("Schieber:", 0 if SCHIEBER else len(STOCK_INFO))
-if SCHIEBER and INSTR is not None and INSTR["choerig"] == 3:
+if SCHIEBER and INSTR is not None and INSTR["choerig"] == 3 and INSTR.get("register_art") == "zwei":
+    # 17.12.2026 (Johann): Variante zwei - zwei einfache Schieber je Stock (R oben, M unten, L immer offen);
+    # Betaetigung (Hebel mit 4 Rasten) folgt, bis dahin nur Schieber in Stellung zu
+    import registerschieber as _rs
+    for _n, _s in _rs.teile_zwei(INSTR, Z_ST, XW0, XW1, box):
+        teile.append((_n, _s, "Epoxy"))
+    print("   Registermechanik fuer Variante zwei noch nicht gezeichnet")
+elif SCHIEBER and INSTR is not None and INSTR["choerig"] == 3:
     import registerschieber as _rs
     for _n, _s in _rs.teile(INSTR, Z_ST, XW0, XW1, box):
         teile.append((_n, _s, "Epoxy"))
