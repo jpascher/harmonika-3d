@@ -281,7 +281,7 @@ def jakob_regel(L):
 def fraes_aufgeklappt(reihe, ton, koerper, seiten_info, yc, A, zb, phi, dx, ordner):
     """Fraesversion wie bei Jakob: Vorder- und Rueckwand (je 10 mm) flach aufgeklappt, Scharnier an der Unterkante (Y = 0),
     Rueckseite Y < 0, Vorderseite Y > 0, Aussenflaeche oben (Z = 0), Taschen nach unten (Z < 0).
-    X in Fraeskoordinaten der CamBam-Zeichnung (x = -(X - dx)). Dazu DXF mit Layern je Frästiefe und der Keil als 3D-Teil."""
+    X in Fraeskoordinaten der CamBam-Zeichnung (x = -(X - dx)). Dazu DXF mit Layern je Frästiefe; der Keil (Aufdoppelung zur Sohle) haengt an der tieferen Seite."""
     import ezdxf as _ez
     MS = SP["mittelsteg"]
     os.makedirs(ordner, exist_ok=True)
@@ -293,7 +293,9 @@ def fraes_aufgeklappt(reihe, ton, koerper, seiten_info, yc, A, zb, phi, dx, ordn
         b = haelfte.translate(cq.Vector(0, -aussen_y, 0)).rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), innen * phi)
         if innen == 1: b = b.mirror("XZ")
         b = b.rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), -90)          # jetzt (u, v, w): w = Tiefe von aussen
-        b = b.intersect(box(-50, 450, 0, 200, 0, 10.0))
+        # 17.12.2026 (Johann): der Keil (Aufdoppelung Richtung Sohle, auf der tieferen Seite durch das Schraegstellen) gehoert
+        # an die Stockseite angefuegt und wird mit ihr gefraest, die Kanzellen laufen durch ihn durch -> unter v = 0 nicht abschneiden
+        b = b.intersect(box(-50, 450, -30, 200, 0, 10.0))
         vmin_ = b.BoundingBox().ymin
         off_ = MS / 2 - vmin_                                                  # Unterkante (Sohlenseite) genau an den Mittelsteg
         # Aussenkontur aus der ungekappten 10-mm-Schicht (oben ueberlappen sich die Waende, Stock oben nur 19 breit)
@@ -343,16 +345,9 @@ def fraes_aufgeklappt(reihe, ton, koerper, seiten_info, yc, A, zb, phi, dx, ordn
     for lay, fl_ in bretter:
         bb = fl_.BoundingBox()
         print(f"   Fraesen {reihe} {lay}: X {bb.xmin:.1f}..{bb.xmax:.1f} Y {bb.ymin:.1f}..{bb.ymax:.1f} Z {bb.zmin:.1f}..{bb.zmax:.1f} gueltig {fl_.isValid()}")
-    # 09.12.2026 (Johann): Keil = Aufdoppelung unter der tieferen Stockseite Richtung Sohle (durch das Schraegstellen des Stocks),
-    # Kanzellen durchgehend, Kanzellenmasse aussen wie am Stock. Je Reihe verschieden (Neigung), bei Neigung 0 keiner.
-    # Fraeslage: Klebeflaeche (Stockunterkante) unten, Schraege (Sohlenseite) oben, auf den Nullpunkt gelegt.
+    # 17.12.2026 (Johann): Keil (Aufdoppelung) ist jetzt Teil der tieferen Stockseite (siehe oben), kein eigenes Teil mehr
     keil_ = lok.intersect(box(-50, 450, -60, 60, -30, 0))
-    if keil_.Volume() > 1.0:
-        kf = keil_.rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 180); kb_ = kf.BoundingBox()
-        kf = kf.translate(cq.Vector(-kb_.xmin, -kb_.ymin, -kb_.zmin))
-        cq.exporters.export(kf, os.path.join(ordner, f"Keil_{reihe}_{ton}.step"))
-    else:
-        keil_ = None
+    if keil_.Volume() <= 1.0: keil_ = None
     if MS > 0:
         xs_ = [fl_.BoundingBox() for _, fl_ in bretter]
         x0_, x1_ = min(b_.xmin for b_ in xs_), max(b_.xmax for b_ in xs_)
@@ -362,11 +357,9 @@ def fraes_aufgeklappt(reihe, ton, koerper, seiten_info, yc, A, zb, phi, dx, ordn
     a_ = cq.Assembly(name=f"Stimmstock_{reihe}_{ton}_fraesen")
     for lay, fl_ in bretter:
         a_.add(cq.Workplane().add(fl_), name=f"{lay}_{reihe}", color=cq.Color(0.85, 0.65, 0.45))
-    if keil_ is not None:
-        a_.add(cq.Workplane().add(keil_.translate(cq.Vector(0, 0, -80))), name=f"Keil_{reihe}", color=cq.Color(0.7, 0.5, 0.3))
     a_.export(os.path.join(ordner, f"Stimmstock_{reihe}_{ton}_fraesen.step"))
     doc.saveas(os.path.join(ordner, f"Stimmstock_{reihe}_{ton}_fraesen.dxf"))
-    print(f"   Keil {reihe}: " + (f"Aufdoppelung {keil_.Volume():.0f} mm3, Hoehe aussen {keil_.BoundingBox().zlen:.2f}" if keil_ is not None else "keiner (Neigung 0)"))
+    print(f"   Keil {reihe}: " + (f"Aufdoppelung {keil_.Volume():.0f} mm3, Hoehe aussen {keil_.BoundingBox().zlen:.2f}, an die Stockseite angefuegt" if keil_ is not None else "keiner (Neigung 0)"))
 
 def kammern(m):
     """Plattenfelder nach Layer: Vorder* -> vorne, R*ck* -> hinten; Rechtecke ~15 breit, Hoehe = Plattenlaenge."""
