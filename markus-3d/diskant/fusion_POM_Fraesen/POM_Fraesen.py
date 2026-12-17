@@ -791,6 +791,8 @@ def run(context):
             log.append("geladen: " + pf); open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); return
         if modus == "loeschen":   # 03.12.: alte POM-Fraesdokumente schliessen und loeschen (auf Johanns Wunsch)
             weg = ["Register_POM_Fraesen_Schieber06", "Register_POM_Fraesen_v2", "Register_POM_Fraesen_v3", "Register_POM_Fraesen_v4", "Register_POM_Fraesen_v5", "Register_POM_Fraesen_v6"]
+            _lf = os.path.join(os.path.dirname(LOG), "loeschen.txt")   # 17.12.: Namen aus loeschen.txt (eine Zeile je Dokument)
+            if os.path.exists(_lf): weg = [z.strip() for z in open(_lf, encoding="utf-8") if z.strip()]
             for d_ in [app.documents.item(i) for i in range(app.documents.count)]:
                 if d_.name.split(" ")[0].rstrip("*") in weg or any(d_.name.startswith(w + " ") or d_.name == w for w in weg):
                     log.append("geschlossen: " + d_.name); d_.close(False)
