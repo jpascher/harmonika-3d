@@ -785,6 +785,8 @@ def run(context):
             open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); return
         if modus == "laden":   # 03.12.: aktuelles Register-Modell (CI-Lauf 02.12. 19:30) als neues Dokument laden
             pf = "C:\\ACAD-DWG\\0-Markus-3D\\Registerschieber\\Registermechanik_682_03-12.step"
+            _lf = os.path.join(os.path.dirname(LOG), "laden.txt")   # 17.12.: Pfad aus laden.txt
+            if os.path.exists(_lf): pf = open(_lf, encoding="utf-8").read().strip() or pf
             app.importManager.importToNewDocument(app.importManager.createSTEPImportOptions(pf)); adsk.doEvents()
             try: app.activeViewport.fit()
             except: pass
