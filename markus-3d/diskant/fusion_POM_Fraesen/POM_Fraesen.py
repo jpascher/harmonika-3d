@@ -765,7 +765,13 @@ def run(context):
                 df = _suche(app.data.dataProjects.item(j).rootFolder, "Register_POM_Fraesen_v7_POM4mm")
                 if df: break
             fo = df.parentFolder if df else app.data.activeProject.rootFolder
-            ok = doc.saveAs("Registermechanik_682_03-12", fo, "Registermechanik knick_c: Umlenkhebel flach Z 9-11 (18,6/33), Lager 682, Lager Z 11", "")
+            nm_, bs_ = "Registermechanik_682_03-12", "Registermechanik knick_c: Umlenkhebel flach Z 9-11 (18,6/33), Lager 682, Lager Z 11"
+            _sf = os.path.join(os.path.dirname(LOG), "speichern.txt")   # 17.12.: Name (Zeile 1) und Beschreibung (Zeile 2) aus speichern.txt
+            if os.path.exists(_sf):
+                z_ = [z.strip() for z in open(_sf, encoding="utf-8").read().splitlines()]
+                if z_ and z_[0]: nm_ = z_[0]
+                if len(z_) > 1 and z_[1]: bs_ = z_[1]
+            ok = doc.saveAs(nm_, fo, bs_, "")
             adsk.doEvents()
             log.append("gespeichert: %s in %s (%s)" % (doc.name, fo.name, ok)); open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); return
         if modus == "stimmstoecke":   # 09.12.: neue Stimmstoecke (Registermodell, Oktavchor kuerzer) als ein Dokument laden
