@@ -19,7 +19,7 @@ from shapely.affinity import rotate as srot, translate as shtrans
 import registerschieber as rs
 
 FOLGE = [(0, 0), (1, 0), (1, 1), (0, 1), (0, 2), (1, 2)]      # (A-Index, B-Index) je Rast
-SEITEN, ZWEI = ("B", "A"), False                               # 17.12.2026: Variante zwei (register_art) nur Seite A, 4 Rasten (registermechanik_zwei)
+SEITEN, ZWEI, NOCKEN_TIEFE = ("B", "A"), False, 2.0                               # 17.12.2026: Variante zwei (register_art) nur Seite A, 4 Rasten (registermechanik_zwei)
 TH_END, UEBER = 25.0, 2.0                                       # erste/letzte Rast bei -/+25 Grad, Ueberweg
 RAND, RAMPE = 0.04, 0.08                                        # Raststueck je Seite / weicher Uebergang (Anteil je Schritt)
 Z_W = 31.5                                                      # Wellenhoehe
@@ -666,7 +666,7 @@ def _lage(n_, s_, th):
     import cadquery as cq
     V = cq.Vector
     th0, XM, G = TH0, KIN["XM"], KIN["G"]
-    if KNICK and (n_ in ("Registerhebel", "Registerhebel_Welle", "Register_Kurbel", "Register_Kurbel_Mutter", "Registerhebel_Mutter_aussen",
+    if KNICK and (n_.startswith("Register_Nocken") or n_ in ("Registerhebel", "Registerhebel_Welle", "Register_Kurbel", "Register_Kurbel_Mutter", "Registerhebel_Mutter_aussen",
                          "Registerhebel_Knopf", "Registerhebel_Knopfschraube", "Registerhebel_Rastfeder")):
         P = KIN["knick_P"]; nn = KIN["knick_n"]
         return s_.rotate(P, P + nn, th - th0)
@@ -727,6 +727,7 @@ def wege(INSTR, L, teile, schritt=2.0):
         zw_ = sorted(n_ for n_ in namen_bew if n_.startswith("Register_Zwei_Welle_"))     # Wellen/Zapfen/Arme gegeneinander und gegen die Stangen
         paare += [(a_, b_) for a_ in zw_ if a_.startswith("Register_Zwei_Welle_R") for b_ in zw_ if b_.startswith("Register_Zwei_Welle_M")]
         paare += [(a_, b_) for a_ in zw_ for b_ in zl_]
+        paare += [(a_, b_) for a_ in namen_bew if a_.startswith("Register_Nocken") for b_ in zl_]
     koll = {}
     for th in ths:
         lage = {n_: _lage(n_, s_, th) for n_, s_ in bew}
@@ -925,9 +926,10 @@ def _knick_aussen(teile, a_, b_):
     # Welle: Koerper D8 (in der Huelse), Enden M6 zweiflach SW5 fuer Hebel (aussen) und Kurbel (innen)
     zf_ = drehe(zweiflach(M_WK / 2, SF_WK), th0)
     s_w = cq.Solid.makeCylinder(D_WK / 2, D_KUR + 0.2, P - n_in * 0.2, n_in)
-    s_w = s_w.fuse(platte(zf_, D_HEB[0] - T_MU - 0.8, -0.19)).fuse(platte(zf_, D_KUR - 0.01, D_KUR + 2.0 + T_MU + 0.8))
+    d_mu = D_KUR + (NOCKEN_TIEFE if ZWEI else 2.0)                # 17.12. abends: Variante zwei - Nockenscheiben statt Kurbel
+    s_w = s_w.fuse(platte(zf_, D_HEB[0] - T_MU - 0.8, -0.19)).fuse(platte(zf_, D_KUR - 0.01, d_mu + T_MU + 0.8))
     teile.append(("Registerhebel_Welle", s_w, "Stahl"))
-    teile.append(("Register_Kurbel_Mutter", platte(drehe(mutter(), th0), D_KUR + 2.0, D_KUR + 2.0 + T_MU), "Stahl"))
+    teile.append(("Register_Kurbel_Mutter", platte(drehe(mutter(), th0), d_mu, d_mu + T_MU), "Stahl"))
     # Kurbel (zeigt nach oben, 03.12. bei knick_c nach unten) mit Stift zur Rueckwand in den Querschieber bzw. Kugelbolzen
     rk_ = -R_KUR if KUR_AB else R_KUR
     if SEIL:                                                      # 03.12.: Segmentscheibe R_SEG (+-38 Grad) statt Kurbel
@@ -967,7 +969,8 @@ def _knick_aussen(teile, a_, b_):
     else:
         laenge = (p_k.y - (Y_QS[0] + 0.2)) * k_
         s_kur = s_kur.fuse(cq.Solid.makeCylinder(D_STIFT / 2, laenge, p_k, n_in * -1))
-    teile.append(("Register_Kurbel", s_kur, "Stahl"))
+    if ZWEI: FLACH.pop("Register_Kurbel", None)
+    else: teile.append(("Register_Kurbel", s_kur, "Stahl"))
     # Fuehrungsbuegel (gerade, parallel zur Daumenleiste) ueber dem Hebel, 2 Schrauben M2 in die Abdeckung, Rastkerben radial
     tm_ = math.radians(max(abs(TH_MIN), abs(TH_MAX)) + 1.0)
     xe_ = S_BG * math.tan(tm_) + 4.5 / math.cos(tm_) + 0.8

@@ -17,7 +17,7 @@
 #   Kulisse (Messing 1 mm) bewegt sich in Y, angetrieben wie bisher Seite A vom Winkelhebel an der Rueckwand.
 # Rastfolge: L -> L+R -> L+R+M -> L+M (in jedem Schritt bewegt sich nur ein Schieber).
 import math
-from shapely.geometry import Point, LineString, box as sbox
+from shapely.geometry import Point, LineString, Polygon, box as sbox
 from shapely.affinity import rotate as srot, translate as shtrans
 from shapely.ops import unary_union
 import registerschieber as rs
@@ -130,6 +130,9 @@ D_WELLE_2 = 2.4                                      # 17.12. abends (Johann): z
 A_WELLE_2 = 2.9                                      # in einer Nut der POM-Stuetze, Achsabstand
 H_WELLE_2 = 20.0                                     # Achse ueber der Schiebermitte (Z 4,3)
 D_ZAPFEN_2 = 1.5                                     # Zapfen (eingepresst) greifen von oben in die Rastschlitze
+R_NOCKEN = 26.0                                      # 17.12. abends (Variante 1): Folgerradius der Nockenscheiben
+T_NOCKEN = 2.0                                       # Nockenscheibe Stahl 2
+LA_ARM_2 = 8.0                                       # Arm Welle -> Zugstange (kurz: wenig Stangenweg, flache Nuten)
 X_WH_A = 250.0                                       # 17.12. abends (Variante A): Winkelhebel-Drehpunkt nahe am Daumenhebel
 T_RAST_A = 15.0                                      # Kulissenweg Rast 1 -> Rast 4 (Platz auf der Verstaerkungsleiste)
 Z_STANGE = 8.95                                      # Zugstangen D2 ueber der Kulisse
@@ -148,7 +151,7 @@ def zwei_modus(rm):
     rm.DS = (rm.S1 - rm.S0) / (len(FOLGE2) - 1)
     rm.RASTEN = [math.degrees(math.asin(rm.S0 + k * rm.DS)) for k in range(len(FOLGE2))]
     rm.TH0 = rm.RASTEN[0]
-    rm.SEITEN = ("A",)
+    rm.SEITEN = ()                                   # 17.12. abends: Nockenscheiben statt Kurbel/Koppelstange
     rm.ZWEI = True
 
 
@@ -171,19 +174,19 @@ def versatz(rm, n_, th):
     return None
 
 
-def wellen(xs, hub):
-    """Registerwellen: Achsen symmetrisch um die Mitte des Schieberwegs, Kontakt des Zapfens auf Schieberhoehe Z 4,3.
-    phi = Zapfenwinkel aus der Senkrechten (+ = Spitze nach +X); Stellung zu (Schlitz bei xs) phi0, auf phi1.
-    Arm haengt in der Mitte des Weges senkrecht bis zur Zugstange; dx(s) = Weg der Zugstange beim Anteil s (0 zu, 1 auf)."""
-    zk = 4.3; zw = zk + H_WELLE_2; xm = xs - hub / 2
-    W = {"z": zw}
+def wellen(xs, hub, zw, zrod):
+    """Registerwellen: Achsen symmetrisch um die Mitte des Schieberwegs (Abstand A_WELLE_2) auf Hoehe zw, Kontakt des
+    Zapfens auf Schieberhoehe Z 4,3. phi = Zapfenwinkel aus der Senkrechten (+ = Spitze nach +X); Stellung zu phi0, auf phi1.
+    Arm haengt in der Mitte des Weges senkrecht bis zur Zugstange (Hoehe zrod[art]); dx(s) = Weg der Zugstange (0 zu, 1 auf)."""
+    zk = 4.3; H = zw - zk; xm = xs - hub / 2
+    W = {"z": zw, "H": H}
     for art, sg in (("R", -1), ("M", 1)):
         xa = xm + sg * A_WELLE_2 / 2
-        def phi(x, xa=xa): return math.atan((x - xa) / H_WELLE_2)
+        def phi(x, xa=xa): return math.atan((x - xa) / H)
         p0, p1 = phi(xs), phi(xs - hub)
-        lz = H_WELLE_2 / math.cos(max(abs(p0), abs(p1))) + 1.5      # Zapfen bis 1,5 mm unter die Schieberoberkante (schraeg)
-        la = zw - Z_STANGE
-        c = -(p0 + p1) / 2                                          # Arm in der Wegmitte senkrecht
+        lz = H / math.cos(max(abs(p0), abs(p1))) + 1.5
+        la = zw - zrod[art]
+        c = -(p0 + p1) / 2
         def dx(s_, xa=xa, p0=p0, c=c, la=la, phi=phi):
             f = phi(xs - hub * s_)
             return la * (math.sin(f + c) - math.sin(p0 + c))
@@ -192,7 +195,7 @@ def wellen(xs, hub):
 
 
 def lage(rm, n_, s_, th):
-    """Bewegte Teile der Variante zwei: Wellen drehen, Zugstangen/Mitnehmer/Gabeln verschieben (None: kein Teil davon)."""
+    """Bewegte Teile der Variante zwei: Wellen drehen, Zugstangen/Folger verschieben (None: kein Teil davon)."""
     import cadquery as cq
     W = rm.KIN.get("wellen")
     if not W: return None
@@ -200,7 +203,7 @@ def lage(rm, n_, s_, th):
     for art, st, st0 in (("R", r, r0), ("M", m, m0)):
         if n_.startswith(f"Register_Zwei_Welle_{art}"):
             xs = rm.KIN["zwei"]["xs"]; hub = rm.KIN["zwei"]["hub"]
-            f = math.atan((xs - hub * st - W[art]["xa"]) / H_WELLE_2); f0 = math.atan((xs - hub * st0 - W[art]["xa"]) / H_WELLE_2)
+            f = math.atan((xs - hub * st - W[art]["xa"]) / W["H"]); f0 = math.atan((xs - hub * st0 - W[art]["xa"]) / W["H"])
             a_ = W[art]["xa"]; z_ = W["z"]
             return s_.rotate(cq.Vector(a_, 0, z_), cq.Vector(a_, 1, z_), -math.degrees(f - f0))
         if n_.startswith(f"Register_Zwei_Leiste_{art}"):
@@ -209,6 +212,8 @@ def lage(rm, n_, s_, th):
 
 
 def teile3d(rm, INSTR, L, RI, B, box):
+    """17.12.2026 abends (Johann, Variante 1): zwei Nockenscheiben direkt auf der Hebelwelle (Lager Z 25), Folger radial
+    in X = Zugstangen an der Rueckwand, zwei Registerwellen am Ende mit Zapfen in den Rastschlitzen."""
     import cadquery as cq
     V = cq.Vector
     zwei_modus(rm)
@@ -216,6 +221,7 @@ def teile3d(rm, INSTR, L, RI, B, box):
     g = geometrie(INSTR); G = g["G"]; hub, xs = g["hub"], g["xs"]
     XM = L / 2.0
     out, schnitte = [], []
+    if abs(rm.Z_PK - 25.0) > 0.5: print(f"   ACHTUNG Nockenscheiben: Hebellager Z {rm.Z_PK:g} (REG_Z_PK=25 setzen)")
 
     def zyl(r, p, d, h): return cq.Solid.makeCylinder(r, h, V(*p), V(*d))
     def xy(poly, z0, z1):
@@ -224,73 +230,67 @@ def teile3d(rm, INSTR, L, RI, B, box):
             s_ = s_.cut(cq.Workplane("XY").polyline(list(h_.coords)[:-1]).close().extrude(z1 - z0 + 2).translate((0, 0, z0 - 1)).val())
         return s_
 
-    # ---- 17.12. abends (Johann, Variante A): Kulisse nahe am Daumenhebel auf der Verstaerkungsleiste (Y 4,5-47, frei),
-    # bewegt sich in Y; zwei Folger auf zwei Zugstangen in X laufen an der Rueckwand zum Ende und treiben die Buegel.
-    piv = X_WH_A
-    rm.KIN.clear(); rm.KIN.update(XM=XM, G=G, L=L, piv={"A": piv})
-    lx = rm.LX
-    for _ in range(4):
-        dy = lx * (math.tan(math.radians(rm.phi(rm.RASTEN[-1], "A"))) - math.tan(math.radians(rm.phi(rm.RASTEN[0], "A"))))
-        lx *= T_RAST_A / dy
-    rm.LX = lx
-    xk = piv + lx
+    # ---- Hebelachse (wie registermechanik._knick_aussen, Abdeckung nominell Y = A_DK + B_DK*z)
+    k_ = math.sqrt(1 + rm.B_DK ** 2)
+    n_in = V(0, 1, -rm.B_DK).normalized(); u_ = V(0, rm.B_DK, 1).normalized(); ex_ = V(1, 0, 0)
+    P = V(XM, rm.A_DK + rm.B_DK * rm.Z_PK, rm.Z_PK)
+    def npl(d): return cq.Plane(origin=P + n_in * d, xDir=ex_, normal=n_in * -1)
+    def platte(poly, d0, d1):
+        s_ = cq.Workplane(npl(d0)).polyline(list(poly.exterior.coords)[:-1]).close().extrude(-(d1 - d0)).val()
+        for h_ in poly.interiors:
+            s_ = s_.cut(cq.Workplane(npl(d0 - 1)).polyline(list(h_.coords)[:-1]).close().extrude(-(d1 - d0 + 2)).val())
+        return s_
+    D0 = rm.D_KUR
+    DPL = {"R": (D0, D0 + T_NOCKEN), "M": (D0 + 5.0, D0 + 5.0 + T_NOCKEN)}
+    DROD = {"R": D0 + 3.5, "M": D0 + 8.5}
+    rm.NOCKEN_TIEFE = DPL["M"][1] - D0
+    ROD = {}
+    for a in "RM":
+        q_ = P + n_in * DROD[a]
+        ROD[a] = dict(y=q_.y, z=q_.z)
+    zw = max(ROD[a]["z"] for a in "RM") + LA_ARM_2
+    W = wellen(xs, hub, zw, {a: ROD[a]["z"] for a in "RM"})
     th0 = rm.TH0
-    yst = rm.yd(th0, 1)
-    def w_th(th): return rm.yd(th, 1) - yst
-    n_ = 500
-    ths = [rm.TH_MIN + (rm.TH_MAX - rm.TH_MIN) * i / n_ for i in range(n_ + 1)]
-    w_all = [w_th(t) for t in ths]; w_min, w_max = min(w_all), max(w_all)
-    yf = RI + 0.5 + NUT_B / 2 + RAND_KUL + (w_max - w_min)           # Folger-Y: Kulisse hinten gerade vor der Rueckwand
-    xRf = xk + 14.0; xMf = xRf + 15.5                                 # Folger R und M (Stellung zu)
-    folger = [("R", xRf, yf), ("M", xMf, yf)]
-    W = wellen(xs, hub)
+    _kn = {k: v for k, v in rm.KIN.items() if k.startswith("knick_")}
+    rm.KIN.clear(); rm.KIN.update(XM=XM, G=G, L=L, piv={}, **_kn)
     rm.KIN["wellen"] = W
-    nuten, steil = [], 0.0
-    for art, x0, y0 in folger:
+    rm.KIN["knick_P"], rm.KIN["knick_n"] = P, n_in                 # fuer die Nockenlage schon vor aussen()
+    rm.KIN["zwei"] = dict(hub=hub, xs=xs)
+
+    # ---- Nockenscheiben (Stahl 2): Nut aus der Bewegung, Folger radial bei Hoehe s = 0 rechts der Achse
+    n_ = 600
+    ths = [rm.TH_MIN + (rm.TH_MAX - rm.TH_MIN) * i / n_ for i in range(n_ + 1)]
+    druck = {}
+    zf = Point(0, 0).buffer(rm.M_WK / 2 + 0.02).intersection(sbox(-(rm.SF_WK + 0.04) / 2, -rm.M_WK, (rm.SF_WK + 0.04) / 2, rm.M_WK))
+    zf = srot(zf, -th0, origin=(0, 0))
+    for art in "RM":
         pts = []
         for th in ths:
-            r, m = zustand_th(rm, th)
-            pts.append((x0 + W[art]["dx"](m if art == "M" else r), y0 - w_th(th)))
+            r, m = zustand_th(rm, th); st = r if art == "R" else m
+            xl = R_NOCKEN + W[art]["dx"](st)
+            pts.append(srot(Point(xl, 0.0), th - th0, origin=(0, 0)).coords[0])
+        mx = 0.0
         for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
-            if abs(y2 - y1) > 1e-9: steil = max(steil, math.degrees(math.atan(abs(x2 - x1) / abs(y2 - y1))))
-        nuten.append(LineString(pts).buffer(NUT_B / 2, quad_segs=8))
-    steg = nuten[0].distance(nuten[1])
-    kx0, kx1 = xk - rm.R_LAGER_S - 1.0, xMf + NUT_B / 2 + RAND_KUL
-    ky0 = min(min(n.bounds[1] for n in nuten), yst - rm.R_LAGER_S) - RAND_KUL
-    ky1 = max(max(n.bounds[3] for n in nuten), yst + rm.R_LAGER_S) + 0.8          # vorne schmaler Steg (Sohle Reihe 4)
-    kul = sbox(kx0, ky0, kx1, ky1).difference(unary_union(nuten))
-    s_kul = xy(kul, *rm.Z_KUL).fuse(rm._stift_lager(cq, xk, yst, rm.Z_KUL[1] - 0.01, rm.Z_WH[1] + 0.6))
-    rm.FLACH["Register_Kulisse_A"] = (kul.difference(Point(xk, yst).buffer(rm.R_ZAPFEN_S)), rm.Z_KUL[1] - rm.Z_KUL[0], "Messing")
-    out.append(("Register_Kulisse_A", s_kul, "Messing"))
-    if ky0 + w_min < RI + 0.5 or ky1 + w_max > 47.0: print(f"   ACHTUNG Kulisse: Y {ky0 + w_min:.1f}..{ky1 + w_max:.1f} ausserhalb der Verstaerkungsleiste")
-    rm.KIN["A"] = dict(ky0=ky0, ky1=ky1, kx=(kx0, kx1))
-    rm.KIN["zwei"] = dict(hub=hub, xs=xs, w=(w_min, w_max), steil=steil, steg=steg)
-
-    # ---- Winkelhebel A (wie registermechanik, Arm 2 nach +X zur Kulisse)
-    P = (piv, rm.PY)
-    phmax = max(abs(rm.phi(rm.TH_MIN, "A")), abs(rm.phi(rm.TH_MAX, "A")))
-    rmin2, rmax2 = lx - rm.R_LAGER_S - 0.5, lx / math.cos(math.radians(phmax)) + rm.R_LAGER_S + 0.5
-    B_ARM = rm.R_LAGER_S + 2.0
-    rmax1 = rm.L1 + 1.6
-    wh = unary_union([Point(*P).buffer(5.0), sbox(P[0] - B_ARM, P[1] - rmax1 - 2.5, P[0] + B_ARM, P[1]),
-                      sbox(P[0], P[1] - B_ARM, P[0] + rmax2 + 1.2, P[1] + B_ARM)])
-    wh = wh.difference(Point(*P).buffer(2.0)).difference(Point(P[0], P[1] - rm.L1).buffer(1.5))
-    wh = wh.difference(sbox(P[0] + rmin2, P[1] - rm.R_LAGER_S - 0.05, P[0] + rmax2, P[1] + rm.R_LAGER_S + 0.05))
-    rm.FLACH["Register_Winkelhebel_A"] = (wh.union(Point(P[0], P[1] - rm.L1).buffer(1.5)).difference(Point(P[0], P[1] - rm.L1).buffer(1.25)), rm.Z_WH[1] - rm.Z_WH[0], "Messing")
-    wh = srot(wh, rm.phi(th0, "A"), origin=P)
-    s_wh = xy(wh, *rm.Z_WH).fuse(rm._kugelbolzen(cq, V(*rm._kug_w("A", rm.phi(th0, "A"))), V(0, 0, 1), rm.Z_WH[1] - rm.Z_WH[0]))
-    hue = zyl(2.5, (P[0], P[1], rm.Z_WH[0] - 0.9), (0, 0, 1), 0.91).fuse(zyl(2.0, (P[0], P[1], rm.Z_WH[0]), (0, 0, 1), rm.Z_WH[1] - rm.Z_WH[0])) \
-        .fuse(zyl(2.5, (P[0], P[1], rm.Z_WH[1] - 0.01), (0, 0, 1), 0.41)).cut(zyl(rm.D_STIFT / 2 + 0.05, (P[0], P[1], rm.Z_WH[0] - 2), (0, 0, 1), 5))
-    out.append(("Register_Winkelhebel_A", s_wh.fuse(hue), "Messing"))
-    z_sr = rm.Z_WH[1] + 0.5
-    ach = zyl(rm.D_STIFT / 2, (P[0], P[1], 2.0), (0, 0, 1), z_sr + 0.9 - 2.0).cut(
-        zyl(rm.D_STIFT / 2 + 0.1, (P[0], P[1], z_sr), (0, 0, 1), 0.6).cut(zyl(1.15, (P[0], P[1], z_sr - 1), (0, 0, 1), 3)))
-    out.append(("Register_Winkelhebel_A_Achse", ach, "Stahl"))
-    out.append(("Register_Winkelhebel_A_Sicherungsring", zyl(3.2, (P[0], P[1], z_sr), (0, 0, 1), 0.6).cut(zyl(1.16, (P[0], P[1], z_sr - 1), (0, 0, 1), 3)), "Stahl"))
-    lb = zyl(4.0, (P[0], P[1], rm.Z_VERST), (0, 0, 1), rm.Z_WH[0] - 0.9 - rm.Z_VERST).cut(zyl(rm.D_STIFT / 2 + 0.05, (P[0], P[1], rm.Z_VERST - 1), (0, 0, 1), 5))
-    out.append(("Register_Winkelhebel_A_Anlaufscheibe", lb, "POM"))
-    rm.VERST_LOECHER.append(zyl(rm.D_STIFT / 2, (P[0], P[1], 3.9), (0, 0, 1), rm.Z_VERST - 3.9 + 0.5))
-    schnitte.append(("Diskantboden", zyl(rm.D_STIFT / 2, (P[0], P[1], 2.0), (0, 0, 1), 4.0 - 2.0 + 0.1)))
+            r1, r2 = math.hypot(x1, y1), math.hypot(x2, y2)
+            da = abs(math.atan2(y2, x2) - math.atan2(y1, y1 * 0 + x1))
+            if da > 1e-9: mx = max(mx, math.degrees(math.atan(abs(r2 - r1) / ((r1 + r2) / 2 * da))))
+        druck[art] = mx
+        nut = LineString(pts).buffer(NUT_B / 2, quad_segs=8)
+        angs = [math.degrees(math.atan2(y_, x_v)) for x_v, y_ in pts]
+        a0_, a1_ = min(angs) - 9.0, max(angs) + 9.0
+        r_out = R_NOCKEN + NUT_B / 2 + 2.0
+        sek = Polygon([(0, 0)] + [(r_out * math.cos(math.radians(a0_ + (a1_ - a0_) * i / 30)), r_out * math.sin(math.radians(a0_ + (a1_ - a0_) * i / 30))) for i in range(31)])
+        nk = unary_union([sek, Point(0, 0).buffer(7.0)]).difference(nut).difference(zf)
+        rm.FLACH[f"Register_Nocken_{art}"] = (srot(nk, th0, origin=(0, 0)), T_NOCKEN, "Stahl")
+        out.append((f"Register_Nocken_{art}", platte(nk, *DPL[art]), "Stahl"))
+        # Folger: Stift D1 parallel zur Achse von der Scheibe in die Zugstange, Lager 681 in der Nut
+        fo = P + n_in * DPL[art][0] + ex_ * R_NOCKEN
+        lfo = DROD[art] - DPL[art][0] + 0.9
+        out.append((f"Register_Zwei_Leiste_{art}_Folgerstift", cq.Solid.makeCylinder(rm.D_PASS / 2, lfo, fo, n_in), "Stahl"))
+        out.append((f"Register_Zwei_Leiste_{art}_Folgerlager", cq.Solid.makeCylinder(rm.R_LAGER, 1.0, fo + n_in * 0.5, n_in).cut(
+            cq.Solid.makeCylinder(rm.R_ZAPFEN + 0.01, 3, fo - n_in, n_in)), "Stahl"))
+    hub_s = Point(0, 0).buffer(6.0).difference(zf)
+    out.append(("Register_Nocken_Distanz", platte(hub_s, DPL["R"][1], DPL["M"][0]), "Stahl"))
 
     # ---- 17.12. abends (Johann): statt der Buegel zwei Registerwellen D2,4 in Y, dicht nebeneinander ueber der Mitte des
     # Schieberwegs, vorne und hinten in einer Nut einer POM-Stuetze gelagert; je Schieber ein Zapfen D1,5 von oben in den
@@ -298,7 +298,7 @@ def teile3d(rm, INSTR, L, RI, B, box):
     yv = B - RI
     s_alle = rs.umrisse_zwei(INSTR)
     zw = W["z"]
-    y_w0, y_w1 = min(yf - 3.2, yf + 3.2) - 2.5, yv - 3.0               # Wellen von den Armen hinten bis vor die vordere Stuetze
+    y_w0, y_w1 = min(ROD[a]["y"] for a in "RM") - 2.5, yv - 3.0        # Wellen von den Armen hinten bis vor die vordere Stuetze
     lang = []
     for art, ys_l in (("R", g["yR"]), ("M", g["yM"])):
         w_ = W[art]; xa_ = w_["xa"]
@@ -314,7 +314,7 @@ def teile3d(rm, INSTR, L, RI, B, box):
             lang.append(sbox(min(xt) - 1.3, y_ - 1.3, max(xt) + 1.3, y_ + 1.3))
         out.append((nmW, welle_, "Stahl"))
         # Arm hinten (Messing 1, auf die Welle geloetet), unten Langloch fuer den Stift der Zugstange
-        ya_ = yf - 3.2 if art == "R" else yf + 3.2
+        ya_ = ROD[art]["y"]
         a0 = w_["psi0"]; la = w_["la"]
         pa = (xa_ + la * math.sin(a0), zw - la * math.cos(a0))
         arm = LineString([(xa_, zw), pa]).buffer(1.6, cap_style=1)
@@ -330,7 +330,8 @@ def teile3d(rm, INSTR, L, RI, B, box):
         W[art]["pa"] = pa; W[art]["ya"] = ya_
     # POM-Stuetzen vorne und hinten: Block mit zwei Nuten (oben offen), Deckel Messing 1 mit 2 Schrauben M1,4
     xw0, xw1 = min(W[a]["xa"] for a in "RM") - D_WELLE_2 / 2 - 2.5, max(W[a]["xa"] for a in "RM") + D_WELLE_2 / 2 + 2.5
-    for nm2, (yy0, yy1), zb in (("hinten", (yf + 3.2 + 5.5, yf + 3.2 + 11.5), rm.Z_VERST), ("vorne", (yv - 9.0, yv - 3.5), rm.Z_TR1)):
+    yh_ = max(ROD[a]["y"] for a in "RM") + 3.4
+    for nm2, (yy0, yy1), zb in (("hinten", (yh_, yh_ + 6.0), rm.Z_VERST), ("vorne", (yv - 9.0, yv - 3.5), rm.Z_TR1)):
         st = box(xw0, xw1, yy0, yy1, zb, zw + D_WELLE_2 / 2)
         for a in "RM": st = st.cut(box(W[a]["xa"] - D_WELLE_2 / 2 - 0.05, W[a]["xa"] + D_WELLE_2 / 2 + 0.05, yy0 - 1, yy1 + 1, zw - D_WELLE_2 / 2 - 0.05, zw + 5))
         de = box(xw0, xw1, yy0, yy1, zw + D_WELLE_2 / 2, zw + D_WELLE_2 / 2 + 1.0)
@@ -374,49 +375,31 @@ def teile3d(rm, INSTR, L, RI, B, box):
     out.append(("Register_Fuehrungstraeger_A", tr, "POM"))
     schnitte.append(("Diskantboden", xy(pl.buffer(0.1), Z_TR0_2, 4.01)))
 
-    # ---- Kulissenfuehrung auf der Verstaerkungsleiste: zwei POM-Schienen an den Kulissenkanten (in Y), Lippe ueber dem
-    # Blech, je 2 Schrauben M1,4 in die Verstaerkungsleiste; rechts ueber den Zugstangen ausgeklinkt
-    zl = (rm.Z_KUL[1] + 0.1, rm.Z_KUL[1] + 0.9)
-    ys_ = (RI + 0.5, 45.6)
-    for nm2, (a_, b_), (c_, d_) in (("links", (kx0 - 2.8, kx0 - LUFT), (kx0 - 2.8, kx0 + 0.8)), ("rechts", (kx1 + LUFT, kx1 + 2.8), (kx1 - 0.8, kx1 + 2.8))):
-        sch_ = box(a_, b_, *ys_, rm.Z_VERST, zl[1]).fuse(box(c_, d_, *ys_, *zl))
-        if nm2 == "rechts": sch_ = sch_.cut(box(c_ - 1, d_ + 1, yf - 5.0, yf + 5.0, rm.Z_KUL[1] + 0.05, zl[1] + 1))
-        xm_ = (a_ + b_) / 2
-        for j, yy_ in enumerate((ys_[0] + 3.0, ys_[1] - 3.0)):
-            sc, wz, wu = rm._schraube(cq, xm_, yy_, zl[1], rm.Z_VERST - 2.4, nm2 == "links")   # links versenkt (Winkelhebel darueber)
-            sch_ = sch_.cut(wz); rm.VERST_LOECHER.append(wu)
-            out.append((f"Register_Kulissenfuehrung_{nm2}_Schraube_{j+1}", sc, "Stahl"))
-        out.append((f"Register_Kulissenfuehrung_{nm2}", sch_, "POM"))
-
-    # ---- Zugstangen D2 an der Rueckwand (R hinten, M vorne), Mitnehmer mit Folgerstift D1 + Lager 681 in der Kulisse,
-    # zwei POM-Lagerboecke auf der Verstaerkungsleiste; am Ende Verbinder (Messing 1) zum Buegel
-    zst = Z_STANGE
-    yR_, yM_ = yf - 3.2, yf + 3.2
+    # ---- Zugstangen D2 an der Rueckwand (Hoehe/Lage aus der Hebelachse), zwei POM-Lagerboecke auf der Verstaerkungsleiste
     x_end = {a: W[a]["xa"] + W[a]["la"] * math.sin(W[a]["psi0"]) for a in "RM"}
-    for art, x0, ys2 in (("R", xRf, yR_), ("M", xMf, yM_)):
-        nmA = f"Register_Zwei_Leiste_{art}"
-        out.append((f"{nmA}_Zugstange", zyl(1.0, (x0 - 2.0, ys2, zst), (1, 0, 0), x_end[art] + 1.0 - (x0 - 2.0)).cut(zyl(0.5, (x_end[art], ys2 - 2, zst), (0, 1, 0), 4)), "Stahl"))
-        mt = box(x0 - 2.0, x0 + 2.0, min(ys2, yf) - 1.5, max(ys2, yf) + 1.5, zst - 1.0, zst + 1.0).cut(zyl(1.0, (x0 - 3, ys2, zst), (1, 0, 0), 6))
-        out.append((f"{nmA}_Mitnehmer", mt, "Messing"))
-        out.append((f"{nmA}_Folgerstift", zyl(rm.D_PASS / 2, (x0, yf, rm.Z_KUL[0]), (0, 0, 1), zst - 1.0 - rm.Z_KUL[0] + 0.01), "Stahl"))
-        out.append((f"{nmA}_Folgerlager", zyl(rm.R_LAGER, (x0, yf, rm.Z_KUL[0]), (0, 0, 1), 1.0).cut(zyl(rm.R_ZAPFEN + 0.01, (x0, yf, 0), (0, 0, 1), 9)), "Stahl"))
-    for art, ys2 in (("R", yR_), ("M", yM_)):               # Stift D1 quer durch das Stangenende in das Langloch des Arms
-        nmA = f"Register_Zwei_Leiste_{art}"; pa = W[art]["pa"]
-        out.append((f"{nmA}_Armstift", zyl(0.5, (pa[0], ys2 - 1.0, zst), (0, 1, 0), 3.4), "Stahl"))
-    x_arm_min = min(x_end[a] - W[a]["hub_st"] for a in "RM") - 1.7       # Arme samt Stift in Stellung auf
-    for j, xb_ in enumerate((kx1 + 2.8 + 4.0, x_arm_min - 4.5)):
-        lb_ = box(xb_ - 3.0, xb_ + 3.0, yf - 7.5, yf + 7.5, rm.Z_VERST, zst + 2.0)
-        for ys2 in (yR_, yM_): lb_ = lb_.cut(zyl(1.1, (xb_ - 4, ys2, zst), (1, 0, 0), 8))
-        for k_, yy_ in enumerate((yf - 5.8, yf + 5.8)):
-            sc, wz, wu = rm._schraube(cq, xb_, yy_, zst + 2.0, rm.Z_VERST - 2.4, False)
+    x_fo = XM + R_NOCKEN
+    for art in "RM":
+        nmA = f"Register_Zwei_Leiste_{art}"; ys2, zs2 = ROD[art]["y"], ROD[art]["z"]
+        fo = P + n_in * DPL[art][0] + ex_ * R_NOCKEN
+        stg = zyl(1.0, (x_fo - 2.0, ys2, zs2), (1, 0, 0), x_end[art] + 1.0 - (x_fo - 2.0))
+        stg = stg.cut(zyl(0.5, (x_end[art], ys2 - 2, zs2), (0, 1, 0), 4)).cut(cq.Solid.makeCylinder(rm.D_PASS / 2, 20, fo - n_in * 5, n_in))
+        out.append((f"{nmA}_Zugstange", stg, "Stahl"))
+        out.append((f"{nmA}_Armstift", zyl(0.5, (W[art]["pa"][0], ys2 - 1.0, zs2), (0, 1, 0), 3.4), "Stahl"))
+    x_arm_min = min(x_end[a] - W[a]["hub_st"] for a in "RM") - 1.7
+    yl0, yl1 = min(ROD[a]["y"] for a in "RM") - 4.0, max(ROD[a]["y"] for a in "RM") + 3.0
+    zl1 = max(ROD[a]["z"] for a in "RM") + 2.0
+    for j, xb_ in enumerate((x_fo + 3.6 + 6.0, x_arm_min - 4.5)):
+        xs_ = xb_ if j == 0 else xb_ - 5.0                  # Lager 2: Schrauben nach -X, weg von der Griffstockschraube X 356
+        lb_ = box(xb_ - 3.0 if j == 0 else xb_ - 8.0, xb_ + 3.0, yl0, yl1, rm.Z_VERST, zl1)
+        for a in "RM": lb_ = lb_.cut(zyl(1.1, (xb_ - 9, ROD[a]["y"], ROD[a]["z"]), (1, 0, 0), 13))
+        for k2, yy_ in enumerate((yl0 + 1.6, yl1 - 1.6)):
+            sc, wz, wu = rm._schraube(cq, xs_, yy_, zl1, rm.Z_VERST - 2.4, False)
             lb_ = lb_.cut(wz); rm.VERST_LOECHER.append(wu)
-            out.append((f"Register_Stangenlager_{j+1}_Schraube_{k_+1}", sc, "Stahl"))
+            out.append((f"Register_Stangenlager_{j+1}_Schraube_{k2+1}", sc, "Stahl"))
         out.append((f"Register_Stangenlager_{j+1}", lb_, "POM"))
 
-    rm.KIN.update(XM=XM, piv={"A": piv}, G=G, L=L)
-    print(f"   Registermechanik zwei (Kulisse an der Rueckwand): Hebel mit {len(FOLGE2)} Rasten " + " / ".join(f"{t:+.1f}" for t in rm.RASTEN) + " Grad ("
-          + ", ".join(NAMEN2[f] for f in FOLGE2) + f"); Winkelhebel A Drehpunkt X {piv:.1f} Y {rm.PY:g}, Arm {rm.L1:g}/{lx:.2f}, Kulissenweg Rast 1-4 {T_RAST_A:g} mm "
-          f"(gesamt {w_max - w_min:.1f}); Kulisse X {kx0:.1f}..{kx1:.1f}, Y {ky0 + w_min:.1f}..{ky1 + w_max:.1f} ueber den Weg; Folger Y {yf:.1f} X R {xRf:.1f} / M {xMf:.1f}; "
-          f"Nut max {steil:.0f} Grad, Steg {steg:.1f} mm; Zugstangen D2 Z {zst:g}, Weg R {W['R']['hub_st']:.2f} / M {W['M']['hub_st']:.2f}; "
-          f"Wellen D{D_WELLE_2:g} X {W['R']['xa']:.2f} / {W['M']['xa']:.2f} Z {zw:.2f}, Drehwinkel {W['R']['dphi']:.1f} Grad, Zapfen {W['R']['lz']:.1f}; Hub {hub:g}")
+    print(f"   Registermechanik zwei (Nockenscheiben auf der Hebelwelle): Hebellager Z {rm.Z_PK:g}, Rasten " + " / ".join(f"{t:+.1f}" for t in rm.RASTEN)
+          + " Grad (" + ", ".join(NAMEN2[f] for f in FOLGE2) + f"); Nocken R{R_NOCKEN:g}, Druckwinkel max R {druck['R']:.0f} / M {druck['M']:.0f} Grad; "
+          f"Zugstangen D2 Y {ROD['R']['y']:.1f}/{ROD['M']['y']:.1f} Z {ROD['R']['z']:.1f}/{ROD['M']['z']:.1f}, Weg R {W['R']['hub_st']:.2f} / M {W['M']['hub_st']:.2f}; "
+          f"Wellen D{D_WELLE_2:g} X {W['R']['xa']:.2f}/{W['M']['xa']:.2f} Z {zw:.2f}, Drehwinkel {W['R']['dphi']:.1f} Grad, Zapfen {W['R']['lz']:.1f}, Arm {W['R']['la']:.1f}/{W['M']['la']:.1f}; Hub {hub:g}")
     return out, schnitte

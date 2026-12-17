@@ -117,6 +117,7 @@ def main():
             if _ra:
                 if _re.search(r"^register_art\s*=", _t, flags=_re.M): _t = _re.sub(r"^register_art\s*=.*$", f"register_art = {_ra}", _t, count=1, flags=_re.M)
                 else: _t = _re.sub(r"^(klappenteilung\s*=.*)$", lambda m: m.group(1) + f"\nregister_art = {_ra}", _t, count=1, flags=_re.M)
+                if _ra == "zwei": os.environ["REG_Z_PK"] = "25"       # 17.12. abends: Nockenscheiben auf der Hebelwelle -> Hebellager Z 25
                 if _ra == "zwei": _t = _re.sub(r"^(name\s*=\s*\S+)", lambda m: m.group(1) + "_zwei", _t, count=1, flags=_re.M)
             liste = os.path.join(aus, "tastenliste_registerschieber.txt"); open(liste, "w", encoding="utf-8").write(_t)
         roh = os.path.join(aus, "diskant_roh")
