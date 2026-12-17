@@ -208,7 +208,8 @@ STEG_2 = 1.0                      # feste Fuehrung zwischen den beiden Schiebern
 RAND_2 = 1.5                      # Streifen ueber die Lochreihe hinaus (aussen)
 FENSTER_2 = 0.2                   # Fenster je Seite groesser als das Loch
 LASCHE_2 = 1.5                    # Material hinter dem Rastschlitz
-HUB_RESERVE_2 = 0.8               # Hub ueber dem kleinsten noetigen (Rasttoleranz)
+HUB_RESERVE_2 = 0.4               # Hub ueber dem kleinsten noetigen (Rasttoleranz; 17.12. 0,8 -> 0,4 fuer FREI_2)
+FREI_2 = FREI + 0.5               # 17.12.: Kulisse (Nut + 1 mm Steg) und M-Leiste in Stellung auf 0,5 mm vor dem Stockende
 
 
 def art(INSTR):
@@ -246,7 +247,7 @@ def loecher_zwei(G, s):
 def schlitz_zwei(INSTR):
     """Rastschlitzmitte (Stellung zu) fuer alle Stoecke gleich: in Stellung auf noch FREI hinter dem laengsten Stock."""
     G = mass_zwei(INSTR)
-    return max(s["tri"][-1][0] for s in stoecke(INSTR)) + G["stock_ende"] + FREI + G["hub"]
+    return max(s["tri"][-1][0] for s in stoecke(INSTR)) + G["stock_ende"] + FREI_2 + G["hub"]
 
 
 def umrisse_zwei(INSTR):

@@ -19,6 +19,7 @@ from shapely.affinity import rotate as srot, translate as shtrans
 import registerschieber as rs
 
 FOLGE = [(0, 0), (1, 0), (1, 1), (0, 1), (0, 2), (1, 2)]      # (A-Index, B-Index) je Rast
+SEITEN, ZWEI = ("B", "A"), False                               # 17.12.2026: Variante zwei (register_art) nur Seite A, 4 Rasten (registermechanik_zwei)
 TH_END, UEBER = 25.0, 2.0                                       # erste/letzte Rast bei -/+25 Grad, Ueberweg
 RAND, RAMPE = 0.04, 0.08                                        # Raststueck je Seite / weicher Uebergang (Anteil je Schritt)
 Z_W = 31.5                                                      # Wellenhoehe
@@ -231,6 +232,9 @@ def yd(th, s):                                                                # 
 
 
 def teile(INSTR, L, RI, B, box):
+    if rs.art(INSTR) == "zwei":                                  # 17.12.2026 (Johann): einseitige Mechanik, zwei Leisten, eine Kulisse
+        import registermechanik_zwei as _z, sys as _sys
+        return _z.teile3d(_sys.modules[__name__], INSTR, L, RI, B, box)
     import cadquery as cq
     V = cq.Vector
     SENKUNGEN.clear()
@@ -682,6 +686,10 @@ def _lage(n_, s_, th):
         ach = a0.cross(a1); w_ = math.degrees(math.asin(min(1.0, ach.Length)))
         if ach.Length > 1e-9: s_ = s_.rotate(k0, k0 + ach.normalized(), w_)
         return s_.translate(k1 - k0)
+    if ZWEI:
+        import registermechanik_zwei as _z, sys as _sys
+        dx_ = _z.versatz(_sys.modules[__name__], n_, th)
+        if dx_ is not None: return s_.translate(V(dx_, 0, 0))
     for nm in ("B", "A"):
         if n_ == f"Register_Winkelhebel_{nm}":
             P = KIN["piv"][nm]; return s_.rotate(V(P, PY, 0), V(P, PY, 1), phi(th, nm) - phi(th0, nm))
@@ -712,6 +720,10 @@ def wege(INSTR, L, teile, schritt=2.0):
         paare += [(k_, o_) for o_ in kop if o_.split("_")[2] != k_.split("_")[2] and o_ > k_]
     for nm in ("B", "A"):
         paare += [(f"Register_Kulisse_{nm}", n_) for n_ in namen_bew if n_.startswith(f"Register_Leiste_{nm}_")]
+    if ZWEI:                                                      # Kulisse gegen alle Leistenteile, Leisten gegeneinander
+        zl_ = sorted(n_ for n_ in namen_bew if n_.startswith("Register_Zwei_Leiste_"))
+        paare += [("Register_Kulisse_A", n_) for n_ in zl_]
+        paare += [(a_, b_) for a_ in zl_ if a_.startswith("Register_Zwei_Leiste_M") for b_ in zl_ if b_.startswith("Register_Zwei_Leiste_R")]
     koll = {}
     for th in ths:
         lage = {n_: _lage(n_, s_, th) for n_, s_ in bew}
@@ -929,9 +941,9 @@ def _knick_aussen(teile, a_, b_):
     kx_, ks_ = drehe(Point(0, rk_), th0).coords[0]
     p_k = P + n_in * (D_KUR + 0.01) + x_ * kx_ + u_ * ks_
     if KOPPEL:                                                    # Kugelbolzen nach innen, zwei Koppelstangen zu den Winkelhebeln
-        for nm in ("B", "A"):                                        # je ein Kugelbolzen M3, im Kurbelkopf eingeschraubt
+        for nm in SEITEN:                                            # je ein Kugelbolzen M3, im Kurbelkopf eingeschraubt
             s_kur = s_kur.fuse(_kugelbolzen(cq, V(*_kug_k(th0, nm)), n_in, 2.0))
-        for nm in ("B", "A"):
+        for nm in SEITEN:
             kmit = V(*_kug_k(th0, nm))
             wmit = V(*_kug_w(nm, phi(th0, nm)))
             ax_ = (wmit - kmit).normalized(); lg_ = (wmit - kmit).Length
