@@ -1010,7 +1010,7 @@ def _knick_aussen(teile, a_, b_):
     ku_frei = cq.Solid.makeCylinder(7.4, 4.6, P + n_in * 5.6, n_in)
     raus = {"Rahmen_hinten": [frei_s, welle_l, mu_frei], "Diskantboden": [frei_s, ku_frei, mu_frei], "Bodenleder": [frei_s, ku_frei, mu_frei], "Rahmenleiste_vorne": ausk,
             "Register_Aufdoppelung": [mu_frei],
-            "Verstaerkungsleiste_innen": [frei_s, cq.Solid.makeBox(48.0, 40.0, 6.0, V(XM - 24.0, RI, 4.0))],
+            "Verstaerkungsleiste_innen": [frei_s, cq.Solid.makeBox(48.0, 40.0, 6.0, V(XM - 24.0, RI, 4.0))] + ([cq.Solid.makeBox(18.4, 40.0, 6.0, V(XM + 22.0, RI, 4.0))] if ZWEI else []),   # 18.12.: Platz fuer die Nockenscheiben
             "Griffstock_Abdeckung": schrauben + [frei_s]}
     neu = []
     for nm_, s_, f_ in teile:
