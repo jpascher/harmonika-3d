@@ -1,0 +1,151 @@
+{
+ "teile": [
+  {
+   "name": "Register_Nocken_R",
+   "step": "Register_Nocken_R.step",
+   "dicke": 2.0,
+   "material": "Stahl",
+   "x": 45.54,
+   "y": 25.61,
+   "innenkonturen": 2,
+   "nuten": []
+  },
+  {
+   "name": "Register_Nocken_M",
+   "step": "Register_Nocken_M.step",
+   "dicke": 2.0,
+   "material": "Stahl",
+   "x": 45.54,
+   "y": 24.69,
+   "innenkonturen": 2,
+   "nuten": []
+  },
+  {
+   "name": "Register_Nocken_Distanz",
+   "step": "Register_Nocken_Distanz.step",
+   "dicke": 2.0,
+   "material": "Stahl",
+   "x": 11.99,
+   "y": 11.99,
+   "innenkonturen": 1,
+   "nuten": []
+  },
+  {
+   "name": "Register_Zwei_Welle_R_Arm",
+   "step": "Register_Zwei_Welle_R_Arm.step",
+   "dicke": 1.0,
+   "material": "Messing",
+   "x": 15.15,
+   "y": 5.19,
+   "innenkonturen": 1,
+   "nuten": []
+  },
+  {
+   "name": "Register_Zwei_Welle_M_Arm",
+   "step": "Register_Zwei_Welle_M_Arm.step",
+   "dicke": 1.0,
+   "material": "Messing",
+   "x": 15.16,
+   "y": 5.19,
+   "innenkonturen": 1,
+   "nuten": []
+  },
+  {
+   "name": "Register_Wellenstuetze_hinten",
+   "step": "Register_Wellenstuetze_hinten.step",
+   "dicke": 5.0,
+   "material": "POM",
+   "x": 25.84,
+   "y": 10.3,
+   "innenkonturen": 0,
+   "nuten": []
+  },
+  {
+   "name": "Register_Wellenstuetze_hinten_Deckel",
+   "step": "Register_Wellenstuetze_hinten_Deckel.step",
+   "dicke": 1.0,
+   "material": "Messing",
+   "x": 10.3,
+   "y": 5.0,
+   "innenkonturen": 0,
+   "nuten": []
+  },
+  {
+   "name": "Register_Wellenstuetze_vorne",
+   "step": "Register_Wellenstuetze_vorne.step",
+   "dicke": 5.0,
+   "material": "POM",
+   "x": 28.39,
+   "y": 10.3,
+   "innenkonturen": 0,
+   "nuten": []
+  },
+  {
+   "name": "Register_Wellenstuetze_vorne_Deckel",
+   "step": "Register_Wellenstuetze_vorne_Deckel.step",
+   "dicke": 1.0,
+   "material": "Messing",
+   "x": 10.3,
+   "y": 5.0,
+   "innenkonturen": 0,
+   "nuten": []
+  },
+  {
+   "name": "Register_Fuehrungstraeger_A",
+   "step": "Register_Fuehrungstraeger_A.step",
+   "dicke": 2.5,
+   "material": "POM",
+   "x": 151.93,
+   "y": 31.35,
+   "innenkonturen": 8,
+   "nuten": []
+  },
+  {
+   "name": "Register_Zwei_Leiste_R_Zugstange",
+   "step": "Register_Zwei_Leiste_R_Zugstange.step",
+   "dicke": 1.0,
+   "material": "Messing",
+   "x": 148.38,
+   "y": 6.0,
+   "innenkonturen": 2,
+   "nuten": [],
+   "wz_innen": "1.5s"
+  },
+  {
+   "name": "Register_Zwei_Leiste_M_Zugstange",
+   "step": "Register_Zwei_Leiste_M_Zugstange.step",
+   "dicke": 1.0,
+   "material": "Messing",
+   "x": 151.27,
+   "y": 6.33,
+   "innenkonturen": 2,
+   "nuten": [],
+   "wz_innen": "1.5s"
+  },
+  {
+   "name": "Register_Stangenlager_1",
+   "step": "Register_Stangenlager_1.step",
+   "dicke": 5.0,
+   "material": "POM",
+   "x": 21.14,
+   "y": 14.91,
+   "innenkonturen": 2,
+   "nuten": [],
+   "wz_innen": "1.5s"
+  }
+ ],
+ "hand": [
+  "Register_Wellenstuetze_hinten: 91.5 mm3 nicht 2D (Quer-/Sackbohrungen, Nuten, Senkungen von Hand)",
+  "Register_Wellenstuetze_vorne: 100.4 mm3 nicht 2D (Quer-/Sackbohrungen, Nuten, Senkungen von Hand)",
+  "Register_Fuehrungstraeger_A: 14.2 mm3 nicht 2D (Quer-/Sackbohrungen, Nuten, Senkungen von Hand)",
+  "Register_Stangenlager_1: 91.4 mm3 nicht 2D (Quer-/Sackbohrungen, Nuten, Senkungen von Hand)"
+ ],
+ "nicht_gefraest": [
+  "Register_Zwei_Leiste_R_Folgerstift",
+  "Register_Zwei_Leiste_M_Folgerstift",
+  "Register_Holzschraube_Traeger_A_1",
+  "Register_Holzschraube_Traeger_A_2",
+  "Register_Holzschraube_Traeger_A_3",
+  "Register_Holzschraube_Traeger_A_4"
+ ]
+}

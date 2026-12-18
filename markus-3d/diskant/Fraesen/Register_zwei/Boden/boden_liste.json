@@ -1,0 +1,10 @@
+{
+ "teil": "Diskantboden_Register_fraesen",
+ "step": "Diskantboden_Register_fraesen.step",
+ "material": "Holz",
+ "dicke": 4.0,
+ "x": 371.1,
+ "y": 196.0,
+ "oben": "Innenseite (Taschen von oben)",
+ "taschen_max_tiefe": 2.5
+}
