@@ -840,6 +840,43 @@ def run(context):
                 except: log.append("%s: %s" % (t_, traceback.format_exc()))
                 open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n")
             ui.messageBox("Variante zwei CAM fertig: " + LOG); return
+        if modus.startswith("offen"):   # 18.12. morgens: offene Dokumente auflisten; "offen:schliessen" schliesst alle ausser den neuesten CAM-Dokumenten der Variante zwei
+            docs = [app.documents.item(i) for i in range(app.documents.count)]
+            info = []
+            for i, d_ in enumerate(docs):
+                st_ = []
+                try:
+                    cam_ = adsk.cam.CAM.cast(d_.products.itemByProductType("CAMProductType"))
+                    if cam_:
+                        for k in range(cam_.setups.count): st_.append(cam_.setups.item(k).name)
+                except: pass
+                info.append((i, d_, st_))
+                log.append("%d | %s | gespeichert=%s | Setups: %s" % (i, d_.name, d_.isSaved, ", ".join(st_)))
+            if modus.endswith("schliessen"):
+                # neueste Fassung je Art behalten: Teile (POM 5 mm + Stangenlager), Schieber (FR4), Boden, Sohlen, Stimmstoecke
+                def art(st_):
+                    j = " ".join(st_)
+                    if "Stimmstock" in j or "Vorderseite" in j: return "stimmstoecke"
+                    if "Sohlen" in j: return "sohlen"
+                    if "Diskantboden" in j: return "boden"
+                    if "FR4" in j: return "schieber"
+                    if "Stahl 2" in j and "POM 5 mm" in j and "POM 4.79" not in j: return "teile"
+                    return None
+                behalten = {}
+                for i, d_, st_ in info:
+                    a_ = art(st_) if not d_.isSaved else None   # nur die neuen, ungespeicherten CAM-Dokumente
+                    if a_: behalten[a_] = d_          # spaeter geoeffnet = neuer
+                keep = set(id(d_) for d_ in behalten.values())
+                for i, d_, st_ in info:
+                    if id(d_) in keep: log.append("behalten: %s (%s)" % (d_.name, [k for k, v in behalten.items() if v is d_][0])); continue
+                    try: d_.name
+                    except: continue
+                    nm_ = d_.name
+                    try: d_.close(False); log.append("geschlossen: %s %s" % (nm_, st_))
+                    except: log.append("NICHT geschlossen %s: %s" % (nm_, traceback.format_exc().splitlines()[-1]))
+                fehlt = [k for k in ("teile", "schieber", "boden", "sohlen", "stimmstoecke") if k not in behalten]
+                log.append("fehlt: %s" % (", ".join(fehlt) or "nichts"))
+            open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Offene Dokumente: " + LOG); return
         if modus == "loesche_aktiv":   # 18.12. (Johann: Platz frei machen): aktives Dokument schliessen und loeschen, nur wenn der Name in loeschen.txt steht
             weg = [z.strip() for z in open(os.path.join(os.path.dirname(LOG), "loeschen.txt"), encoding="utf-8") if z.strip()]
             d_ = app.activeDocument; df = d_.dataFile
