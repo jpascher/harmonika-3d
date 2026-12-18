@@ -852,6 +852,34 @@ def run(context):
                 except: pass
                 info.append((i, d_, st_))
                 log.append("%d | %s | gespeichert=%s | Setups: %s" % (i, d_.name, d_.isSaved, ", ".join(st_)))
+            if modus.endswith("speichern"):   # 18.12. morgens: die offenen CAM-Dokumente der Variante zwei unter festen Namen speichern
+                NAMEN_ = {"teile": ("Register_zwei_Teile_Fraesen_18-12", "Variante zwei: Nocken, Distanz (Stahl 2), Schenkel, Schubstangen, Deckel (Messing 1), POM-Teile"),
+                          "schieber": ("Register_zwei_Schieber_Fraesen_18-12", "Variante zwei: 8 Schieberstreifen FR4 0,6, geschlossene Langloecher"),
+                          "boden": ("Register_zwei_Boden_Fraesen_18-12", "Variante zwei: Diskantboden Holz 4"),
+                          "sohlen": ("Register_zwei_Sohlen_Fraesen_18-12", "Variante zwei: Stimmstocksohlen Holz 3"),
+                          "stimmstoecke": ("Register_zwei_Stimmstoecke_Fraesen_18-12", "Variante zwei: Stimmstoecke aufgeklappt, Keil angefuegt, T2,5")}
+                def art2(st_):
+                    j = " ".join(st_)
+                    if "Stimmstock" in j: return "stimmstoecke"
+                    if "Sohlen" in j: return "sohlen"
+                    if "Diskantboden" in j: return "boden"
+                    if "FR4" in j: return "schieber"
+                    if "Stahl 2" in j and "POM 5 mm" in j: return "teile"
+                    return None
+                df = None
+                for j in range(app.data.dataProjects.count):
+                    df = _suche(app.data.dataProjects.item(j).rootFolder, "Register_POM_Fraesen_v7_POM4mm")
+                    if df: break
+                fo = df.parentFolder if df else app.data.activeProject.rootFolder
+                for i, d_, st_ in info:
+                    a_ = art2(st_) if not d_.isSaved else None
+                    if not a_: continue
+                    nm_, bs_ = NAMEN_[a_]
+                    try:
+                        d_.activate(); adsk.doEvents()
+                        ok = d_.saveAs(nm_, fo, bs_, ""); adsk.doEvents()
+                        log.append("gespeichert: %s in %s (%s)" % (nm_, fo.name, ok))
+                    except: log.append("NICHT gespeichert %s: %s" % (nm_, traceback.format_exc().splitlines()[-1]))
             if modus.endswith("schliessen"):
                 # neueste Fassung je Art behalten: Teile (POM 5 mm + Stangenlager), Schieber (FR4), Boden, Sohlen, Stimmstoecke
                 def art(st_):
