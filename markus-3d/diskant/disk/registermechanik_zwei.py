@@ -136,6 +136,7 @@ R_NOCKEN_ALT = 26.0                                      # 17.12. abends (Varian
 T_NOCKEN = 2.0                                       # Nockenscheibe Stahl 2
 T_FL_2, H_FL_2 = 1.0, 5.0                             # 18.12. (Johann): Schubstangen Messing 1 x 5 (5 hoch fuer den Fuehrungsschlitz 2,2)
 Z_FREI_NOCKEN = 4.5                                   # 18.12.: Nocken bleibt in jeder Stellung ueber Z 4,5 (Leiste dort ausgespart)
+B_LASCHE_2, T_LASCHE_2 = 3.5, 2.0                  # 18.12. (Johann): Laschen unten an Stuetzen/Stangenlager, von oben verschraubt
 LA_ARM_2 = 11.0                                      # 18.12. (Johann): Schenkel laenger (war 8), Schubstangen schraeg
 ZW_UEBER_2 = 8.0                                     # Wellen 8 ueber der hoeheren Schubstange am Nocken
 LA_ARM_ALT = 8.0                                       # Arm Welle -> Zugstange (kurz: wenig Stangenweg, flache Nuten)
@@ -354,51 +355,26 @@ def teile3d(rm, INSTR, L, RI, B, box):
         out.append((f"{nmW}_Sicherungsscheibe", ss_, "Stahl"))
         out.append((f"{nmW}_Arm", arm_s, "Messing"))
         W[art]["pa"] = pa; W[art]["ya"] = ya_
-    # POM-Stuetzen vorne und hinten: Block mit zwei Nuten (oben offen), Deckel Messing 1 mit 2 Schrauben M1,4
-    xw0, xw1 = min(W[a]["xa"] for a in "RM") - D_WELLE_2 / 2 - 2.5, max(W[a]["xa"] for a in "RM") + D_WELLE_2 / 2 + 2.5
+    # 18.12. (Johann): POM-Stuetzen ohne Deckel - die Wellen laufen in seitlichen Bohrungen; unten seitlich je eine Lasche,
+    # von oben verschraubt; im Boden nur 1-mm-Bohrmarken fuer die Schrauben (vorne), hinten in die Verstaerkungsleiste
+    xw0, xw1 = min(W[a]["xa"] for a in "RM") - D_WELLE_2 / 2 - 2.0, max(W[a]["xa"] for a in "RM") + D_WELLE_2 / 2 + 2.0
     for nm2, (yy0, yy1), zb in (("hinten", (yh0_, yh1_), rm.Z_VERST), ("vorne", (yv - 8.5, yv - 3.5), rm.Z_TR1)):
-        st = box(xw0, xw1, yy0, yy1, zb, zw + D_WELLE_2 / 2)
-        for a in "RM": st = st.cut(box(W[a]["xa"] - D_WELLE_2 / 2 - 0.05, W[a]["xa"] + D_WELLE_2 / 2 + 0.05, yy0 - 1, yy1 + 1, zw - D_WELLE_2 / 2 - 0.05, zw + 5))
-        de = box(xw0, xw1, yy0, yy1, zw + D_WELLE_2 / 2, zw + D_WELLE_2 / 2 + 1.0)
-        for j, xx_ in enumerate((xw0 + 1.2, xw1 - 1.2)):
-            sc, wz, wu = rm._schraube(cq, xx_, (yy0 + yy1) / 2, zw + D_WELLE_2 / 2 + 1.0 + rm.HK_SCHR, zb + 1.0, False)
-            st = st.cut(wu); de = de.cut(wz)
+        st = box(xw0, xw1, yy0, yy1, zb, zw + D_WELLE_2 / 2 + 1.5)
+        st = st.fuse(box(xw0 - B_LASCHE_2, xw1 + B_LASCHE_2, yy0, yy1, zb, zb + T_LASCHE_2))
+        for a in "RM": st = st.cut(zyl(D_WELLE_2 / 2 + 0.05, (W[a]["xa"], yy0 - 1, zw), (0, 1, 0), yy1 - yy0 + 2))
+        for j, xx_ in enumerate((xw0 - B_LASCHE_2 / 2, xw1 + B_LASCHE_2 / 2)):
+            sc, wz, wu = rm._schraube(cq, xx_, (yy0 + yy1) / 2, zb + T_LASCHE_2, zb - 2.5, False)
+            st = st.cut(wz)
             out.append((f"Register_Wellenstuetze_{nm2}_Schraube_{j+1}", sc, "Stahl"))
-        if nm2 == "hinten":
-            for j, xx_ in enumerate((xw0 + 1.2, xw1 - 1.2)): rm.VERST_LOECHER.append(zyl(0.55, (xx_, (yy0 + yy1) / 2, 3.9), (0, 0, 1), rm.Z_VERST - 3.9 + 0.5))
+            if nm2 == "hinten": rm.VERST_LOECHER.append(wu)
+            else: schnitte.append(("Diskantboden", zyl(0.5, (xx_, (yy0 + yy1) / 2, zb - 1.0), (0, 0, 1), 1.2)))   # Bohrmarke D1
         out.append((f"Register_Wellenstuetze_{nm2}", st, "POM"))
-        out.append((f"Register_Wellenstuetze_{nm2}_Deckel", de, "Messing"))
 
-    # ---- POM-Grundplatte (eben mit dem Boden, 2,5 tief): unter den Stoecken frei, Langloecher fuer die Zapfenspitzen
-    y_lo = min(min(Ph.bounds[1], Pl.bounds[1]) for s, Ph, Pl, x_ in s_alle)
-    xe_kurz = min(s["tri"][-1][0] + G["stock_ende"] for s in g["S"])
-    pl = sbox(xe_kurz + 0.5, max(y_lo - 3.0, 47.3), L - RI, yv - 0.5)
-    for s_ in g["S"]:
-        xe_ = s_["tri"][-1][0] + G["stock_ende"]
-        pl = pl.difference(sbox(0, s_["ylo"] - 4.9 - rs.RAND_2 - 1.0, xe_ + 1.0, s_["yhi"] + 4.9 + rs.RAND_2 + 1.0))
-    _ue = [(x_, y_) for R_ in INSTR["reihen"].values() for x_, y_ in R_.get("loecher", []) if pl.intersects(Point(x_, y_).buffer(5.25 + 0.5))]
-    print("   Grundplatte: " + (f"ACHTUNG {len(_ue)} Stimmstockoeffnungen ueberdeckt {_ue[:4]}" if _ue else "keine Stimmstockoeffnung ueberdeckt"))
-    pl = max(getattr(pl, "geoms", [pl]), key=lambda q: q.area) if pl.geom_type != "Polygon" else pl
+    # 18.12. (Johann): die POM-Grundplatte entfaellt - die Langloecher fuer die Zapfenspitzen direkt in den Boden (2,5 tief)
     LANG = unary_union(lang)
-    tr = xy(pl, Z_TR0_2, rm.Z_TR1)
-    for q_ in getattr(LANG, "geoms", [LANG]): tr = tr.cut(xy(q_, Z_TR0_2 - 0.1, rm.Z_TR1 + 1.0))
-    lasch = unary_union([shtrans(P_, -hub * k / 4.0, 0) for s, Ph, Pl, x_ in s_alle for P_ in (Ph, Pl) for k in range(5)])
-    frei_ = pl.buffer(-(rm.DK_HOLZ / 2 + 0.6)).difference(lasch.buffer(rm.DK_HOLZ / 2 + 0.3)).difference(LANG.buffer(rm.DK_HOLZ / 2 + 0.5))
-    pkt = []
-    for q in sorted(getattr(frei_, "geoms", [frei_]), key=lambda q: -q.area):
-        if q.is_empty: continue
-        c = q.representative_point(); pkt.append((c.x, c.y))
-        if len(pkt) == 4: break
-    for j, (x_, y_) in enumerate(pkt):
-        sch = (cq.Solid.makeCylinder(rm.D_HOLZ / 2, rm.Z_TR1 - rm.Z_HOLZ_SPITZE, V(x_, y_, rm.Z_HOLZ_SPITZE))
-               .fuse(cq.Solid.makeCone(rm.D_HOLZ / 2, rm.DK_HOLZ / 2, (rm.DK_HOLZ - rm.D_HOLZ) / 2, V(x_, y_, rm.Z_TR1 - (rm.DK_HOLZ - rm.D_HOLZ) / 2))))
-        tr = tr.cut(zyl(rm.D_HOLZ_LOCH / 2, (x_, y_, Z_TR0_2 - 1), (0, 0, 1), 10))
-        keg = cq.Solid.makeCone(rm.D_HOLZ_LOCH / 2, rm.DK_HOLZ / 2 + 0.1, (rm.DK_HOLZ + 0.2 - rm.D_HOLZ_LOCH) / 2, V(x_, y_, rm.Z_TR1 - (rm.DK_HOLZ + 0.2 - rm.D_HOLZ_LOCH) / 2 + 0.001))
-        tr = tr.cut(keg); rm.SENKUNGEN.setdefault("A", []).append(keg)
-        schnitte.append(("Diskantboden", cq.Solid.makeCylinder(0.6, Z_TR0_2 - rm.Z_HOLZ_SPITZE + 0.5, V(x_, y_, rm.Z_HOLZ_SPITZE))))
-        out.append((f"Register_Holzschraube_Traeger_A_{j+1}", sch, "Stahl"))
-    out.append(("Register_Fuehrungstraeger_A", tr, "POM"))
-    schnitte.append(("Diskantboden", xy(pl.buffer(0.1), Z_TR0_2, 4.01)))
+    for q_ in getattr(LANG, "geoms", [LANG]):
+        schnitte.append(("Diskantboden", xy(q_, Z_TR0_2, rm.Z_TR1 + 0.01)))
+        schnitte.append(("Bodenleder", xy(q_, rm.Z_TR1 - 0.01, rm.Z_TR1 + 2.0)))
 
     # ---- Zugstangen D2 an der Rueckwand (Hoehe/Lage aus der Hebelachse), zwei POM-Lagerboecke auf der Verstaerkungsleiste
     x_end = {a: W[a]["xa"] + W[a]["la"] * math.sin(W[a]["psi0"]) for a in "RM"}
@@ -424,16 +400,16 @@ def teile3d(rm, INSTR, L, RI, B, box):
     yl0, yl1 = ROD["R"]["y"] - 5.0, ROD["M"]["y"] + 5.0
     zl1 = max(ROD[a]["z"] for a in "RM") + H_FL_2 / 2 + 2.0
     xb_ = x_fo + 3.6 + 6.0
-    lb_ = box(xb_ - 2.5, xb_ + 2.5, yl0, yl1, rm.Z_VERST, zl1)
+    lb_ = box(xb_ - 2.5, xb_ + 2.5, yl0, yl1, rm.Z_VERST, zl1).fuse(box(xb_ - 2.5, xb_ + 2.5, yl0 - B_LASCHE_2, yl1 + B_LASCHE_2, rm.Z_VERST, rm.Z_VERST + T_LASCHE_2))
     for a in "RM":
         xa0, za0, xa1, za1 = W[a]["stange"]; zb_ = za0 + (za1 - za0) * (xb_ - xa0) / (xa1 - xa0)
-        lb_ = lb_.cut(box(xb_ - 4, xb_ + 4, ROD[a]["y"] - 0.8, ROD[a]["y"] + 0.8, zb_ - H_FL_2 / 2 - 0.6, zb_ + H_FL_2 / 2 + 0.6))
+        lb_ = lb_.cut(box(xb_ - 4, xb_ + 4, ROD[a]["y"] - 0.8, ROD[a]["y"] + 0.8, zb_ - H_FL_2 / 2 - 0.6, zl1 + 1.0))   # 18.12.: Schlitz nach oben offen
     for a, (ys_a, ys_b) in (("R", (ROD["R"]["y"] - 2.0, ROD["R"]["y"] + 2.3)), ("M", (ROD["M"]["y"] - 2.2, ROD["M"]["y"] + 2.0))):
         st_ = zyl(1.0, (xb_, ys_a, W[a]["zbl"]), (0, 1, 0), ys_b - ys_a)
         lb_ = lb_.cut(st_)
         out.append((f"Register_Stangenlager_1_Stift_{a}", st_, "Stahl"))
-    for k2, yy_ in enumerate((yl0 + 1.6, yl1 - 1.6)):
-        sc, wz, wu = rm._schraube(cq, xb_, yy_, zl1, rm.Z_VERST - 2.4, False)
+    for k2, yy_ in enumerate((yl0 - B_LASCHE_2 / 2, yl1 + B_LASCHE_2 / 2)):   # 18.12.: Schrauben von oben durch die Laschen
+        sc, wz, wu = rm._schraube(cq, xb_, yy_, rm.Z_VERST + T_LASCHE_2, rm.Z_VERST - 2.4, False)
         lb_ = lb_.cut(wz); rm.VERST_LOECHER.append(wu)
         out.append((f"Register_Stangenlager_1_Schraube_{k2+1}", sc, "Stahl"))
     out.append(("Register_Stangenlager_1", lb_, "POM"))

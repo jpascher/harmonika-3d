@@ -26,9 +26,8 @@ TEILE = {   # Name-Anfang: (Material, Plattengruppe)
     "Register_Nocken_R": "Stahl", "Register_Nocken_M": "Stahl", "Register_Nocken_Distanz": "Stahl",
     "Register_Zwei_Welle_R_Arm": "Messing", "Register_Zwei_Welle_M_Arm": "Messing",
     "Register_Zwei_Leiste_R_Zugstange": "Messing", "Register_Zwei_Leiste_M_Zugstange": "Messing",
-    "Register_Wellenstuetze_hinten_Deckel": "Messing", "Register_Wellenstuetze_vorne_Deckel": "Messing",
     "Register_Wellenstuetze_hinten": "POM", "Register_Wellenstuetze_vorne": "POM",
-    "Register_Stangenlager_1": "POM", "Register_Fuehrungstraeger_A": "POM",
+    "Register_Stangenlager_1": "POM",
 }
 DREH = ("Welle", "Zapfen", "Stift", "Schraube", "Folgerlager", "Sicherungsscheibe", "Gelenkzapfen")   # Kaufteile/Drehteile
 
@@ -99,7 +98,7 @@ for n, s, f in out:
     t = round(t, 2)
     if mat == "Messing": t = 1.0
     if mat == "Stahl": t = 2.0
-    pg = lage(pg)
+    pg = lage(pg).simplify(0.002)
     vol_voll = s.Volume(); vol_2d = pg.area * t
     if vol_2d - vol_voll > 0.5: hand.append("%s: %.1f mm3 nicht 2D (Quer-/Sackbohrungen, Nuten, Senkungen von Hand)" % (n, vol_2d - vol_voll))
     so = solid(pg, t); fn = n + ".step"; cq.exporters.export(so, os.path.join(O, fn))
@@ -110,7 +109,7 @@ for n, s, f in out:
         return min(math.dist(c[0], c[1]), math.dist(c[1], c[2]))
     schmal = any(2.0 < breite(h) < 2.3 or breite(h) <= 2.0 and not kreis(h) for p in (pg.geoms if isinstance(pg, MultiPolygon) else [pg]) for h in p.interiors)
     liste.append(dict(name=n, step=fn, dicke=t, material=mat, x=round(pg.bounds[2], 2), y=round(pg.bounds[3], 2), innenkonturen=ik, nuten=[],
-                      **({"wz_innen": "1.5s"} if schmal else {})))
+                      **({"wz_innen": "1.5s"} if schmal else {}), **({"wz_aussen": "1.5s"} if pg.buffer(1.15).buffer(-1.15).area - pg.area > 0.5 else {})))
     print("%-42s %-7s %5.2f mm  %6.1f x %5.1f  Innenkonturen %d" % (n, mat, t, pg.bounds[2], pg.bounds[3], ik))
 
 # Schieber FR4 0,6 (zwei Streifen je Stock)

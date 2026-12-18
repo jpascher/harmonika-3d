@@ -102,6 +102,7 @@ if os.environ.get("INSTRUMENT"):
         H_VD = float(INSTR["verdeck_hoehe"]); print(f"   Verdeckhoehe aus der Tastenliste: {H_VD:.1f} mm")
     L = round(INSTR["gehaeuse_x"], 2); DL = L - L_GRUND
     if abs(DL) > 1e-6: print(f"   Gehaeuse gestreckt: {L_GRUND} -> {L} mm (DL {DL:+.2f})")
+T_LEI_ZWEI = 0.8 if (SCHIEBER and INSTR is not None and INSTR.get("register_art") == "zwei") else 0.0   # 18.12.: FR4-Leisten 0,8 unter der Sohle (Schieber 0,6 + 0,2 Luft)
 X_STRECK = float(INSTR.get("streck_x", L_GRUND / 2)) if INSTR else L_GRUND / 2   # Streckstelle (alte Koordinaten)
 boden = box(RI, L - RI, RI, B - RI, 0, T_BODEN)          # Boden liegt innerhalb des Rahmens (zwischen den Rahmenwaenden)
 werk = oeffnungen([(x + BXO, y) for x, y, r in loecher], -1, T_BODEN + 1)
@@ -466,7 +467,7 @@ for f in dateien:
     xa, ya = tr(sx0, sy0); xb, yb = tr(sx1, sy1)
     X0, X1, Y0, Y1 = max(min(xa, xb), 4.0), min(max(xa, xb), L - 4.0), min(ya, yb), max(ya, yb)
     print(f"{reihe} {ton}: Loecher {n}/{len(sl)}  Sohle X {X0:.1f}-{X1:.1f} Y {Y0:.1f}-{Y1:.1f}  Kammern vorn {len(vorn)} hinten {len(hint)}")
-    zs = Z_ST
+    zs = Z_ST + T_LEI_ZWEI   # 18.12. (Johann): Variante zwei - Sohle liegt auf aufgeklebten FR4-Leisten (Schieberfuehrung)
     # Laengsaufteilung: tiefe Seite (lange Platten) -> Stock endet nach der letzten Trennwand, Nase 20 hoch bis zur Wand;
     # hohe Seite -> alle Stoecke gleich lang, davor eine Schraubleiste an der Wand.
     felder_x = [(tr(xm, 0)[0], h) for xm, h in list(vorn.items()) + list(hint.items())]
@@ -493,7 +494,13 @@ for f in dateien:
     sole = box(XW0 + B_RASTE_U if tief_links else X0, X1 if tief_links else XW1 - B_RASTE_U, Y0, Y1, zs, zs + T_SOLE)
     if SCHIEBER: sole = box(X0, X1, Y0, Y1, zs, zs + T_SOLE)
     sole = schneide(sole, oeffnungen([tr(x, y) for x, y in sl], zs - 1, zs + T_SOLE + 1))
-    if SCHIEBER:      # Tasche unten in der Sohle fuer die Registerschieber (T_SCH 0,6 + 0,1 Luft), ueber die ganze Laenge
+    if SCHIEBER and T_LEI_ZWEI > 0:   # 18.12. (Johann): keine Tasche in der Sohle - zwei FR4-Leisten seitlich (aufgeklebt) begrenzen die Schieber
+        _ys = sorted({round(tr(x, y)[1], 2) for x, y in sl}); _yl, _yh = _ys[0], _ys[-1]
+        _y0s, _y1s = _yl - 4.9 - 1.5 - 0.3, _yh + 4.9 + 1.5 + 0.3      # Schieber (Lochreihe +- 4,9 + Rand 1,5) + 0,3 Luft
+        for _k, (_ya, _yb) in enumerate(((Y0, _y0s), (_y1s, Y1))):
+            if _yb - _ya > 1.0: teile.append((f"Stimmstock_{reihe}_{ton}_Leiste_{_k+1}", box(X0, X1, _ya, _yb, Z_ST, zs), "Epoxy"))
+            else: print(f"   ACHTUNG {reihe}: Leiste {_k+1} nur {_yb - _ya:.2f} breit")
+    elif SCHIEBER:      # Tasche unten in der Sohle fuer die Registerschieber (T_SCH 0,6 + 0,1 Luft), ueber die ganze Laenge
         _ys = sorted({round(tr(x, y)[1], 2) for x, y in sl}); _yl, _yh = _ys[0], _ys[-1]
         sole = sole.cut(box(XW0 - 1, XW1 + 1, _yl - 8.0, _yh + 7.0, zs - 1, zs + 0.7))
     teile.append((f"Stimmstock_{reihe}_{ton}_Sohle", sole, "Holz"))
@@ -584,7 +591,7 @@ for f in dateien:
     koerper = koerper.cut(box(nx0, nx1, yc - 40, yc + 40, zb + H_NASE - T_SOLE, ztop))
     # Nasenstirn passend zur schraegen Rastleiste (unten 6, oben 4 breit) abschraegen
     xr_u, xr_o = (XW0 + B_RASTE_U, XW0 + B_RASTE_O) if tief_links else (XW1 - B_RASTE_U, XW1 - B_RASTE_O)
-    zr0, zr1 = Z_ST, Z_ST + T_SOLE + H_NASE
+    zr0, zr1 = Z_ST, Z_ST + T_LEI_ZWEI + T_SOLE + H_NASE
     keil = cq.Workplane("XZ").polyline([(xr_u, zr0 - 1), (xr_o - (xr_u - xr_o) * 0.05, zr1 + 1),
                                         ((XW0 - 5) if tief_links else (XW1 + 5), zr1 + 1),
                                         ((XW0 - 5) if tief_links else (XW1 + 5), zr0 - 1)]).close().extrude(-80).translate((0, yc - 40, 0)).val()
@@ -682,7 +689,7 @@ if SCHIEBER and INSTR is not None and INSTR["choerig"] == 3:
             _env.append((_l, _l.BoundingBox()))
             if _rm._lage(_n, _s, _rm.TH0) is None: break
     def _z_mech(x0_, x1_, y0_, y1_):
-        z_ = Z_ST + T_SOLE
+        z_ = Z_ST + T_LEI_ZWEI + T_SOLE
         for s_, b_ in _env:
             if b_.xmax > x0_ and b_.xmin < x1_ and b_.ymax > y0_ and b_.ymin < y1_ and b_.zmax > z_:
                 try:

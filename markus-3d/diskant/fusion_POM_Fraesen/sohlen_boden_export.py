@@ -71,3 +71,14 @@ for n, s in sorted(teile(r"Stimmstock_\d\.reihe_.*_Sohle").items()):
     print(nm, "%.0f x %.0f" % (ob_.xlen, ob_.ylen), len(f0.innerWires()), "Durchbrueche")
 json.dump(dict(teile=L, material="Holz", hinweis="Sohle 3 mm: nur Durchbrueche und Aussenkontur fraesen (Johann 09.12.)"),
           open(os.path.join(os_, "sohlen_liste.json"), "w"), indent=1)
+
+# ---- 18.12.2026 (Johann): FR4-Leisten unter den Sohlen (seitliche Schieberfuehrung, aufgeklebt) ----
+LL = []
+for n, s in sorted(teile(r"Stimmstock_\d\.reihe_.*_Leiste_\d").items()):
+    b = s.BoundingBox(); r = n.split("_")[1][0]; k = n.split("_")[-1]
+    nm = "Leiste_R%s_%s_%s" % (r, TON[r], k)
+    p = cq.Workplane("XY").box(round(b.xlen, 2), round(b.ylen, 2), round(b.zlen, 2), centered=False).val()
+    cq.exporters.export(p, os.path.join(os_, nm + ".step"))
+    LL.append(dict(name=nm, step=nm + ".step", dicke=round(b.zlen, 2), material="FR4", x=round(b.xlen, 2), y=round(b.ylen, 2), innenkonturen=0, nuten=[]))
+    print(nm, "%.1f x %.2f x %.2f" % (b.xlen, b.ylen, b.zlen))
+json.dump(dict(teile=LL, hand=[], nicht_gefraest=[]), open(os.path.join(os_, "leisten_liste.json"), "w"), indent=1)

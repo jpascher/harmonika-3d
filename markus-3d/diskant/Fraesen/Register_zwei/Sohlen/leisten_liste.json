@@ -1,0 +1,86 @@
+{
+ "teile": [
+  {
+   "name": "Leiste_R1_cis_1",
+   "step": "Leiste_R1_cis_1.step",
+   "dicke": 0.8,
+   "material": "FR4",
+   "x": 352.5,
+   "y": 3.62,
+   "innenkonturen": 0,
+   "nuten": []
+  },
+  {
+   "name": "Leiste_R1_cis_2",
+   "step": "Leiste_R1_cis_2.step",
+   "dicke": 0.8,
+   "material": "FR4",
+   "x": 352.5,
+   "y": 4.98,
+   "innenkonturen": 0,
+   "nuten": []
+  },
+  {
+   "name": "Leiste_R2_fis_1",
+   "step": "Leiste_R2_fis_1.step",
+   "dicke": 0.8,
+   "material": "FR4",
+   "x": 352.5,
+   "y": 3.62,
+   "innenkonturen": 0,
+   "nuten": []
+  },
+  {
+   "name": "Leiste_R2_fis_2",
+   "step": "Leiste_R2_fis_2.step",
+   "dicke": 0.8,
+   "material": "FR4",
+   "x": 352.5,
+   "y": 4.98,
+   "innenkonturen": 0,
+   "nuten": []
+  },
+  {
+   "name": "Leiste_R3_H_1",
+   "step": "Leiste_R3_H_1.step",
+   "dicke": 0.8,
+   "material": "FR4",
+   "x": 326.25,
+   "y": 4.98,
+   "innenkonturen": 0,
+   "nuten": []
+  },
+  {
+   "name": "Leiste_R3_H_2",
+   "step": "Leiste_R3_H_2.step",
+   "dicke": 0.8,
+   "material": "FR4",
+   "x": 326.25,
+   "y": 3.62,
+   "innenkonturen": 0,
+   "nuten": []
+  },
+  {
+   "name": "Leiste_R4_E_1",
+   "step": "Leiste_R4_E_1.step",
+   "dicke": 0.8,
+   "material": "FR4",
+   "x": 326.25,
+   "y": 4.98,
+   "innenkonturen": 0,
+   "nuten": []
+  },
+  {
+   "name": "Leiste_R4_E_2",
+   "step": "Leiste_R4_E_2.step",
+   "dicke": 0.8,
+   "material": "FR4",
+   "x": 326.25,
+   "y": 3.62,
+   "innenkonturen": 0,
+   "nuten": []
+  }
+ ],
+ "hand": [],
+ "nicht_gefraest": []
+}

@@ -452,7 +452,7 @@ def _bl_neu(app, ui):
               if T.get("wz_innen"): ti_ = _werkzeug(wj, WZ[T["wz_innen"]])   # 18.12.: schmale Durchgaenge (< 2,3 mm) mit dem 1,5er
               try: _bl_kontur(s, "%s | 3 Innenkonturen" % k, ti_, body, True, mat, dk)
               except: log.append("  %s Innen: %s" % (k, traceback.format_exc().splitlines()[-1]))
-            try: _bl_kontur(s, "%s | 4 Aussenkontur" % k, t2, body, False, mat, dk)
+            try: _bl_kontur(s, "%s | 4 Aussenkontur" % k, (_werkzeug(wj, WZ[T["wz_aussen"]]) if T.get("wz_aussen") else t2), body, False, mat, dk)
             except: log.append("  %s Aussen: %s" % (k, traceback.format_exc().splitlines()[-1]))
     log.append("Bleche: %d Platten angelegt" % cam.setups.count)
     return doc
@@ -600,6 +600,15 @@ def _boden_neu(app, ui):
             for n_, e_ in (("tool_spindleSpeed", "10000 rpm"), ("tool_feedPlunge", "60 mm/min")): _p(op.parameters, n_, e_)
             op.parameters.itemByName("holeFaces").value.value = lo12
         except: log.append("  Bohren D1,2: " + traceback.format_exc().splitlines()[-1])
+    lo10 = _loecher(bodies, 1.0)
+    if lo10:
+        try:   # 18.12. (Johann): Bohrmarken D1 fuer die Laschenschrauben der Wellenstuetze (1 mm tief)
+            t095_ = _werkzeug(wj, WZ["0.95"])
+            op = _op(s, "drill", "%s | 3 Bohrmarken D1 (%d)" % (k, len(lo10)), t095_, {"cycleType": "'chip-breaking'", "incrementalDepth": "0.3 mm"})
+            _bl_daten(op, "Holz", 4.0)
+            for n_, e_ in (("tool_spindleSpeed", "10000 rpm"), ("tool_feedPlunge", "40 mm/min")): _p(op.parameters, n_, e_)
+            op.parameters.itemByName("holeFaces").value.value = lo10
+        except: log.append("  Bohrmarken D1: " + traceback.format_exc().splitlines()[-1])
     try: _bl_kontur(s, "%s | 4 Durchbrueche (Ventiloeffnungen, Bohrungen)" % k, t15, body, True, "Holz", 4.0)
     except: log.append("  Durchbrueche: " + traceback.format_exc().splitlines()[-1])
     try: _bl_kontur(s, "%s | 5 Aussenkontur" % k, t15, body, False, "Holz", 4.0)
@@ -811,7 +820,7 @@ def run(context):
         if modus.startswith("zwei"):   # 18.12.2026 (Johann): ALLE Teile der Registervariante zwei im CAM, NC je Teil und Werkzeug
             Z = "C:\\ACAD-DWG\\0-Markus-3D\\Fraesen\\Register_zwei\\"
             BL_SPEICHERN = False
-            teile_ = modus.split(":")[1].split(",") if ":" in modus else ["teile", "schieber", "boden", "sohlen", "stimmstoecke"]
+            teile_ = modus.split(":")[1].split(",") if ":" in modus else ["teile", "schieber", "boden", "sohlen", "leisten", "stimmstoecke"]
             for t_ in teile_:
                 t_ = t_.strip(); log.append("==== " + t_)
                 try:
@@ -833,6 +842,10 @@ def run(context):
                         BL_ORDNER, BL_WZ, BL_MAXZEIT = Z + "Sohlen\\", "2", 3600
                         BL_DOC, BL_BESCHR = "Register_zwei_Sohlen_Fraesen", "Variante zwei: Stimmstocksohlen"
                         doc = _sohlen_neu(app, ui); _bl_post(app, doc)
+                    elif t_ == "leisten":   # 18.12. (Johann): FR4-Leisten unter den Sohlen (Schieberfuehrung, aufgeklebt)
+                        BL_ORDNER, BL_WZ, BL_LISTE, BL_MAXZEIT = Z + "Sohlen\\", "2", "leisten_liste.json", 3600
+                        BL_DOC, BL_BESCHR = "Register_zwei_Leisten_Fraesen", "Variante zwei: FR4-Leisten 0,8 unter den Sohlen"
+                        doc = _bl_neu(app, ui); _bl_post(app, doc)
                     elif t_ == "stimmstoecke":
                         BL_ORDNER, BL_WZ, BL_MAXZEIT = Z + "Stimmstoecke\\", "2.5", 7200
                         BL_DOC, BL_BESCHR = "Register_zwei_Stimmstoecke_Fraesen", "Variante zwei: Stimmstoecke aufgeklappt, Keil angefuegt, T2,5"
@@ -852,17 +865,20 @@ def run(context):
                 except: pass
                 info.append((i, d_, st_))
                 log.append("%d | %s | gespeichert=%s | Setups: %s" % (i, d_.name, d_.isSaved, ", ".join(st_)))
-            if modus.endswith("speichern"):   # 18.12. morgens: die offenen CAM-Dokumente der Variante zwei unter festen Namen speichern
+            if ":speichern" in modus:   # 18.12. morgens: die offenen CAM-Dokumente der Variante zwei unter festen Namen speichern
                 NAMEN_ = {"teile": ("Register_zwei_Teile_Fraesen_18-12", "Variante zwei: Nocken, Distanz (Stahl 2), Schenkel, Schubstangen, Deckel (Messing 1), POM-Teile"),
                           "schieber": ("Register_zwei_Schieber_Fraesen_18-12", "Variante zwei: 8 Schieberstreifen FR4 0,6, geschlossene Langloecher"),
                           "boden": ("Register_zwei_Boden_Fraesen_18-12", "Variante zwei: Diskantboden Holz 4"),
                           "sohlen": ("Register_zwei_Sohlen_Fraesen_18-12", "Variante zwei: Stimmstocksohlen Holz 3"),
-                          "stimmstoecke": ("Register_zwei_Stimmstoecke_Fraesen_18-12", "Variante zwei: Stimmstoecke aufgeklappt, Keil angefuegt, T2,5")}
+                          "stimmstoecke": ("Register_zwei_Stimmstoecke_Fraesen_18-12", "Variante zwei: Stimmstoecke aufgeklappt, Keil angefuegt, T2,5"),
+                          "leisten": ("Register_zwei_Leisten_Fraesen_18-12", "Variante zwei: FR4-Leisten 0,8 unter den Sohlen (Schieberfuehrung, aufgeklebt)")}
+                zus_ = modus.split(":")[2] if modus.count(":") >= 2 else ""      # z. B. offen:speichern:v2 -> Namen mit _v2
                 def art2(st_):
                     j = " ".join(st_)
                     if "Stimmstock" in j: return "stimmstoecke"
                     if "Sohlen" in j: return "sohlen"
                     if "Diskantboden" in j: return "boden"
+                    if "FR4 0.8" in j: return "leisten"
                     if "FR4" in j: return "schieber"
                     if "Stahl 2" in j and "POM 5 mm" in j: return "teile"
                     return None
@@ -875,6 +891,7 @@ def run(context):
                     a_ = art2(st_) if not d_.isSaved else None
                     if not a_: continue
                     nm_, bs_ = NAMEN_[a_]
+                    if zus_: nm_ += "_" + zus_
                     try:
                         d_.activate(); adsk.doEvents()
                         ok = d_.saveAs(nm_, fo, bs_, ""); adsk.doEvents()
