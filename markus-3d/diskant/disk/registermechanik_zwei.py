@@ -134,7 +134,7 @@ D_ZAPFEN_2 = 1.5                                     # Zapfen (eingepresst) grei
 R_NOCKEN = 34.0                                      # 18.12. (Johann): Nockenkeil breiter (Richtung Verschraubung), war 26
 R_NOCKEN_ALT = 26.0                                      # 17.12. abends (Variante 1): Folgerradius der Nockenscheiben
 T_NOCKEN = 2.0                                       # Nockenscheibe Stahl 2
-T_FL_2, H_FL_2 = 1.0, 3.0                             # 18.12. (Johann): Schubstangen flach (Stahl 1 x 3), verdrehsicher
+T_FL_2, H_FL_2 = 1.0, 5.0                             # 18.12. (Johann): Schubstangen Messing 1 x 5 (5 hoch fuer den Fuehrungsschlitz 2,2)
 Z_FREI_NOCKEN = 4.5                                   # 18.12.: Nocken bleibt in jeder Stellung ueber Z 4,5 (Leiste dort ausgespart)
 LA_ARM_2 = 11.0                                      # 18.12. (Johann): Schenkel laenger (war 8), Schubstangen schraeg
 ZW_UEBER_2 = 8.0                                     # Wellen 8 ueber der hoeheren Schubstange am Nocken
@@ -315,8 +315,8 @@ def teile3d(rm, INSTR, L, RI, B, box):
     s_alle = rs.umrisse_zwei(INSTR)
     zw = W["z"]
     # 18.12. (Johann): hinterer Lagerbock an die Rueckwand, hinter die Arme (Abdeckung Y = A_DK + B_DK*z)
-    yh0_ = rm.A_DK + rm.B_DK * (zw + D_WELLE_2 / 2 + 1.0) + 0.6
     yh1_ = min(ROD[a]["y"] for a in "RM") - T_FL_2 / 2 - 1.8               # Platz fuer Zapfenende und Sicherungsscheibe
+    yh0_ = yh1_ - 5.0                                                   # 18.12.: POM 5
     y_w0, y_w1 = yh0_, yv - 3.0                                         # Wellen vom Lagerbock an der Rueckwand bis vor die vordere Stuetze
     lang = []
     for art, ys_l in (("R", g["yR"]), ("M", g["yM"])):
@@ -356,7 +356,7 @@ def teile3d(rm, INSTR, L, RI, B, box):
         W[art]["pa"] = pa; W[art]["ya"] = ya_
     # POM-Stuetzen vorne und hinten: Block mit zwei Nuten (oben offen), Deckel Messing 1 mit 2 Schrauben M1,4
     xw0, xw1 = min(W[a]["xa"] for a in "RM") - D_WELLE_2 / 2 - 2.5, max(W[a]["xa"] for a in "RM") + D_WELLE_2 / 2 + 2.5
-    for nm2, (yy0, yy1), zb in (("hinten", (yh0_, yh1_), rm.Z_VERST), ("vorne", (yv - 9.0, yv - 3.5), rm.Z_TR1)):
+    for nm2, (yy0, yy1), zb in (("hinten", (yh0_, yh1_), rm.Z_VERST), ("vorne", (yv - 8.5, yv - 3.5), rm.Z_TR1)):
         st = box(xw0, xw1, yy0, yy1, zb, zw + D_WELLE_2 / 2)
         for a in "RM": st = st.cut(box(W[a]["xa"] - D_WELLE_2 / 2 - 0.05, W[a]["xa"] + D_WELLE_2 / 2 + 0.05, yy0 - 1, yy1 + 1, zw - D_WELLE_2 / 2 - 0.05, zw + 5))
         de = box(xw0, xw1, yy0, yy1, zw + D_WELLE_2 / 2, zw + D_WELLE_2 / 2 + 1.0)
@@ -413,26 +413,27 @@ def teile3d(rm, INSTR, L, RI, B, box):
         W[art]["stange"] = (xa0, za0, xa1, za1)
         xbl_ = x_fo + 3.6 + 6.0; zbl_ = za0 + (za1 - za0) * (xbl_ - xa0) / (xa1 - xa0)
         W[art]["zbl"] = zbl_
-        stg = stg.cut(box(xbl_ - 0.55, xbl_ + W[art]["hub_st"] + 0.65, ys2 - 1, ys2 + 1, zbl_ - 0.53, zbl_ + 0.53))   # 18.12.: Schlitz fuer den Fuehrungsstift
+        stg = stg.cut(box(xbl_ - 1.1, xbl_ + W[art]["hub_st"] + 1.1, ys2 - 1, ys2 + 1, zbl_ - 1.1, zbl_ + 1.1))   # 18.12.: Schlitz 2,2 fuer den Fuehrungsstift D2 (mit dem 2-mm-Fraeser fraesbar)
         stg = stg.fuse(zyl(3.0, (pa_[0], ys2 - T_FL_2 / 2, pa_[1]), (0, 1, 0), T_FL_2))          # Auge am Gelenk
         stg = stg.fuse(cq.Solid.makeCylinder(2.6, 6, fo + n_in * (DROD[art] - DPL[art][0] - 3), n_in).intersect(
             box(xa0 - 5, xa1 + 5, ys2 - T_FL_2 / 2, ys2 + T_FL_2 / 2, -50, 80)))                  # Auge am Folgerstift D2
-        stg = stg.cut(zyl(1.65, (pa_[0], ys2 - 2, pa_[1]), (0, 1, 0), 4)).cut(cq.Solid.makeCylinder(R_STIFT_N, 20, fo - n_in * 5, n_in))
+        stg = stg.cut(zyl(1.65, (pa_[0], ys2 - 2, pa_[1]), (0, 1, 0), 4)).cut(zyl(R_STIFT_N + 0.05, (fo.x, ys2 - 2, fo.z + n_in.z * (DROD[art] - DPL[art][0])), (0, 1, 0), 4))   # senkrecht zur Stange gebohrt (CAM)
         out.append((f"{nmA}_Zugstange", stg, "Messing"))                     # 18.12. (Johann): Messingblech 1 mm
-    yl0, yl1 = min(ROD[a]["y"] for a in "RM") - 4.0, max(ROD[a]["y"] for a in "RM") + 3.0
-    zl1 = max(ROD[a]["z"] for a in "RM") + H_FL_2 / 2 + 1.5
+    # 18.12. (Johann: alle Teile im CAM): Bock aus POM 5 (Dicke in X), liegend gefraest; Durchgaenge 1,6 breit (1,5-mm-Fraeser),
+    # Fuehrungsstifte D2 und Schrauben quer dazu werden von Hand gebohrt
+    yl0, yl1 = ROD["R"]["y"] - 5.0, ROD["M"]["y"] + 5.0
+    zl1 = max(ROD[a]["z"] for a in "RM") + H_FL_2 / 2 + 2.0
     xb_ = x_fo + 3.6 + 6.0
-    lb_ = box(xb_ - 3.0, xb_ + 6.5, yl0, yl1, rm.Z_VERST, zl1)          # Schrauben neben den Fuehrungsstiften (Richtung Wellen, weg vom Nocken)
+    lb_ = box(xb_ - 2.5, xb_ + 2.5, yl0, yl1, rm.Z_VERST, zl1)
     for a in "RM":
         xa0, za0, xa1, za1 = W[a]["stange"]; zb_ = za0 + (za1 - za0) * (xb_ - xa0) / (xa1 - xa0)
-        lb_ = lb_.cut(box(xb_ - 4, xb_ + 8, ROD[a]["y"] - T_FL_2 / 2 - 0.1, ROD[a]["y"] + T_FL_2 / 2 + 0.1, zb_ - H_FL_2 / 2 - 0.6, zb_ + H_FL_2 / 2 + 0.6))
-    # 18.12. (Johann): Fuehrung nur ueber Stift im Schlitz der Stange -> Stange kann leicht kippen
-    for a, (ys_a, ys_b) in (("R", (yl0, ROD["R"]["y"] + 2.3)), ("M", (ROD["M"]["y"] - 2.2, yl1))):
-        st_ = zyl(0.5, (xb_, ys_a, W[a]["zbl"]), (0, 1, 0), ys_b - ys_a)
+        lb_ = lb_.cut(box(xb_ - 4, xb_ + 4, ROD[a]["y"] - 0.8, ROD[a]["y"] + 0.8, zb_ - H_FL_2 / 2 - 0.6, zb_ + H_FL_2 / 2 + 0.6))
+    for a, (ys_a, ys_b) in (("R", (ROD["R"]["y"] - 2.0, ROD["R"]["y"] + 2.3)), ("M", (ROD["M"]["y"] - 2.2, ROD["M"]["y"] + 2.0))):
+        st_ = zyl(1.0, (xb_, ys_a, W[a]["zbl"]), (0, 1, 0), ys_b - ys_a)
         lb_ = lb_.cut(st_)
         out.append((f"Register_Stangenlager_1_Stift_{a}", st_, "Stahl"))
     for k2, yy_ in enumerate((yl0 + 1.6, yl1 - 1.6)):
-        sc, wz, wu = rm._schraube(cq, xb_ + 3.8, yy_, zl1, rm.Z_VERST - 2.4, False)
+        sc, wz, wu = rm._schraube(cq, xb_, yy_, zl1, rm.Z_VERST - 2.4, False)
         lb_ = lb_.cut(wz); rm.VERST_LOECHER.append(wu)
         out.append((f"Register_Stangenlager_1_Schraube_{k2+1}", sc, "Stahl"))
     out.append(("Register_Stangenlager_1", lb_, "POM"))

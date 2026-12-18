@@ -328,7 +328,9 @@ BL_BESCHR = "Blechteile Registermechanik (Kulissen, Winkelhebel, Leisten, Hebel,
 BL_MAXZEIT = 1800                                   # 09.12.: Stimmstoecke (adaptiv) duerfen laenger rechnen
 BL_ABSTAND, BL_RAND = 6.0, 3.0                     # Teil-Abstand (2 Fraeser + 2 mm Steg), Rohteilrand
 BL_DATEN = {"Holz": dict(n=12000, f=600, fz=150, ap=1.5), "FR4": dict(n=12000, f=300, fz=60, ap=0.3), "Messing": dict(n=12000, f=200, fz=60, ap=0.3), "Alu": dict(n=12000, f=250, fz=80, ap=0.4),
-            "Stahl": dict(n=8000, f=60, fz=20, ap=0.1)}
+            "Stahl": dict(n=8000, f=60, fz=20, ap=0.1), "POM": dict(n=12000, f=500, fz=150, ap=1.0)}   # 18.12.: POM fuer Variante zwei
+BL_LISTE = "bleche_liste.json"                     # 18.12.: Variante zwei liest auch schieber_liste.json
+BL_SPEICHERN = True                                # 18.12.: bei voller 10-Dokumente-Grenze nur NC schreiben, nicht speichern
 
 def _bl_kurz(n):
     return n.replace("Register_", "").replace("Registerhebel", "Hebel")
@@ -367,7 +369,7 @@ def _bl_kontur(s, name, tool, body, innen, mat, dicke):
     return op
 
 def _bl_neu(app, ui):
-    L = json.load(open(BL_ORDNER + "bleche_liste.json", encoding="utf-8"))
+    L = json.load(open(BL_ORDNER + BL_LISTE, encoding="utf-8"))
     spar, wj = _jakob(app)
     doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType); doc.activate(); adsk.doEvents()
     des = adsk.fusion.Design.cast(doc.products.itemByProductType("DesignProductType")); root = des.rootComponent; im = app.importManager
@@ -390,8 +392,13 @@ def _bl_neu(app, ui):
     app.activeViewport.fit()
     ui.workspaces.itemById("CAMEnvironment").activate(); adsk.doEvents()
     cam = adsk.cam.CAM.cast(doc.products.itemByProductType("CAMProductType"))
-    t2 = _werkzeug(wj, WZ[BL_WZ]); t095 = _werkzeug(wj, WZ["0.95"])
+    t2_std = _werkzeug(wj, WZ[BL_WZ]); t095 = _werkzeug(wj, WZ["0.95"]); t25_ = None; t15_ = None
     for pn, TO in teile.items():
+        t2 = t2_std   # 18.12.: dicke Platten (> 7 mm) mit dem langen 2,5er, FR4 mit dem 1,5er
+        if max(T["dicke"] for T, o in TO) > 7.0:
+            t25_ = t25_ or _werkzeug(wj, WZ["2.5"]); t2 = t25_
+        elif all(T["material"] == "FR4" for T, o in TO) and BL_WZ != "1.5s":
+            t15_ = t15_ or _werkzeug(wj, WZ["1.5s"]); t2 = t15_
         koerper = []
         def _sammle(o):
             for b in o.bRepBodies: koerper.append(b)
@@ -441,7 +448,9 @@ def _bl_neu(app, ui):
                     if not _p(op.parameters, "axialOffset", "%g mm" % (dk - T.get("taschen_tiefe", 0))): log.append("  Rastnuten: axialOffset nicht gesetzt")
                 except: log.append("  %s Rastnuten: %s" % (k, traceback.format_exc().splitlines()[-1]))
             if T.get("innenkonturen", 1):   # 08.12.: Teile ohne fraesbare Innenkontur (Leisten: nur D1 anbohren) ohne leeren Arbeitsgang
-              try: _bl_kontur(s, "%s | 3 Innenkonturen" % k, t2, body, True, mat, dk)
+              ti_ = t2
+              if T.get("wz_innen"): ti_ = _werkzeug(wj, WZ[T["wz_innen"]])   # 18.12.: schmale Durchgaenge (< 2,3 mm) mit dem 1,5er
+              try: _bl_kontur(s, "%s | 3 Innenkonturen" % k, ti_, body, True, mat, dk)
               except: log.append("  %s Innen: %s" % (k, traceback.format_exc().splitlines()[-1]))
             try: _bl_kontur(s, "%s | 4 Aussenkontur" % k, t2, body, False, mat, dk)
             except: log.append("  %s Aussen: %s" % (k, traceback.format_exc().splitlines()[-1]))
@@ -633,13 +642,14 @@ def _sohlen_neu(app, ui):
         except: log.append("  %s Durchbrueche: %s" % (k, traceback.format_exc().splitlines()[-1]))
         try: _bl_kontur(s, "%s | 2 Aussenkontur" % k, t15, body, False, "Holz", T["dicke"])
         except: log.append("  %s Aussen: %s" % (k, traceback.format_exc().splitlines()[-1]))
-    try:   # Johann 09.12.: die Schraeglage-Fraesdaten der ganzen Stimmstoecke sind unbrauchbar -> Fusion-Dokument loeschen
-        for d_ in [app.documents.item(i) for i in range(app.documents.count)]:
-            if d_ != doc and d_.name.startswith("Stimmstoecke_Register_Fraesen_09-12"): d_.close(False)
-        for j in range(app.data.dataProjects.count):
-            df = _suche(app.data.dataProjects.item(j).rootFolder, "Stimmstoecke_Register_Fraesen_09-12")
-            if df: df.deleteMe(); log.append("geloescht: Stimmstoecke_Register_Fraesen_09-12")
-    except: log.append("Loeschen Stimmstock-Dokument: " + traceback.format_exc().splitlines()[-1])
+    if BL_SPEICHERN:
+     try:   # Johann 09.12.: die Schraeglage-Fraesdaten der ganzen Stimmstoecke sind unbrauchbar -> Fusion-Dokument loeschen
+         for d_ in [app.documents.item(i) for i in range(app.documents.count)]:
+             if d_ != doc and d_.name.startswith("Stimmstoecke_Register_Fraesen_09-12"): d_.close(False)
+         for j in range(app.data.dataProjects.count):
+             df = _suche(app.data.dataProjects.item(j).rootFolder, "Stimmstoecke_Register_Fraesen_09-12")
+             if df: df.deleteMe(); log.append("geloescht: Stimmstoecke_Register_Fraesen_09-12")
+     except: log.append("Loeschen Stimmstock-Dokument: " + traceback.format_exc().splitlines()[-1])
     return doc
 
 def _bl_post(app, doc):
@@ -678,6 +688,8 @@ def _bl_post(app, doc):
                 cam.postProcess(coll, pin)
             except: log.append("NC %s: %s" % (name, traceback.format_exc().splitlines()[-1]))
             log.append("NC %s.tap: %s  [%s]" % (name, "GESCHRIEBEN" if os.path.exists(os.path.join(nc, name + ".tap")) else "NICHT DA", ", ".join(o.name for o in ops)))
+    if not BL_SPEICHERN:
+        log.append("nicht gespeichert (Dokumentgrenze) - Dokument bleibt offen: %s" % BL_DOC); return
     try:
         df = None
         for j in range(app.data.dataProjects.count):
@@ -709,8 +721,7 @@ def run(context):
         if modus == "info":
             _info(app); open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Info fertig: " + LOG); return
         if modus == "stimmstock_cam":   # 09.12. 13:42 (Johann): Stimmstoecke aufgeklappt wie Jakob, T2,5, Aussenkontur nicht fraesen
-            global BL_ORDNER, BL_WZ, BL_DOC, BL_BESCHR
-            global BL_MAXZEIT
+            global BL_ORDNER, BL_WZ, BL_DOC, BL_BESCHR, BL_MAXZEIT, BL_LISTE, BL_SPEICHERN
             BL_ORDNER = "C:\\ACAD-DWG\\0-Markus-3D\\Registerschieber\\Stimmstoecke_09-12\\"; BL_WZ = "2.5"; BL_MAXZEIT = 7200
             BL_DOC = "Stimmstoecke_Register_Fraesen_09-12"; BL_BESCHR = "Stimmstoecke cis/fis/H/E aufgeklappt, Keil an der tieferen Seite, je Seite ein Setup wie Jakob, T2,5, Aussenkontur nicht gefraest"
             doc = _st_neu(app, ui); _bl_post(app, doc)
@@ -797,6 +808,64 @@ def run(context):
             try: app.activeViewport.fit()
             except: pass
             log.append("geladen: " + pf); open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); return
+        if modus.startswith("zwei"):   # 18.12.2026 (Johann): ALLE Teile der Registervariante zwei im CAM, NC je Teil und Werkzeug
+            Z = "C:\\ACAD-DWG\\0-Markus-3D\\Fraesen\\Register_zwei\\"
+            BL_SPEICHERN = False
+            teile_ = modus.split(":")[1].split(",") if ":" in modus else ["teile", "schieber", "boden", "sohlen", "stimmstoecke"]
+            for t_ in teile_:
+                t_ = t_.strip(); log.append("==== " + t_)
+                try:
+                    if t_ == "teile":
+                        BL_ORDNER, BL_WZ, BL_LISTE, BL_MAXZEIT = Z + "Teile\\", "2", "bleche_liste.json", 3600
+                        BL_DOC, BL_BESCHR = "Register_zwei_Teile_Fraesen", "Variante zwei: Nocken, Distanz (Stahl 2), Arme, Schubstangen, Deckel (Messing 1), POM-Teile"
+                        try: log.append("von Hand: " + "; ".join(json.load(open(BL_ORDNER + BL_LISTE, encoding="utf-8")).get("hand", [])))
+                        except: pass
+                        doc = _bl_neu(app, ui); _bl_post(app, doc)
+                    elif t_ == "schieber":
+                        BL_ORDNER, BL_WZ, BL_LISTE, BL_MAXZEIT = Z + "Teile\\", "1.5s", "schieber_liste.json", 3600
+                        BL_DOC, BL_BESCHR = "Register_zwei_Schieber_Fraesen", "Variante zwei: 8 Schieberstreifen FR4 0,6, 1,5-mm-Fraeser"
+                        doc = _bl_neu(app, ui); _bl_post(app, doc)
+                    elif t_ == "boden":
+                        BL_ORDNER, BL_WZ, BL_MAXZEIT = Z + "Boden\\", "2", 3600
+                        BL_DOC, BL_BESCHR = "Register_zwei_Boden_Fraesen", "Variante zwei: Diskantboden"
+                        doc = _boden_neu(app, ui); _bl_post(app, doc)
+                    elif t_ == "sohlen":
+                        BL_ORDNER, BL_WZ, BL_MAXZEIT = Z + "Sohlen\\", "2", 3600
+                        BL_DOC, BL_BESCHR = "Register_zwei_Sohlen_Fraesen", "Variante zwei: Stimmstocksohlen"
+                        doc = _sohlen_neu(app, ui); _bl_post(app, doc)
+                    elif t_ == "stimmstoecke":
+                        BL_ORDNER, BL_WZ, BL_MAXZEIT = Z + "Stimmstoecke\\", "2.5", 7200
+                        BL_DOC, BL_BESCHR = "Register_zwei_Stimmstoecke_Fraesen", "Variante zwei: Stimmstoecke aufgeklappt, Keil angefuegt, T2,5"
+                        doc = _st_neu(app, ui); _bl_post(app, doc)
+                except: log.append("%s: %s" % (t_, traceback.format_exc()))
+                open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n")
+            ui.messageBox("Variante zwei CAM fertig: " + LOG); return
+        if modus == "loesche_aktiv":   # 18.12. (Johann: Platz frei machen): aktives Dokument schliessen und loeschen, nur wenn der Name in loeschen.txt steht
+            weg = [z.strip() for z in open(os.path.join(os.path.dirname(LOG), "loeschen.txt"), encoding="utf-8") if z.strip()]
+            d_ = app.activeDocument; df = d_.dataFile
+            nm = df.name if df else d_.name
+            if nm in weg:
+                d_.close(False); adsk.doEvents()
+                try: df.deleteMe(); log.append("geloescht: " + nm)
+                except: log.append("NICHT geloescht %s: %s" % (nm, traceback.format_exc().splitlines()[-1]))
+            else: log.append("aktives Dokument %s steht nicht in loeschen.txt - nichts geloescht" % nm)
+            open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Loeschen: " + "; ".join(log)); return
+        if modus == "liste":   # 17.12. spaet: alle Datendateien aller Projekte mit Ordner und Schreibschutz auflisten
+            def _li(fo, pr, t=0):
+                for i in range(fo.dataFiles.count):
+                    df = fo.dataFiles.item(i)
+                    try: ro = df.isReadOnly
+                    except: ro = "?"
+                    log.append("%s | %s/%s | %s | ro=%s" % (df.name, pr, fo.name, df.dateModified, ro))
+                if t < 5:
+                    for i in range(fo.dataFolders.count): _li(fo.dataFolders.item(i), pr, t + 1)
+            log.append("AKTIVER HUB " + app.data.activeHub.name)
+            for h in range(app.data.dataHubs.count):
+                hb = app.data.dataHubs.item(h); log.append("HUB " + hb.name)
+                for j in range(hb.dataProjects.count):
+                    pr = hb.dataProjects.item(j); log.append("PROJEKT " + pr.name)
+                    if pr.name == "Stimmstock": _li(pr.rootFolder, pr.name)
+            open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); ui.messageBox("Liste: " + LOG); return
         if modus == "loeschen":   # 03.12.: alte POM-Fraesdokumente schliessen und loeschen (auf Johanns Wunsch)
             weg = ["Register_POM_Fraesen_Schieber06", "Register_POM_Fraesen_v2", "Register_POM_Fraesen_v3", "Register_POM_Fraesen_v4", "Register_POM_Fraesen_v5", "Register_POM_Fraesen_v6"]
             _lf = os.path.join(os.path.dirname(LOG), "loeschen.txt")   # 17.12.: Namen aus loeschen.txt (eine Zeile je Dokument)

@@ -9,7 +9,7 @@
 # Stimmstockseite (28.11.); Antrieb ueber Leiste mit Nietbolzen und Kulissenblech (registermechanik.py). Alles innerhalb des Rahmens; die Schlitze liegen in allen Rasten
 # ausserhalb der Stimmstoecke (Hebel von oben). Die Klappen werden so in das Gehaeuse gesetzt, dass der Einbau
 # moeglichst kurz wird (instrument.py: einbau()).
-from shapely.geometry import box as sbox, Polygon
+from shapely.geometry import LineString, box as sbox, Polygon
 from shapely.ops import unary_union
 from shapely.affinity import translate
 
@@ -204,9 +204,10 @@ def pruefe_gefraest(INSTR, r=R_FR):
 # beide Streifen haben dort eine Lasche mit Rastschlitz auf gleichem X (Kulisse mit 8 Nuten, Rastfolge L, L+R, L+R+M, L+M).
 # Register: L, L+R, L+M, L+R+M ("Oktave allein" entfaellt; R allein = L allein, M+R = L+M klingen gleich).
 LUFT_2 = 0.3                      # Mindestabstand Fensterkante - fremdes Loch
-STEG_2 = 1.0                      # feste Fuehrung zwischen den beiden Schiebern, 1 mm breit
+STEG_2 = 0.2                      # 18.12. (Johann): keine feste Fuehrung zwischen den Schiebern noetig, nur 0,2 Luft (war 1 mm)
 RAND_2 = 1.5                      # Streifen ueber die Lochreihe hinaus (aussen)
 FENSTER_2 = 0.2                   # Fenster je Seite groesser als das Loch
+RAND_SL_2 = 1.0                   # 18.12.: Steg aussen am geschlossenen Langloch
 LASCHE_2 = 1.5                    # Material hinter dem Rastschlitz
 HUB_RESERVE_2 = 0.8               # Hub ueber dem kleinsten noetigen (Rasttoleranz; 17.12. abends wieder 0,8 -> Hub 9,5, Spiel der Zugstangen)
 FREI_2 = FREI + 0.5               # 17.12.: Kulisse (Nut + 1 mm Steg) und M-Leiste in Stellung auf 0,5 mm vor dem Stockende
@@ -271,7 +272,9 @@ def umrisse_zwei(INSTR):
                 bx0, by0, bx1, by1 = p_.bounds
                 if sch: fen.append(sbox(bx0 + hub - f, by0 - f, bx1 + hub + f, by1 + f))
                 else:   fen.append(sbox(bx0 - f, by0 - f, bx1 + hub + f, by1 + f))
-            sl = sbox(xs - SW / 2, y1 - ST, xs + SW / 2, y1 + 1) if band == "hi" else sbox(xs - SW / 2, y0 - 1, xs + SW / 2, y0 + ST)
+            # 18.12. (Johann): geschlossenes Langloch statt aussen offenem Schlitz (Rand 1 mm bleibt stehen)
+            sl = (LineString([(xs, y1 - ST + SW / 2), (xs, y1 - RAND_SL_2 - SW / 2)]) if band == "hi" else
+                  LineString([(xs, y0 + RAND_SL_2 + SW / 2), (xs, y0 + ST - SW / 2)])).buffer(SW / 2, quad_segs=12)
             P[band] = sbox(xa, y0, xb, y1).difference(unary_union(fen + [sl]))
         erg.append((s, P["hi"], P["lo"], xs))
     return erg
