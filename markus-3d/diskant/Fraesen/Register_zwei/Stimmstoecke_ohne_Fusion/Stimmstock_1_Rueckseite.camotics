@@ -1,0 +1,9 @@
+{
+  "units": "metric",
+  "resolution-mode": "high",
+  "tools": {
+    "0": {"units": "metric", "shape": "cylindrical", "length": 15, "diameter": 2.5, "description": "Schaftfraeser 2,5"}
+  },
+  "workpiece": {"automatic": false, "margin": 5, "bounds": {"min": [-368, -60, -10], "max": [-4, 4, 0]}},
+  "files": ["Stimmstock_1.reihe_B_Rueckseite_T25.nc"]
+}

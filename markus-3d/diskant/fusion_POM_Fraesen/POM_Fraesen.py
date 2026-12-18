@@ -829,6 +829,26 @@ def run(context):
             try: app.activeViewport.fit()
             except: pass
             open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); return
+        if modus == "nc_ansicht":   # 18.12.2026 19 Uhr (Johann): fremde NC-Bahnen (ohne Fusion erzeugt) zur Ansicht ueber das Modell legen
+            _nf = os.path.join(os.path.dirname(LOG), "nc_ansicht.txt")      # Zeile 1: STEP des Teils, Zeile 2: Bahnen-JSON
+            _z = [l.strip() for l in open(_nf, encoding="utf-8").read().splitlines() if l.strip()]
+            app.importManager.importToNewDocument(app.importManager.createSTEPImportOptions(_z[0])); adsk.doEvents()
+            des = adsk.fusion.Design.cast(app.activeProduct); root = des.rootComponent
+            _b = json.load(open(_z[1], encoding="utf-8"))
+            _grp = {}
+            for zz, pts in _b["bahnen"]: _grp.setdefault(zz, []).append(pts)
+            n_ = 0
+            for zz in sorted(_grp, reverse=True):
+                sk = root.sketches.add(root.xYConstructionPlane); sk.name = "NC Z%.1f" % zz; sk.isComputeDeferred = True
+                ln = sk.sketchCurves.sketchLines
+                for pts in _grp[zz]:
+                    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+                        ln.addByTwoPoints(adsk.core.Point3D.create(x1 / 10.0, y1 / 10.0, zz / 10.0), adsk.core.Point3D.create(x2 / 10.0, y2 / 10.0, zz / 10.0)); n_ += 1
+                sk.isComputeDeferred = False; adsk.doEvents()
+            try: app.activeViewport.fit()
+            except: pass
+            log.append("NC-Ansicht: %s, %d Linien in %d Skizzen ueber %s" % (_b.get("nc", ""), n_, len(_grp), os.path.basename(_z[0])))
+            open(LOG, "w", encoding="utf-8").write("\n".join(log) + "\n"); return
         if modus == "laden":   # 03.12.: aktuelles Register-Modell (CI-Lauf 02.12. 19:30) als neues Dokument laden
             pf = "C:\\ACAD-DWG\\0-Markus-3D\\Registerschieber\\Registermechanik_682_03-12.step"
             _lf = os.path.join(os.path.dirname(LOG), "laden.txt")   # 17.12.: Pfad aus laden.txt
