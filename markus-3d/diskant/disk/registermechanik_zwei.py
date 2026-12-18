@@ -367,13 +367,14 @@ def teile3d(rm, INSTR, L, RI, B, box):
             st = st.cut(wz)
             out.append((f"Register_Wellenstuetze_{nm2}_Schraube_{j+1}", sc, "Stahl"))
             if nm2 == "hinten": rm.VERST_LOECHER.append(wu)
-            else: schnitte.append(("Diskantboden", zyl(0.5, (xx_, (yy0 + yy1) / 2, zb - 1.0), (0, 0, 1), 1.2)))   # Bohrmarke D1
+            else: schnitte.append(("Diskantboden", zyl(0.5, (xx_, (yy0 + yy1) / 2, -1.0), (0, 0, 1), zb + 1.2)))   # 18.12.: D1 durch (Boden von aussen gefraest)
         out.append((f"Register_Wellenstuetze_{nm2}", st, "POM"))
 
-    # 18.12. (Johann): die POM-Grundplatte entfaellt - die Langloecher fuer die Zapfenspitzen direkt in den Boden (2,5 tief)
+    # 18.12. (Johann): die POM-Grundplatte entfaellt - die Langloecher fuer die Zapfenspitzen direkt in den Boden;
+    # 18.12. mittags: durch den Boden gefraest (Boden von aussen), aussen nachtraeglich abgedeckt
     LANG = unary_union(lang)
     for q_ in getattr(LANG, "geoms", [LANG]):
-        schnitte.append(("Diskantboden", xy(q_, Z_TR0_2, rm.Z_TR1 + 0.01)))
+        schnitte.append(("Diskantboden", xy(q_, -1.0, rm.Z_TR1 + 0.01)))
         schnitte.append(("Bodenleder", xy(q_, rm.Z_TR1 - 0.01, rm.Z_TR1 + 2.0)))
 
     # ---- Zugstangen D2 an der Rueckwand (Hoehe/Lage aus der Hebelachse), zwei POM-Lagerboecke auf der Verstaerkungsleiste

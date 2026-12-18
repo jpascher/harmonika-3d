@@ -86,12 +86,15 @@ def _loecher(koerper, d):
 
 def _nullpunkt(s, koerper):
     # 02.12.: Boxpunkt "top 2" = Oberkante, groesstes X, kleinstes Y (in der Draufsicht rechts unten) -> X-Wege negativ, Y-Wege positiv
+    # 18.12. (Johann): Bezug ist die Rohteilecke (dort wird angetastet), nie die Ecke eines Teils - duenne Teile duerfen nie Bezug sein
     P = s.parameters
-    _p(P, "wcs_orientation_mode", "'modelOrientation'"); _p(P, "wcs_origin_mode", "'modelPoint'")
+    _p(P, "wcs_orientation_mode", "'modelOrientation'")
+    if not _p(P, "wcs_origin_mode", "'stockPoint'"):
+        log.append("  ACHTUNG: Nullpunkt am Rohteil nicht moeglich, Modellecke verwendet"); _p(P, "wcs_origin_mode", "'modelPoint'")
     if not _p(P, "wcs_origin_boxPoint", "'top 2'"): log.append("  NULLPUNKT NICHT GESETZT")
     else:
         t = s.workCoordinateSystem.translation
-        log.append("  Nullpunkt top 2 (rechts vorne oben): %.2f %.2f %.2f" % (t.x * 10, t.y * 10, t.z * 10))
+        log.append("  Nullpunkt top 2 Rohteil (rechts vorne oben): %.2f %.2f %.2f" % (t.x * 10, t.y * 10, t.z * 10))
 
 STEG = {"breite": 3.0, "hoehe": 0.8, "abstand": 40.0}   # 02.12.: Haltestege 3 mm breit, 0,8 mm hoch, etwa alle 40 mm
 
@@ -327,8 +330,11 @@ BL_WZ, BL_DOC = "2", "Register_Bleche_Fraesen_03-12"   # 08.12.: Modus schieber 
 BL_BESCHR = "Blechteile Registermechanik (Kulissen, Winkelhebel, Leisten, Hebel, Kurbel, Fuehrungsbuegel), alles T2"
 BL_MAXZEIT = 1800                                   # 09.12.: Stimmstoecke (adaptiv) duerfen laenger rechnen
 BL_ABSTAND, BL_RAND = 6.0, 3.0                     # Teil-Abstand (2 Fraeser + 2 mm Steg), Rohteilrand
-BL_DATEN = {"Holz": dict(n=12000, f=600, fz=150, ap=1.5), "FR4": dict(n=12000, f=300, fz=60, ap=0.3), "Messing": dict(n=12000, f=200, fz=60, ap=0.3), "Alu": dict(n=12000, f=250, fz=80, ap=0.4),
-            "Stahl": dict(n=8000, f=60, fz=20, ap=0.1), "POM": dict(n=12000, f=500, fz=150, ap=1.0)}   # 18.12.: POM fuer Variante zwei
+# 18.12. (Johann): Vorschuebe/Zustellungen nach seinen CamBam-Fraesdaten (C:\ACAD-DWG, ca. 7500 Arbeitsgaenge ausgewertet,
+#   siehe markus-3d/CAM_Vorgaben_CamBam.md): Holz 800/300, Zustellung ca. 2; Alu 2-mm-Fraeser 180/100, Blech bis 3 mm in einem Durchgang;
+#   POM 800/300, Zustellung 1; FR4/Epoxy 800/300, Zustellung 2; Messing 400/300, Zustellung 0,4. Drehzahl stellt Johann an der Spindel ein.
+BL_DATEN = {"Holz": dict(n=12000, f=800, fz=300, ap=2.0), "FR4": dict(n=12000, f=800, fz=300, ap=2.0), "Messing": dict(n=12000, f=400, fz=300, ap=0.4), "Alu": dict(n=12000, f=180, fz=100, ap=3.0),
+            "Stahl": dict(n=8000, f=60, fz=20, ap=0.1), "POM": dict(n=12000, f=800, fz=300, ap=1.0)}   # Stahl: keine CamBam-Daten, unveraendert
 BL_LISTE = "bleche_liste.json"                     # 18.12.: Variante zwei liest auch schieber_liste.json
 BL_SPEICHERN = True                                # 18.12.: bei voller 10-Dokumente-Grenze nur NC schreiben, nicht speichern
 
@@ -350,8 +356,11 @@ def _bl_flaeche(body, oben):
         if best is None or (z > best[0] + 1e-4 if oben else z < best[0] - 1e-4): best = (z, f)
     return best[1] if best else None
 
+BL_UNTERLAGE = 0.4   # 18.12. (Johann): Bleche im letzten Durchgang 0,4 mm in die Unterlage fraesen - Maschine nicht ganz plan (wie CamBam: Alu 2 mm auf -2,4)
+HOLZ_UNTERLAGE = 1.0 # 18.12. (Johann): durchgeschnittene Holzteile 1 mm tiefer in die Unterlage
+
 def _bl_kontur(s, name, tool, body, innen, mat, dicke):
-    op = _op(s, "contour2d", name, tool, {"doMultipleDepths": "true", "maximumStepdown": "%g mm" % BL_DATEN[mat]["ap"], "bottomHeight_offset": "-0.2 mm",
+    op = _op(s, "contour2d", name, tool, {"doMultipleDepths": "true", "maximumStepdown": "%g mm" % BL_DATEN[mat]["ap"], "bottomHeight_offset": "-%g mm" % (HOLZ_UNTERLAGE if mat == "Holz" else BL_UNTERLAGE),
                                             "doLeadIn": "false", "doLeadOut": "false"})
     _bl_daten(op, mat, dicke)
     cc = op.parameters.itemByName("contours").value; sels = cc.getCurveSelections(); sels.clear()
@@ -375,6 +384,10 @@ def _bl_neu(app, ui):
     des = adsk.fusion.Design.cast(doc.products.itemByProductType("DesignProductType")); root = des.rootComponent; im = app.importManager
     platten = {}
     for T in L["teile"]: platten.setdefault("%s %g mm" % (T["material"], T["dicke"]), []).append(T)
+    # 18.12. (Johann): Reihenfolge bei mehreren Teilen aus einem Stueck - das breiteste (steifste) Teil liegt vorne an der
+    # Bezugskante (Y = 0, Nullpunkt rechts vorne), schmalere dahinter; gefraest wird von hinten nach vorne, so dass jedes Teil
+    # zuletzt noch am vollen Material zur Bezugskante hin haengt und die vordere Kante bis zum Schluss stehen bleibt
+    for pn in platten: platten[pn].sort(key=lambda T: -T["y"])
     x0 = 0.0; teile = {}
     for pn, TT in platten.items():
         y = 0.0
@@ -411,7 +424,7 @@ def _bl_neu(app, ui):
         _p(s.parameters, "job_stockOffsetBottom", "0 mm"); _p(s.parameters, "job_stockOffsetTop", "0 mm")
         _nullpunkt(s, koerper)
         log.append("%s: %s" % (s.name, ", ".join("%s (%.1f x %.1f)" % (_bl_kurz(T["name"]), T["x"], T["y"]) for T, o in TO)))
-        for T, occ in TO:
+        for T, occ in reversed(TO):   # 18.12.: von hinten (weg von der Bezugskante) nach vorne
             k = _bl_kurz(T["name"]); mat = T["material"]; dk = T["dicke"]
             bodies = []
             def _sb(o):
@@ -578,6 +591,8 @@ def _boden_neu(app, ui):
     for t_, ff in sorted(tiefen.items()):
         # schmal (Nuten 3 mm, Sackloch D3) -> 1,5er; nur die grossen Ausnehmungen mit dem 2,5er
         kl = min(min(f.boundingBox.maxPoint.x - f.boundingBox.minPoint.x, f.boundingBox.maxPoint.y - f.boundingBox.minPoint.y) for f in ff) * 10.0 < 5.0
+        # 18.12. (Johann): schmale Nuten (Klappen-Markierung 1,6 breit) auch bei grosser Ausdehnung mit dem 1,5er: Breite ~ 2*Flaeche/Umfang
+        kl = kl or min(2.0 * f.area / max(1e-9, sum(e_.length for e_ in f.edges)) for f in ff) * 10.0 < 3.0
         par = {"doMultipleDepths": "true", "maximumStepdown": "%g mm" % BL_DATEN["Holz"]["ap"],
                "useStockToLeave": "false", "radialStockToLeave": "0 mm", "axialStockToLeave": "0 mm"}   # 09.12.: sonst 0,5 mm Aufmass am Boden
         if kl: par["rampType"] = "'plunge'"                                                        # D3 zu klein fuer die Helix
@@ -644,7 +659,7 @@ def _sohlen_neu(app, ui):
     _p(s.parameters, "job_stockOffsetBottom", "0 mm"); _p(s.parameters, "job_stockOffsetTop", "0 mm")
     _nullpunkt(s, koerper)
     log.append("%s: %s" % (s.name, ", ".join("%s (%.0f x %.0f, %d Durchbrueche)" % (T["name"], T["x"], T["y"], T["durchbrueche"]) for T, o in teile)))
-    for T, occ in teile:
+    for T, occ in reversed(teile):   # 18.12. (Johann): von hinten nach vorne, die vordere (Bezugs-)Kante bleibt bis zuletzt
         k = T["name"]; bodies = []; _sb(occ, bodies); body = bodies[0]
         # 09.12. 12:04 (Johann): bei den Sohlen nur Oeffnungen und Aussenkontur, keine Vertiefung
         try: _bl_kontur(s, "%s | 1 Durchbrueche" % k, t15, body, True, "Holz", T["dicke"])
@@ -679,14 +694,19 @@ def _bl_post(app, doc):
     cps = os.path.join(cam.genericPostFolder, POST + ".cps")
     for s in cam.setups:
         pl = s.name.replace("Platte ", "").replace(" ", "").replace(",", "-")
-        teile = {}
+        # 08.12.: je Teil und Werkzeug eine NC-Datei. 18.12. (Johann): in Arbeitsgang-Reihenfolge - wechselt bei einem Teil das
+        # Werkzeug und kommt das erste wieder (z. B. T2 Bohren, T15 innen, T2 aussen), gibt es eine eigene Datei, damit die
+        # Aussenkontur nie vor den Innenkonturen laeuft; Nummer im Namen = Fraesreihenfolge im Rohteil (01 zuerst)
+        laeufe = []
         for i in range(s.operations.count):
             op = s.operations.item(i)
             try: tn = int(op.tool.parameters.itemByName("tool_number").value.value)
             except: tn = 2
-            teile.setdefault((op.name.split("|")[0].strip(), tn), []).append(op)   # 08.12.: je Teil und Werkzeug eine NC-Datei
-        for (k, tn), ops in teile.items():
-            name = "%s_%s_T%d" % (pl, k, tn)
+            k_ = op.name.split("|")[0].strip()
+            if laeufe and laeufe[-1][0] == k_ and laeufe[-1][1] == tn: laeufe[-1][2].append(op)
+            else: laeufe.append((k_, tn, [op]))
+        for nr_, (k, tn, ops) in enumerate(laeufe, 1):
+            name = ("%s_%02d_%s_T%d" % (pl, nr_, k, tn)) if len(laeufe) > 1 else ("%s_%s_T%d" % (pl, k, tn))
             try:
                 pin = adsk.cam.PostProcessInput.create(name, cps, nc, adsk.cam.PostOutputUnitOptions.MillimetersOutput); pin.isOpenInEditor = False
                 try:

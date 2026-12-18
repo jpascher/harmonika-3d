@@ -162,6 +162,7 @@ def _klappen_quellen():
             ziel = (k_["x"] - BXO, k_["y"] + off_)
             d_ = (ziel[0] - ins.dxf.insert.x, ziel[1] - ins.dxf.insert.y)
             yield [v.translate(d_[0], d_[1], 0) for v in ins.virtual_entities()], k_["x"]
+KL_PTS = []   # 18.12.: Klappenumrisse (Markierungsnut Variante zwei)
 _KL_F = T3 / 26.25 if (INSTR is not None and not ZWEI) else 1.0      # 3-choerig: Klappen mit der Tripelteilung schmaeler
 for _q in _klappen_quellen():
     _ves, _kx = _q if isinstance(_q, tuple) else (_q, None)
@@ -175,11 +176,29 @@ for _q in _klappen_quellen():
             kl_ = cq.Workplane("XY").polyline(pts).close().extrude(T_KLAPPE).translate((0, 0, -T_POLSTER - T_KLAPPE)).val()
             po_ = cq.Workplane("XY").polyline(pts).close().extrude(T_POLSTER).translate((0, 0, -T_POLSTER)).val()
             mi_ = (sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts))
-            KL_TEILE.append((mi_, kl_, po_))
+            KL_TEILE.append((mi_, kl_, po_)); KL_PTS.append(list(pts))
             if not MIT_MECH:
                 teile.append((f"Klappe_{n_kl+1}", kl_, "Klappe")); teile.append((f"Klappenpolster_{n_kl+1}", po_, "Leder"))
     n_kl += 1
 print("Klappen:", n_kl)
+if T_LEI_ZWEI > 0 and KL_PTS:
+    # 18.12.2026 (Johann): Variante zwei - Klappen-Aussenmasse als Fraesnut im Boden (aussen, 1 mm tief, 1,5-mm-Fraeser,
+    # Nut 1,6 breit ausserhalb des Klappenumrisses) - Boden wird von aussen gefraest
+    from shapely.geometry import Polygon as _KP
+    from shapely.ops import unary_union as _kuu
+    _ku = [_KP(q_).buffer(0) for q_ in KL_PTS if len(q_) > 2]
+    _kn = _kuu([q.buffer(1.6, join_style=2).difference(q) for q in _ku]).difference(_kuu(_ku))
+    _nut = None
+    for _g in getattr(_kn, "geoms", [_kn]):
+        if _g.area < 0.5: continue
+        _g = _g.simplify(0.01)
+        _sg = cq.Workplane("XY").polyline(list(_g.exterior.coords)[:-1]).close().extrude(1.0 + 1.0).translate((0, 0, -1.0)).val()
+        for _h in _g.interiors:
+            _sg = _sg.cut(cq.Workplane("XY").polyline(list(_h.coords)[:-1]).close().extrude(4.0).translate((0, 0, -2.0)).val())
+        _nut = _sg if _nut is None else _nut.fuse(_sg)
+    if _nut is not None:
+        teile = [(n_, s_.cut(_nut) if n_ == "Diskantboden" else s_, f_) for n_, s_, f_ in teile]
+        print(f"   Variante zwei: Klappen-Markierungsnut aussen im Boden ({len(_ku)} Klappen, 1 mm tief, 1,6 breit)")
 
 # ---------------- Rahmen (aus Dr_front/rueck/seite.step, erzeugt mit rahmen_d.py wie die Bass-Rahmenteile) ----------------
 imp = lambda f: cq.importers.importStep(f).val()
@@ -783,7 +802,10 @@ def _bleibt(o):                 # beim Kuerzen fallen Durchbrueche im herausgeno
     if DL >= 0: return True
     x0_, x1_ = min(a for a, _ in o) + VX, max(a for a, _ in o) + VX
     return x1_ < X_STRECK - 1.0 or x0_ > X_STRECK - DL + 1.0
-dk = box(10.45, 369.55 + DL, VY, VY + 168.0, -H_VD, -H_VD + T_VD)
+# 18.12.2026 (Johann): Variante zwei - Verdeck je Ende um VD_E laenger (Klappen an den Stuetzen), Gehaeuse bleibt
+VD_E = float((INSTR or {}).get("verdeck_verl", 0.0))
+if VD_E > 0: print(f"   Verdeck je Ende {VD_E:.2f} mm laenger, Stuetzen mit nach aussen")
+dk = box((10.45 - VD_E), 369.55 + DL + VD_E, VY, VY + 168.0, -H_VD, -H_VD + T_VD)
 werk = [prisma([(x + _vx(o), y + VY) for x, y in o], -H_VD - 1, -H_VD + T_VD + 1)
         for o in ornamente if _bleibt(o) and -359.1 < min(a for a, _ in o) and max(a for a, _ in o) < 0 and min(b for _, b in o) > 0]
 teile.append(("Verdeck_Deckplatte", schneide(dk, werk), "Verdeck"))
@@ -798,10 +820,10 @@ def wand_x(xk, richt, X):     # xk Kante in der Zeichnung, richt +1 rechts/-1 li
         pts = [(VY + y, -H_VD + abs(x - xk)) for x, y in o]      # (Y, Z)
         ws.append(cq.Workplane("YZ").polyline(pts).close().extrude(T_VD + 2).translate((X - 1, 0, 0)).val())
     return schneide(s, ws), len(ws)
-sl_, nl = wand_x(-360.2, -1, 10.45)
-sr_, nr = wand_x(1.1, 1, 369.55 + DL - T_VD)
+sl_, nl = wand_x(-360.2, -1, (10.45 - VD_E))
+sr_, nr = wand_x(1.1, 1, 369.55 + DL + VD_E - T_VD)
 teile += [("Verdeck_Seite_links", sl_, "Verdeck"), ("Verdeck_Seite_rechts", sr_, "Verdeck")]
-fs = box(10.45, 369.55 + DL, VY, VY + T_VD, -H_VD + T_VD, 0)
+fs = box((10.45 - VD_E), 369.55 + DL + VD_E, VY, VY + T_VD, -H_VD + T_VD, 0)
 sel = [o for o in ornamente if max(b for _, b in o) < -1.1]
 ws = [cq.Workplane("XZ").polyline([(x + _vx(o), -H_VD + (-1.1 - y)) for x, y in o]).close().extrude(-(T_VD + 2)).translate((0, VY - 1, 0)).val()
       for o in sel if _bleibt(o)]
@@ -816,13 +838,13 @@ if VD_EXT:
            "Verdeck_Front": [_mit_inseln(g, lambda q: cq.Workplane("XZ").polyline([(x + _dx, -H_VD + (-1.1 - y)) for x, y in q]).close()
                                           .extrude(-(T_VD + 2)).translate((0, VY - 1, 0)).val()) for g in VD_EXT["front"]],
            "Verdeck_Seite_links": [_mit_inseln(g, lambda q: cq.Workplane("YZ").polyline([(VY + y, -H_VD + abs(x + 360.2)) for x, y in q]).close()
-                                                .extrude(T_VD + 2).translate((10.45 - 1, 0, 0)).val()) for g in VD_EXT["links"]],
+                                                .extrude(T_VD + 2).translate(((10.45 - VD_E) - 1, 0, 0)).val()) for g in VD_EXT["links"]],
            "Verdeck_Seite_rechts": [_mit_inseln(g, lambda q: cq.Workplane("YZ").polyline([(VY + y, -H_VD + abs(x - 1.1)) for x, y in q]).close()
-                                                 .extrude(T_VD + 2).translate((369.55 + DL - T_VD - 1, 0, 0)).val()) for g in VD_EXT["rechts"]]}
+                                                 .extrude(T_VD + 2).translate((369.55 + DL + VD_E - T_VD - 1, 0, 0)).val()) for g in VD_EXT["rechts"]]}
     teile = [(n_, schneide(s_, _wz[n_]) if n_ in _wz and _wz[n_] else s_, f_) for n_, s_, f_ in teile]
     nd, nl, nr, ws = len(_wz["Verdeck_Deckplatte"]), len(_wz["Verdeck_Seite_links"]), len(_wz["Verdeck_Seite_rechts"]), _wz["Verdeck_Front"]
 # Verdeck 180 Grad drehen (vorne/hinten vertauscht), gleicher Platz Y 28..196
-_m = (10.45 + 369.55 + DL) / 2, VY + 84.0
+_m = ((10.45 - VD_E) + 369.55 + DL + VD_E) / 2, VY + 84.0
 teile = [(n_, s_.rotate(cq.Vector(_m[0], _m[1], 0), cq.Vector(_m[0], _m[1], 1), 180) if f_ == "Verdeck" else s_, f_) for n_, s_, f_ in teile]
 # ganzer Diskantteil seitenverkehrt (links <-> rechts): Verdeck in X gespiegelt
 teile = [(n_, s_.mirror("YZ", cq.Vector(L / 2, 0, 0)).translate(cq.Vector(0, VD_DY, 0)) if f_ == "Verdeck" else s_, f_) for n_, s_, f_ in teile]

@@ -216,6 +216,22 @@ def erzeuge(inst):
         out["verschub"] = out.get("verschub", 0.0) + _d
         out["gehaeuse_x"] = round(_x1 + _d + LUFT_ + RI_ + 0.049, 1)
         print("   Registerschieber: Klappen um %+.2f mm verschoben, Gehaeuse %.1f mm (kuerzester Einbau)" % (_d, out["gehaeuse_x"]))
+        # 18.12.2026 (Johann): stossen Klappen an eine Verdeckstuetze, wird nur das Verdeck symmetrisch verlaengert (beide
+        # Enden gleich viel) und die Stuetzen wandern mit den Seitenwaenden nach aussen - das Gehaeuse bleibt
+        try:
+            kp_ = unary_union([q for q in (affinity.translate(umr.get(k["lage"], umr.get("-")), k["x"], k["y"])
+                                           for R in out["reihen"].values() for k in R["klappen"]) if q is not None])
+            def _bed(xst, sg):
+                t_ = 0.0
+                while kp_.intersects(affinity.translate(hind, xst + sg * t_, 0)) and t_ < 40: t_ += 0.05   # hind hat schon 0,5 Luft
+                return t_
+            _eh = max(_bed(ST_X, -1), _bed(out["gehaeuse_x"] - ST_X, 1))
+            if _eh > 0:
+                import math as _m; _eh = _m.ceil(_eh * 20) / 20.0
+                out["verdeck_verl"] = _eh
+                print("   Registerschieber: Klappen an der Verdeckstuetze - Verdeck je Ende %.2f mm laenger, Stuetzen mit nach aussen (Gehaeuse bleibt %.1f mm)" % (_eh, out["gehaeuse_x"]))
+        except Exception as ex_:
+            print("   ACHTUNG: Stuetzenpruefung Registerschieber nicht moeglich:", ex_)
     # 27.11.2026 (Johann): gemeinsames Aussenmass mit dem Bassteil - laengeres Gehaeuse durch Leerraum zwischen
     # Aussenwand und Einbau, je zur Haelfte an beiden Enden (gehaeuse_min = gewuenschte Laenge, fertig)
     _gmin = inst.get("gehaeuse_min")
